@@ -1,0 +1,62 @@
+<section class="phero">
+  <div class="stage" id="stage"></div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <div class="crumb"><span class="ic"><i data-i="x-vote"></i></span>Governance</div>
+    <h1 class="h-page" data-split>Stake to vote. Some rules stay out of reach.</h1>
+    <p class="lead">Holding TWAX and committing it to a staking or participation program may make you eligible to vote. Each wave across the seats is a sample vote.</p>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap split" style="align-items:start">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Before any vote, these get published</h2>
+      <p class="lead">Nothing about how votes are counted is left vague.</p>
+    </div>
+    <div class="grid pubs">
+      <div class="pub"><i data-i="x-percent"></i>The voting formula</div>
+      <div class="pub"><i data-i="calendar"></i>Snapshots and voting windows</div>
+      <div class="pub"><i data-i="account"></i>Minimum participation</div>
+      <div class="pub"><i data-i="gauge-loop"></i>Quorum</div>
+      <div class="pub"><i data-i="filter"></i>Proposal thresholds</div>
+      <div class="pub"><i data-i="person-add"></i>How delegated votes count</div>
+    </div>
+  </div>
+</section>
+
+<section class="sec band-gold">
+  <div class="wrap">
+    <h2 class="h-sec">No vote can ever</h2>
+    <div class="never">
+      <div><i data-i="x-coin"></i><b>Mint new tokens</b></div>
+      <div><i data-i="x-lock"></i><b>Seize anyone's assets</b></div>
+      <div><i data-i="x-flame"></i><b>Reverse a burn</b></div>
+      <div><i data-i="document-code"></i><b>Rewrite the immutable core rules</b></div>
+    </div>
+    <p style="margin-top:26px;max-width:70ch">Voting weight is not ownership of Xeris, and a passed proposal is not a guarantee that it will be implemented.</p>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap split vote-wrap">
+    <div class="stack">
+      <span class="demo-tag"><i data-i="play"></i>Example only, no real vote</span>
+      <h2 class="h-sec" data-split>Try casting a vote</h2>
+      <p class="lead">This is how a proposal could look. Pick a side to see the result bars move.</p>
+    </div>
+    <div class="panel prop" id="prop">
+      <span class="small muted">Example proposal</span>
+      <h3 class="h-sub">Open a first developer grant round from the ecosystem development allocation</h3>
+      <div class="res">
+        <div class="rb"><span>For</span><div class="bar"><i id="rFor"></i></div><b class="num" id="pFor">0%</b></div>
+        <div class="rb"><span>Against</span><div class="bar ag"><i id="rAg"></i></div><b class="num" id="pAg">0%</b></div>
+      </div>
+      <div class="vbtns">
+        <button class="vbtn" data-v="for" aria-pressed="false"><i data-i="thumbs-up"></i>Vote for</button>
+        <button class="vbtn ag" data-v="against" aria-pressed="false"><i data-i="close"></i>Vote against</button>
+      </div>
+      <p class="small muted" id="vmsg" aria-live="polite">Sample votes are already in. Yours is added on top.</p>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TWAX — the community token for the Xeris economy</title>
+<meta name="claude:search" content="Multi-page website for the TWAX community token on the Xeris ecosystem. Visitors explore a 3D coin, tokenomics, staking, launch rules, burns, roadmap and the white paper. Black, silver and gold design with hand-drawn lines and live 3D scenes; a crypto project landing site.">
+<meta name="description" content="TWAX is a proposed fixed-supply community token paired with XRS: 21,000,000 max supply, a 1% wallet launch cap, XRS-backed staking baskets, six-month halvings and verified burns.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="TWAX — the community token for the Xeris economy">
+<meta property="og:description" content="TWAX is a proposed fixed-supply community token paired with XRS: 21,000,000 max supply, a 1% wallet launch cap, XRS-backed staking baskets, six-month halvings and verified burns.">
+<meta property="og:image" content="assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.hero{position:relative;height:100svh;min-height:620px;overflow:hidden}
+.hero .stage{position:absolute;inset:0}
+.hero .stage canvas{width:100%;height:100%}
+.hero .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.85) 0%,rgba(0,0,0,.35) 42%,rgba(0,0,0,0) 62%),linear-gradient(0deg,rgba(0,0,0,.7),rgba(0,0,0,0) 40%)}
+.hero .copy{position:absolute;left:0;right:0;bottom:clamp(36px,7vh,80px);z-index:3;pointer-events:none}
+.hero .copy>*{max-width:min(640px,100%)}
+.hero h1{font-size:clamp(40px,5.4vw,84px);line-height:.98}
+.hero .copy a{pointer-events:auto}
+.hero h1{margin:20px 0 22px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.hero-portal{position:absolute;inset:0;z-index:2;pointer-events:none}
+.hero-portal .hole{position:absolute;inset:0;background:#000;clip-path:circle(0px at 50% 50%)}
+.hero-portal .spark{position:absolute;left:0;top:0;width:100px;height:100px;opacity:0;overflow:visible;will-change:transform}
+.hero-portal .spark path{fill:none;stroke:#f4f4ef;stroke-width:7;stroke-linecap:round}
+@media(max-width:820px){
+  .hero .shade{background:linear-gradient(0deg,rgba(0,0,0,.96) 0%,rgba(0,0,0,.88) 48%,rgba(0,0,0,0) 72%)}
+  .hero .copy{bottom:24px}
+  .hero h1{font-size:clamp(32px,9.2vw,54px);margin:16px 0 14px}
+  .hero .lead{font-size:16px}
+  .ctas{margin-top:18px}
+  .scroll-hint{display:none}
+}
+
+.numbers .nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:clamp(40px,6vw,80px)}
+.numbers .n{border-top:2px solid var(--chalk);padding-top:26px;display:flex;flex-direction:column;gap:14px}
+.numbers .n p{color:#cfd0d2;margin:0}
+.numbers .n p b{color:var(--chalk)}
+.numbers .big-num{color:var(--chalk);white-space:nowrap}
+.numbers .n.wide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:end;gap:14px 40px}
+.numbers .n.wide .big-num{font-size:clamp(36px,7.6vw,124px);grid-row:span 2}
+@media(max-width:900px){.numbers .n.wide{grid-template-columns:minmax(0,1fr)}.numbers .n.wide .big-num{grid-row:auto;font-size:clamp(34px,10.6vw,90px)}}
+.numbers .mark.o svg path{stroke-width:4}
+@media(max-width:900px){.numbers .nums{grid-template-columns:minmax(0,1fr)}}
+
+.how-head{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px;align-items:end;margin-bottom:clamp(40px,6vw,80px)}
+@media(max-width:820px){.how-head{grid-template-columns:minmax(0,1fr)}}
+.flow{position:relative}
+.flow-path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.flow-path path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.flow-path .trk{stroke:rgba(198,200,202,.2);stroke-width:2;stroke-dasharray:2 9}
+.flow-path .ink{stroke:var(--gold);stroke-width:3}
+.flow-coin{position:absolute;left:0;top:0;width:54px;height:54px;margin:-27px 0 0 -27px;z-index:3;filter:drop-shadow(0 6px 18px rgba(226,199,54,.35));will-change:transform}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:clamp(48px,8vw,110px);position:relative;z-index:2}
+.step{width:min(500px,84%);position:relative;background:#000;padding:22px 24px;border-radius:24px;box-shadow:0 0 0 1px var(--line)}
+.step:nth-child(even){margin-left:auto}
+.step .pin{position:absolute;left:-34px;top:40px;width:14px;height:14px;border-radius:50%;background:var(--black);border:3px solid var(--gold)}
+.step:nth-child(even) .pin{left:auto;right:-34px}
+.step .ic-badge{background:var(--face)}
+.step h3{margin-bottom:10px}
+.step p{color:#cfd0d2}
+@media(max-width:700px){.step,.step:nth-child(even){width:auto;margin-left:46px}.step .pin,.step:nth-child(even) .pin{left:-38px;right:auto}}
+
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);position:relative;min-height:88svh;overflow:hidden}
+.pair .half{display:grid;align-items:center;padding:clamp(80px,10vw,140px) clamp(24px,5vw,72px)}
+.pair .twax{background:#000;justify-items:end}
+.pair .xrs{background:var(--navy)}
+.pair .inner{max-width:460px;display:flex;flex-direction:column;gap:18px;align-items:flex-start}
+.pair .inner img{width:120px;height:120px}
+.pair p{color:#d4d5d7;margin:0}
+.xrs-mark{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,#24306b,#0a1030 70%);border:2px solid #3a4a9a;color:#a9b8ff}
+.xrs-mark svg{width:60px;height:60px}
+.seam{position:absolute;left:50%;top:0;bottom:0;width:2px;background:linear-gradient(var(--gold),var(--gold)) center/2px 100% no-repeat;transform:translateX(-50%);display:grid;place-items:center}
+.seam span{writing-mode:vertical-rl;background:var(--gold);color:#000;font-weight:800;padding:16px 8px;border-radius:999px;font-size:14px;letter-spacing:.04em}
+@media(max-width:820px){.pair{grid-template-columns:minmax(0,1fr)}.pair .twax{justify-items:start}.seam{left:0;right:0;top:50%;bottom:auto;width:auto;height:2px;transform:translateY(-50%)}.seam span{writing-mode:horizontal-tb;padding:8px 16px}}
+
+.spatial{position:relative;height:100svh;overflow:hidden;background:radial-gradient(120% 80% at 50% 100%,#14140f 0%,#000 60%)}
+.sp-head{position:absolute;left:0;right:0;top:clamp(90px,12vh,130px);z-index:3;pointer-events:none}
+.sp-head p{margin-top:10px}
+.sp-view{position:absolute;inset:0;perspective:900px;perspective-origin:50% 55%}
+.sp-world{position:absolute;left:50%;top:55%;transform-style:preserve-3d;will-change:transform}
+.sp-card{position:absolute;width:300px;height:380px;margin:-190px 0 0 -150px;border-radius:26px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(160deg,#1d1d1d,#0c0c0c);border:1px solid var(--line-2);transform-style:preserve-3d;transition:border-color .3s,background .3s;backface-visibility:hidden}
+.sp-card:hover,.sp-card:focus-visible{border-color:var(--gold);background:linear-gradient(160deg,#262414,#0c0c0c)}
+.sp-card .art{flex:1;display:grid;place-items:center;color:var(--gold)}
+.sp-card .art svg{width:110px;height:110px;stroke-width:1}
+.sp-card b{font-family:var(--display);font-size:34px;font-weight:400;line-height:1}
+.sp-card span{color:var(--muted);font-size:15px;display:block;margin-top:8px}
+.sp-card .no{font:600 13px var(--mono);color:var(--gold)}
+@media(max-width:700px){.sp-card{width:230px;height:300px;margin:-150px 0 0 -115px}.sp-card b{font-size:28px}.sp-card .art svg{width:80px;height:80px}}
+
+.promise-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:28px 60px;align-items:center}
+.promise-in .btn{justify-self:start}
+.nope{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font-weight:700;font-size:clamp(17px,1.5vw,20px)}
+.nope li{display:flex;gap:12px;align-items:center}
+.nope svg{width:26px;height:26px;flex:none;background:#000;color:var(--gold);border-radius:50%;padding:4px}
+@media(max-width:820px){.promise-in{grid-template-columns:minmax(0,1fr)}}
+
+</style>
+<script>
+document.documentElement.classList.add('js');
+try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pt-in-'+t)}catch(e){}
+</script>
+<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}</script>
+</head>
+<body data-page="index">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="8" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter>
+    <filter id="boil" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+  </defs>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="brand" href="index.html" data-pt="iris" aria-label="TWAX home"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
+  <nav class="nav-links" aria-label="Main">
+    <a href="token.html" data-label="Token">Token</a>
+    <a href="xeris.html" data-label="Xeris">Xeris</a>
+    <a href="staking.html" data-label="Staking">Staking</a>
+    <a href="launch.html" data-label="Launch">Launch</a>
+    <a href="burn.html" data-label="Burn">Burn</a>
+    <div class="more">
+      <button class="more-btn" aria-expanded="false" aria-haspopup="true">More <i data-i="chevron-down"></i></button>
+      <div class="more-panel" role="menu">
+        <a role="menuitem" href="roadmap.html" data-label="Roadmap"><span class="ic"><i data-i="x-route"></i></span><span><b>Roadmap</b><span>Five phases to launch and beyond</span></span></a>
+        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.0 in full</span></span></a>
+        <a role="menuitem" href="build.html" data-label="Build"><span class="ic"><i data-i="x-terminal"></i></span><span><b>Build</b><span>Open code, APIs and grants</span></span></a>
+        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Staked voting and its limits</span></span></a>
+        <a role="menuitem" href="security.html" data-label="Security"><span class="ic"><i data-i="x-lock"></i></span><span><b>Security</b><span>Audits, testing, risks</span></span></a>
+        <a role="menuitem" href="community.html" data-label="Community"><span class="ic"><i data-i="account-add"></i></span><span><b>Community</b><span>FAQ, socials and updates</span></span></a>
+      </div>
+    </div>
+  </nav>
+  <a class="btn venom nav-cta" href="whitepaper.html" data-label="Whitepaper"><i data-i="document-list"></i>Whitepaper</a>
+  <button class="burger" aria-label="Menu" aria-expanded="false"><i data-i="close-to-menu-transition"></i></button>
+</header>
+<div class="mmenu" aria-hidden="false"><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i>
+  <nav aria-label="Mobile"><a href="index.html" style="--i:0" data-label="Home"><small>01</small>Home</a><a href="token.html" style="--i:1" data-label="Token"><small>02</small>Token</a><a href="xeris.html" style="--i:2" data-label="Xeris"><small>03</small>Xeris</a><a href="staking.html" style="--i:3" data-label="Staking"><small>04</small>Staking</a><a href="launch.html" style="--i:4" data-label="Launch"><small>05</small>Launch</a><a href="burn.html" style="--i:5" data-label="Burn"><small>06</small>Burn</a><a href="roadmap.html" style="--i:6" data-label="Roadmap"><small>07</small>Roadmap</a><a href="whitepaper.html" style="--i:7" data-label="Whitepaper"><small>08</small>Whitepaper</a><a href="build.html" style="--i:8" data-label="Build"><small>09</small>Build</a><a href="governance.html" style="--i:9" data-label="Governance"><small>10</small>Governance</a><a href="security.html" style="--i:10" data-label="Security"><small>11</small>Security</a><a href="community.html" style="--i:11" data-label="Community"><small>12</small>Community</a></nav>
+</div>
+<main id="main">
+<section class="hero" id="hero">
+  <div class="stage" id="stage"></div>
+  <div class="hero-portal" aria-hidden="true">
+    <div class="hole"></div>
+    <svg class="spark boil" viewBox="-10 -10 120 120"><path d="M24 24L76 77M77 23L23 76M53 -2L51 13M48 87L50 102M-2 51L13 49M87 51L102 50"/></svg>
+  </div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <span class="chip"><span class="dot"></span><span class="shimmer">Version 2.0 draft, not yet launched</span></span>
+    <h1 class="h-hero" data-split>The community coin of the Xeris economy</h1>
+    <p class="lead">TWAX is a proposed fixed-supply token paired with XRS. A capped fair launch, XRS-backed staking baskets, six-month reward halvings, and burns you can verify on-chain.</p>
+    <div class="ctas">
+      <a class="btn venom" href="whitepaper.html" data-label="Whitepaper"><i data-i="document-list"></i>Read the whitepaper</a>
+      <a class="btn btn-ghost" href="#how"><i data-i="compass-loop"></i>How it works</a>
+    </div>
+    <div class="scroll-hint"><i data-i="arrow-down"></i>Scroll to dive in</div>
+  </div>
+</section>
+
+<section class="sec numbers" id="numbers">
+  <div class="wrap">
+    <h2 class="h-sec" data-split>Three numbers hold the whole design together.</h2>
+    <div class="nums">
+      <div class="n wide">
+        <div class="big-num" data-pop="21,000,000">21,000,000</div>
+        <p><b>TWAX, ever.</b> The maximum supply is fixed at launch. No mint authority, no hidden way to print more.</p>
+        <a class="more-link" href="token.html" data-label="Token"><span class="arr"><i data-i="arrow-right"></i></span>See the allocation</a>
+      </div>
+      <div class="n">
+        <div class="big-num"><span class="mark o"><span data-pop="1%">1%</span></span></div>
+        <p><b>Per wallet, at most.</b> No wallet can buy more than 210,000 TWAX in total through the official launch.</p>
+        <a class="more-link" href="launch.html" data-label="Launch"><span class="arr"><i data-i="arrow-right"></i></span>How the cap works</a>
+      </div>
+      <div class="n">
+        <div class="big-num" data-pop="6 mo">6 mo</div>
+        <p><b>Between halvings.</b> Community reward emissions halve every six months, separate from Xeris' own schedule.</p>
+        <a class="more-link" href="staking.html" data-label="Staking"><span class="arr"><i data-i="arrow-right"></i></span>See the schedule</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="speed wrap" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<section class="sec how" id="how">
+  <div class="wrap">
+    <div class="how-head">
+      <h2 class="h-sec" data-split>How value moves through TWAX</h2>
+      <p class="lead">Five steps, in order. Each one is public and can be checked on-chain.</p>
+    </div>
+    <div class="flow" id="flow">
+      <svg class="flow-path boil" aria-hidden="true"><path class="trk"/><path class="ink"/></svg>
+      <img class="flow-coin" src="assets/img/coin-512.png" alt="" aria-hidden="true">
+      <ol class="steps">
+        <li class="step"><span class="pin"></span><div class="ic-badge"><i data-i="x-rocket"></i></div><h3 class="h-sub">Launch</h3><p>A public fair launch with the same 210,000 TWAX ceiling for every eligible wallet. No automatic lock.</p><a class="more-link" href="launch.html" data-label="Launch"><span class="arr"><i data-i="arrow-right"></i></span>Launch rules</a></li>
+        <li class="step"><span class="pin"></span><div class="ic-badge"><i data-i="x-basket"></i></div><h3 class="h-sub">Stake</h3><p>Each wallet gets its own basket record, tied to real XRS staked natively on Xeris.</p><a class="more-link" href="staking.html" data-label="Staking"><span class="arr"><i data-i="arrow-right"></i></span>Staking baskets</a></li>
+        <li class="step"><span class="pin"></span><div class="ic-badge"><i data-i="x-percent"></i></div><h3 class="h-sub">Earn and collect</h3><p>Realized staking rewards and creator fees are split 50/50 by fixed, published rules.</p><a class="more-link" href="staking.html#splits" data-label="Staking"><span class="arr"><i data-i="arrow-right"></i></span>The splits</a></li>
+        <li class="step"><span class="pin"></span><div class="ic-badge"><i data-i="x-coin"></i></div><h3 class="h-sub">Buy back</h3><p>The burn share of those funds buys TWAX on the TWAX/XRS market, with published slippage limits.</p><a class="more-link" href="burn.html" data-label="Burn"><span class="arr"><i data-i="arrow-right"></i></span>Buybacks</a></li>
+        <li class="step"><span class="pin"></span><div class="ic-badge"><i data-i="x-flame"></i></div><h3 class="h-sub">Burn</h3><p>Bought TWAX is destroyed permanently. It only counts once the destruction is verified on-chain.</p><a class="more-link" href="burn.html" data-label="Burn"><span class="arr"><i data-i="arrow-right"></i></span>Burn tracker</a></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="pair" id="pair">
+  <div class="half twax">
+    <div class="inner">
+      <img src="assets/img/coin-512.png" alt="TWAX coin" width="140" height="140">
+      <h2 class="h-sec">TWAX</h2>
+      <p>The community token. Fixed 21,000,000 supply, a capped launch, rewards that halve every six months, and supply that shrinks with every verified burn.</p>
+      <a class="more-link" href="token.html" data-label="Token"><span class="arr"><i data-i="arrow-right"></i></span>Token details</a>
+    </div>
+  </div>
+  <div class="seam" aria-hidden="true"><span>TWAX / XRS</span></div>
+  <div class="half xrs">
+    <div class="inner">
+      <div class="xrs-mark" aria-hidden="true"><i data-i="x-globe"></i></div>
+      <h2 class="h-sec">XRS</h2>
+      <p>The native asset of the Xeris chain. XRS is what gets staked, what pays for buybacks, and the other side of the primary TWAX market.</p>
+      <a class="more-link" href="xeris.html" data-label="Xeris"><span class="arr"><i data-i="arrow-right"></i></span>How they connect</a>
+    </div>
+  </div>
+</section>
+
+<section class="spatial" id="explore" aria-labelledby="explore-h">
+  <div class="sp-head wrap">
+    <h2 class="h-sec" id="explore-h">Explore the protocol</h2>
+    <p class="muted">Scroll to fly through every page. Select any card to open it.</p>
+  </div>
+  <div class="sp-view">
+    <div class="sp-world" id="spworld"></div>
+  </div>
+</section>
+
+<section class="sec-tight band-gold promise">
+  <div class="wrap promise-in">
+    <h2 class="h-sec">What TWAX will never promise</h2>
+    <ul class="nope">
+      <li><i data-i="close"></i>A token price, a market cap or a price target</li>
+      <li><i data-i="close"></i>A guaranteed 7% APY or any fixed return</li>
+      <li><i data-i="close"></i>That a buyback is a burn before tokens are destroyed</li>
+      <li><i data-i="close"></i>That one wallet means one person</li>
+    </ul>
+    <a class="btn" href="security.html" data-label="Security" style="--bg:#000;--fg:var(--chalk)"><i data-i="x-lock"></i>Read the risks</a>
+  </div>
+</section>
+
+<a class="next" href="token.html" data-pt="push">
+  <div class="wrap">
+    <div class="k"><i data-i="x-layers"></i>Next: supply, allocation and the 1% cap</div>
+    <div class="t">Token<i data-i="arrow-right"></i></div>
+  </div>
+</a>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div>
+        <a class="brand" href="index.html" data-pt="iris"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
+        <p class="muted small" style="margin-top:16px">A proposed fixed-supply community token and open economic protocol for the Xeris ecosystem.</p>
+        <div class="socials"><a href="#" aria-label="TWAX on X (link coming soon)" data-soon><i data-i="twitter-x"></i></a><a href="#" aria-label="TWAX on Telegram (link coming soon)" data-soon><i data-i="telegram"></i></a><a href="#" aria-label="TWAX on Discord (link coming soon)" data-soon><i data-i="discord"></i></a><a href="#" aria-label="TWAX on GitHub (link coming soon)" data-soon><i data-i="github-loop"></i></a></div>
+        <p class="ph-note">Social links are placeholders until the official accounts are live.</p>
+      </div>
+      <div><h4>Protocol</h4><ul><li><a href="token.html">Token</a></li><li><a href="xeris.html">Xeris</a></li><li><a href="staking.html">Staking</a></li><li><a href="burn.html">Burn</a></li></ul></div>
+      <div><h4>Launch</h4><ul><li><a href="launch.html">Launch</a></li><li><a href="roadmap.html">Roadmap</a></li><li><a href="whitepaper.html">Whitepaper</a></li><li><a href="governance.html">Governance</a></li></ul></div>
+      <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
+    </div>
+    <div class="foot-legal">
+      <p>TWAX is a proposed protocol described in a Version 2.0 draft white paper. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <span>&copy; <span data-year></span> TWAX community</span>
+      <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
+    </div>
+  </div>
+</footer>
+<div class="pt" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pt-push" aria-hidden="true"></div><div class="pt-iris" aria-hidden="true"></div><div class="pt-label" aria-hidden="true"></div>
+<script defer src="assets/vendor/gsap.min.js"></script>
+<script defer src="assets/vendor/ScrollTrigger.min.js"></script>
+<script defer src="assets/vendor/SplitText.min.js"></script>
+<script defer src="assets/vendor/ScrambleTextPlugin.min.js"></script>
+<script defer src="assets/vendor/lenis.min.js"></script>
+<script type="module" src="assets/js/site.js"></script>
+<script type="module" src="assets/js/pages/index.js"></script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<section class="phero bld">
+  <div class="stage" id="stage"></div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <div class="crumb"><span class="ic"><i data-i="x-terminal"></i></span>Build</div>
+    <h1 class="h-page" data-split>Open code. Anyone can build on it.</h1>
+    <p class="lead">The core token and accounting protocol are meant to be open source, with public specs, tests and build instructions. Inspect it, fork it, extend it. The spinning coin is drawn live in text characters.</p>
+  </div>
+</section>
+
+<section class="spiral" id="spiral" aria-labelledby="sp-h">
+  <div class="wrap sp-top">
+    <h2 class="h-sec" id="sp-h">What people could build</h2>
+    <p class="muted">Eight layers of the open economy. Scroll to turn the spiral.</p>
+  </div>
+  <div class="helix-view"><div class="helix" id="helix"></div></div>
+</section>
+
+<section class="sec band-face">
+  <div class="wrap">
+    <div class="mod-head">
+      <h2 class="h-sec" data-split>The protocol, module by module</h2>
+      <p class="muted">Each module does one job. Hover a name to see it decode.</p>
+    </div>
+    <div class="mods" id="mods"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap split api">
+    <div class="stack">
+      <span class="demo-tag"><i data-i="construction"></i>Planned, not live yet</span>
+      <h2 class="h-sec" data-split>A public API for everything</h2>
+      <p class="lead">The API and indexer are planned to expose supply, balances, launch-cap usage, basket accounting, XRS staking references, rewards, fees, buybacks, burns, halving epochs and governance data.</p>
+      <p class="muted">The API is only a way in. The real numbers must always be checkable from on-chain records.</p>
+    </div>
+    <div class="code">
+      <div class="code-bar"><span>Example response shape</span><button class="btn btn-ghost" id="copy" type="button"><i data-i="clipboard-check"></i>Copy</button></div>
+      <pre><code id="codeTxt">GET /supply
+
+{
+  "max_supply": "21000000",
+  "verified_burned": null,
+  "circulating": null,
+  "definition_url": null,
+  "halving_epoch": null,
+  "status": "pre-launch"
+}</code></pre>
+    </div>
+  </div>
+</section>
+
+<section class="sec band-navy">
+  <div class="wrap">
+    <h2 class="h-sec" data-split>The loop the protocol wants to test</h2>
+    <p class="lead" style="margin-top:14px">This is a hypothesis, not a guaranteed growth loop.</p>
+    <ol class="loop" id="loop">
+      <li><b>Open tools</b><span>attract developers and users</span></li>
+      <li><b>Useful apps</b><span>create transactions and activity</span></li>
+      <li><b>Activity</b><span>may create demand for XRS and TWAX</span></li>
+      <li><b>Realized fees and rewards</b><span>fund the published rules</span></li>
+      <li><b>Verified burns</b><span>reduce TWAX supply</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap split">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Roles the community needs</h2>
+      <p class="lead">Developer grants are planned to lower the cost of building Xeris-connected apps. Grant details will be published with the ecosystem phase.</p>
+      <a class="more-link" href="community.html" data-label="Community"><span class="arr"><i data-i="arrow-right"></i></span>Get updates when grants open</a>
+    </div>
+    <div class="roles">
+      <div class="avs" aria-label="Roles: developers, designers, auditors, analysts, community"><span title="Developers">DEV</span><span title="Designers">DES</span><span title="Auditors">AUD</span><span title="Analysts">ANA</span><span title="Community">COM</span></div>
+      <ul class="ticks">
+        <li>Smart-contract and indexer developers</li>
+        <li>Independent security auditors</li>
+        <li>App, wallet and game builders</li>
+        <li>Analysts for supply and burn dashboards</li>
+      </ul>
+    </div>
+  </div>
+</section>

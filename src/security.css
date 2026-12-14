@@ -1,0 +1,17 @@
+.dprog{display:flex;align-items:baseline;gap:12px;margin-top:10px}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;counter-reset:c}
+.checks li{display:flex;gap:16px;align-items:flex-start;background:var(--face);border-radius:18px;padding:18px 20px;opacity:.35;transition:opacity .5s,background .5s}
+.checks li.in{opacity:1}
+.checks .box{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--rim-dim);display:grid;place-items:center;transition:background .3s .2s,border-color .3s .2s}
+.checks .box svg{width:18px;height:18px;stroke:#000;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:22;stroke-dashoffset:22;transition:stroke-dashoffset .45s var(--ease) .35s}
+.checks li.in .box{background:var(--gold);border-color:var(--gold)}
+.checks li.in .box svg{stroke-dashoffset:0}
+.fails{display:flex;flex-wrap:wrap;gap:10px;margin-top:clamp(26px,4vw,44px)}
+.fails span{display:inline-flex;align-items:center;gap:10px;padding:12px 18px;border-radius:999px;background:#000;border:1px solid var(--line-2);font-weight:700}
+.fails svg{width:20px;height:20px;color:var(--bad)}
+.rules{list-style:none;margin:0;padding:0;counter-reset:r;display:flex;flex-direction:column}
+.rules li{counter-increment:r;display:grid;grid-template-columns:44px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line);font-weight:600}
+.rules li::before{content:counter(r);font:600 15px var(--mono);color:var(--gold);padding-top:2px}
+.ackbox{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.ackbox .cbx{font-size:clamp(17px,1.6vw,20px)}
+.ackok{display:flex;align-items:center;gap:14px;font-weight:700;color:var(--ok)}

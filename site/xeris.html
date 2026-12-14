@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xeris and XRS — TWAX</title>
+<meta name="claude:search" content="Xeris page of the TWAX token website. How TWAX connects to Xeris: the TWAX/XRS market, XRS native staking and what the Xeris chain provides.">
+<meta name="description" content="How TWAX connects to Xeris: the TWAX/XRS market, XRS native staking and what the Xeris chain provides.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Xeris and XRS — TWAX">
+<meta property="og:description" content="How TWAX connects to Xeris: the TWAX/XRS market, XRS native staking and what the Xeris chain provides.">
+<meta property="og:image" content="assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+<style>
+.vs{border-top:1px solid var(--line)}
+.vs-h,.vs-r{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr);gap:20px;padding:18px 0;border-bottom:1px solid var(--line);align-items:center}
+.vs-h b{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:400;font-size:clamp(22px,2.4vw,32px)}
+.vs-r span{color:var(--muted);font-weight:600}
+.vs-r p{margin:0;font-weight:600}
+.vs-r p:last-child,.vs-h b:last-child{color:#b8c4ff}
+.xdot{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a4ab0,#0a1030 70%);border:2px solid #6f80d8}
+@media(max-width:640px){.vs-h,.vs-r{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.vs-h span:first-child{display:none}.vs-r span{grid-column:1/-1}}
+.acc-head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:clamp(28px,4vw,48px)}
+.iacc{display:flex;gap:12px;height:clamp(420px,58vh,560px)}
+.ip{position:relative;flex:1;border-radius:26px;overflow:hidden;text-align:left;transition:flex .7s var(--ease);background:#000;min-width:64px;isolation:isolate}
+.ip.on{flex:4}
+.ip .img{position:absolute;inset:-20px;background:url(assets/tex/earth_lights.jpg) var(--bx) var(--by)/420% auto no-repeat;transition:transform 1.2s var(--ease),filter .4s;transform:scale(1.05)}
+.ip.on .img{transform:scale(1)}
+.ip.liq .img{filter:url(#liquid)}
+.ip::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(5,8,26,.95) 0%,rgba(5,8,26,.2) 60%)}
+.ip .t{position:absolute;z-index:2;left:24px;right:24px;bottom:24px;display:flex;flex-direction:column;gap:10px}
+.ip .t b{font-family:var(--display);font-weight:400;font-size:clamp(20px,2vw,28px);line-height:1.05;white-space:nowrap}
+.ip .t span{color:#c9cfee;max-width:46ch;opacity:0;transform:translateY(10px);transition:opacity .4s,transform .5s var(--ease)}
+.ip.on .t span{opacity:1;transform:none;transition-delay:.25s}
+.ip:not(.on) .t b{writing-mode:vertical-rl;transform:rotate(180deg);position:absolute;bottom:0;left:0}
+@media(max-width:820px){.iacc{flex-direction:column;height:auto}.ip{min-height:76px;flex:none;height:76px;transition:height .6s var(--ease)}.ip.on{height:340px}.ip:not(.on) .t b{writing-mode:horizontal-tb;transform:none;position:static}}
+.xfacts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.xfacts li{display:flex;gap:16px;align-items:flex-start;background:var(--face);border-radius:20px;padding:18px 20px}
+.xfacts li>svg{width:30px;height:30px;color:var(--gold);flex:none;margin-top:2px}
+.xfacts b{display:block;font-size:18px}
+.xfacts span{color:#c9cacc;font-size:15px}
+.note{display:flex;gap:16px;align-items:flex-start}
+.note>svg{width:30px;height:30px;color:var(--gold);flex:none}
+.note p{margin:0;max-width:80ch}
+
+</style>
+<script>
+document.documentElement.classList.add('js');
+try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pt-in-'+t)}catch(e){}
+</script>
+<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}</script>
+</head>
+<body data-page="xeris">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="8" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter>
+    <filter id="boil" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+  </defs>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="brand" href="index.html" data-pt="iris" aria-label="TWAX home"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
+  <nav class="nav-links" aria-label="Main">
+    <a href="token.html" data-label="Token">Token</a>
+    <a href="xeris.html" data-label="Xeris" aria-current="page">Xeris</a>
+    <a href="staking.html" data-label="Staking">Staking</a>
+    <a href="launch.html" data-label="Launch">Launch</a>
+    <a href="burn.html" data-label="Burn">Burn</a>
+    <div class="more">
+      <button class="more-btn" aria-expanded="false" aria-haspopup="true">More <i data-i="chevron-down"></i></button>
+      <div class="more-panel" role="menu">
+        <a role="menuitem" href="roadmap.html" data-label="Roadmap"><span class="ic"><i data-i="x-route"></i></span><span><b>Roadmap</b><span>Five phases to launch and beyond</span></span></a>
+        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.0 in full</span></span></a>
+        <a role="menuitem" href="build.html" data-label="Build"><span class="ic"><i data-i="x-terminal"></i></span><span><b>Build</b><span>Open code, APIs and grants</span></span></a>
+        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Staked voting and its limits</span></span></a>
+        <a role="menuitem" href="security.html" data-label="Security"><span class="ic"><i data-i="x-lock"></i></span><span><b>Security</b><span>Audits, testing, risks</span></span></a>
+        <a role="menuitem" href="community.html" data-label="Community"><span class="ic"><i data-i="account-add"></i></span><span><b>Community</b><span>FAQ, socials and updates</span></span></a>
+      </div>
+    </div>
+  </nav>
+  <a class="btn venom nav-cta" href="whitepaper.html" data-label="Whitepaper"><i data-i="document-list"></i>Whitepaper</a>
+  <button class="burger" aria-label="Menu" aria-expanded="false"><i data-i="close-to-menu-transition"></i></button>
+</header>
+<div class="mmenu" aria-hidden="false"><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i>
+  <nav aria-label="Mobile"><a href="index.html" style="--i:0" data-label="Home"><small>01</small>Home</a><a href="token.html" style="--i:1" data-label="Token"><small>02</small>Token</a><a href="xeris.html" style="--i:2" data-label="Xeris"><small>03</small>Xeris</a><a href="staking.html" style="--i:3" data-label="Staking"><small>04</small>Staking</a><a href="launch.html" style="--i:4" data-label="Launch"><small>05</small>Launch</a><a href="burn.html" style="--i:5" data-label="Burn"><small>06</small>Burn</a><a href="roadmap.html" style="--i:6" data-label="Roadmap"><small>07</small>Roadmap</a><a href="whitepaper.html" style="--i:7" data-label="Whitepaper"><small>08</small>Whitepaper</a><a href="build.html" style="--i:8" data-label="Build"><small>09</small>Build</a><a href="governance.html" style="--i:9" data-label="Governance"><small>10</small>Governance</a><a href="security.html" style="--i:10" data-label="Security"><small>11</small>Security</a><a href="community.html" style="--i:11" data-label="Community"><small>12</small>Community</a></nav>
+</div>
+<main id="main">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="liquid" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="3" result="n"><animate attributeName="baseFrequency" dur="8s" values="0.008 0.012;0.014 0.006;0.008 0.012" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" in2="n" scale="0"/></filter>
+</defs></svg>
+
+<section class="phero xer">
+  <div class="stage" id="stage"></div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <div class="crumb"><span class="ic"><i data-i="x-globe"></i></span>Xeris and XRS</div>
+    <h1 class="h-page" data-split>TWAX is built to run on XRS</h1>
+    <p class="lead">TWAX is designed as an open economic layer for the Xeris ecosystem. XRS is the native asset it stakes, trades against and buys back with. The globe shows Earth at night, photographed by NASA.</p>
+    <div class="ctas">
+      <a class="btn btn-ghost" href="https://xeris.netlify.app/" target="_blank" rel="noopener"><i data-i="external-link"></i>Visit Xeris</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <h2 class="h-sec" data-split>Two tokens, two different jobs</h2>
+    <div class="vs" style="margin-top:clamp(32px,5vw,60px)">
+      <div class="vs-h"><span></span><b><img src="assets/img/coin-512.png" alt="" width="34" height="34">TWAX</b><b><span class="xdot"></span>XRS</b></div>
+      <div class="vs-r"><span>What it is</span><p>A proposed community token</p><p>The native asset of the Xeris chain</p></div>
+      <div class="vs-r"><span>Supply</span><p>Fixed at 21,000,000</p><p>Set by Xeris' own emission schedule</p></div>
+      <div class="vs-r"><span>Staking</span><p>Not assumed to be stakeable natively</p><p>The asset actually staked on Xeris</p></div>
+      <div class="vs-r"><span>In the market</span><p>One side of TWAX/XRS</p><p>The other side, and what buybacks spend</p></div>
+      <div class="vs-r"><span>Halvings</span><p>Reward emissions halve every 6 months</p><p>Independent. TWAX does not change it</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec band-navy">
+  <div class="wrap">
+    <div class="acc-head">
+      <h2 class="h-sec" data-split>Four places TWAX touches XRS</h2>
+      <p class="muted">Hover or tap a panel to open it.</p>
+    </div>
+    <div class="iacc" id="iacc">
+      <button class="ip on" style="--bx:18%;--by:38%"><span class="img"></span><span class="t"><b>The TWAX/XRS market</b><span>The intended primary market. Liquidity ownership, withdrawal authority and routing must all be published. A market pair does not guarantee liquidity or price.</span></span></button>
+      <button class="ip" style="--bx:52%;--by:30%"><span class="img"></span><span class="t"><b>Native XRS staking</b><span>Wallet baskets account for real XRS staked on Xeris, in dedicated accounts if supported or a pooled position with separate wallet records.</span></span></button>
+      <button class="ip" style="--bx:78%;--by:42%"><span class="img"></span><span class="t"><b>Buybacks with XRS</b><span>XRS buys TWAX on the TWAX/XRS market and the TWAX is burned. XRS itself is not burned by this process.</span></span></button>
+      <button class="ip" style="--bx:34%;--by:62%"><span class="img"></span><span class="t"><b>Apps that bring activity</b><span>Wallets, marketplaces, payments, games and AI agents built by anyone. More real use is the only route to more demand for both.</span></span></button>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap split">
+    <div class="stack">
+      <h2 class="h-sec" data-split>What Xeris says it provides</h2>
+      <p class="lead">TWAX depends on features of the Xeris chain. This is how the Xeris v1.4 white paper describes them.</p>
+      <p class="src">Source: <a href="https://xeris.netlify.app/whitepaper" target="_blank" rel="noopener">XerisCoin technical white paper, revision 1.4</a>. Xeris describes its mainnet as not yet launched, so check these details against official Xeris documentation before relying on them.</p>
+    </div>
+    <ul class="xfacts">
+      <li><i data-i="x-layers"></i><div><b>Three-part block production</b><span>A Proof-of-History chain for ordering, a stake-weighted leader draw and Scrypt Proof-of-Work.</span></div></li>
+      <li><i data-i="speedometer-loop"></i><div><b>4-second slots</b><span>Each block is produced in a four-second window.</span></div></li>
+      <li><i data-i="security"></i><div><b>Post-quantum block signatures</b><span>Every block carries a hybrid Ed25519 and ML-DSA-65 signature.</span></div></li>
+      <li><i data-i="x-basket"></i><div><b>Native staking</b><span>1,000 XRS to be eligible to mine, a 7-day unbonding period, and staking rewards the paper describes as not guaranteed.</span></div></li>
+      <li><i data-i="x-split"></i><div><b>Native DeFi</b><span>A constant-product swap and a bonding-curve launchpad built into the protocol.</span></div></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec-tight band-face">
+  <div class="wrap note">
+    <i data-i="alert-circle"></i>
+    <p><b>TWAX is a community proposal, not a Xeris Technologies product.</b> Voting with TWAX gives no ownership of Xeris, and nothing here says Xeris supports or endorses TWAX.</p>
+  </div>
+</section>
+
+<a class="next" href="staking.html" data-pt="push">
+  <div class="wrap">
+    <div class="k"><i data-i="x-basket"></i>Next: xrs-backed wallet baskets</div>
+    <div class="t">Staking<i data-i="arrow-right"></i></div>
+  </div>
+</a>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div>
+        <a class="brand" href="index.html" data-pt="iris"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
+        <p class="muted small" style="margin-top:16px">A proposed fixed-supply community token and open economic protocol for the Xeris ecosystem.</p>
+        <div class="socials"><a href="#" aria-label="TWAX on X (link coming soon)" data-soon><i data-i="twitter-x"></i></a><a href="#" aria-label="TWAX on Telegram (link coming soon)" data-soon><i data-i="telegram"></i></a><a href="#" aria-label="TWAX on Discord (link coming soon)" data-soon><i data-i="discord"></i></a><a href="#" aria-label="TWAX on GitHub (link coming soon)" data-soon><i data-i="github-loop"></i></a></div>
+        <p class="ph-note">Social links are placeholders until the official accounts are live.</p>
+      </div>
+      <div><h4>Protocol</h4><ul><li><a href="token.html">Token</a></li><li><a href="xeris.html">Xeris</a></li><li><a href="staking.html">Staking</a></li><li><a href="burn.html">Burn</a></li></ul></div>
+      <div><h4>Launch</h4><ul><li><a href="launch.html">Launch</a></li><li><a href="roadmap.html">Roadmap</a></li><li><a href="whitepaper.html">Whitepaper</a></li><li><a href="governance.html">Governance</a></li></ul></div>
+      <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
+    </div>
+    <div class="foot-legal">
+      <p>TWAX is a proposed protocol described in a Version 2.0 draft white paper. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <span>&copy; <span data-year></span> TWAX community</span>
+      <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
+    </div>
+  </div>
+</footer>
+<div class="pt" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pt-push" aria-hidden="true"></div><div class="pt-iris" aria-hidden="true"></div><div class="pt-label" aria-hidden="true"></div>
+<script defer src="assets/vendor/gsap.min.js"></script>
+<script defer src="assets/vendor/ScrollTrigger.min.js"></script>
+<script defer src="assets/vendor/SplitText.min.js"></script>
+<script defer src="assets/vendor/ScrambleTextPlugin.min.js"></script>
+<script defer src="assets/vendor/lenis.min.js"></script>
+<script type="module" src="assets/js/site.js"></script>
+<script type="module" src="assets/js/pages/xeris.js"></script>
+</body>
+</html>

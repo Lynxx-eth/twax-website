@@ -1,0 +1,26 @@
+.rm .copy{transition:opacity .4s}
+.hud{position:absolute;z-index:3;right:var(--gut);bottom:clamp(28px,6vh,70px);width:min(460px,calc(100% - 2*var(--gut)));opacity:0;transform:translateY(20px);transition:opacity .5s,transform .6s var(--ease)}
+.hud.on{opacity:1;transform:none}
+.hud-dots{display:flex;gap:8px;margin-bottom:14px}
+.hud-dots span{flex:1;height:4px;border-radius:4px;background:var(--line-2);overflow:hidden;position:relative}
+.hud-dots span i{position:absolute;inset:0;background:var(--gold);transform-origin:left;transform:scaleX(0)}
+.cube{position:relative;height:250px;perspective:1100px}
+.face{position:absolute;inset:0;background:rgba(14,14,14,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line-2);border-radius:24px;padding:26px;backface-visibility:hidden;transform-origin:50% 50% -125px;display:flex;flex-direction:column;gap:10px}
+.face .ph{font:600 14px var(--mono);color:var(--gold)}
+.face h3{font-size:clamp(26px,2.6vw,36px)}
+.face p{margin:0;color:#cfd0d2;font-size:15px}
+@media(max-width:820px){.hud{left:var(--gut);right:var(--gut);width:auto}.cube{height:230px}.rm.hud-on .copy{opacity:0}}
+.phases{list-style:none;margin:clamp(32px,5vw,56px) 0 0;padding:0;display:grid;gap:0}
+.phases li{display:grid;grid-template-columns:minmax(0,90px) minmax(0,1fr) minmax(0,1.4fr);gap:20px;padding:26px 0;border-top:1px solid var(--line);align-items:start}
+.phases li:last-child{border-bottom:1px solid var(--line)}
+.phases .n{font-family:var(--display);font-size:clamp(30px,3vw,44px);color:var(--gold);line-height:1}
+.phases h3{font-size:clamp(22px,2vw,28px)}
+.phases p{margin:0;color:#cfd0d2}
+@media(max-width:700px){.phases li{grid-template-columns:minmax(0,60px) minmax(0,1fr)}.phases p{grid-column:2}}
+.dprog{display:flex;align-items:baseline;gap:12px;margin-top:10px}
+.decisions{display:flex;flex-direction:column;gap:10px}
+.dec{background:#000;border-radius:18px;padding:18px 20px;display:block;transition:background .3s}
+.dec:has(input:checked){background:#16140a}
+.dec .cbx{width:100%}
+.dec b{display:block;font-size:17px}
+.dec small{display:block;color:var(--muted);font-weight:500;font-size:14px;margin-top:2px}

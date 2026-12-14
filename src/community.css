@@ -1,0 +1,15 @@
+.soc-head{display:flex;justify-content:space-between;align-items:end;gap:16px 40px;flex-wrap:wrap;margin-bottom:clamp(28px,4vw,48px)}
+.socs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.soc{position:relative;display:flex;flex-direction:column;gap:8px;padding:26px;border-radius:26px;background:var(--face);min-height:240px;overflow:hidden;isolation:isolate;transition:transform .5s var(--spring)}
+.soc::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--gold);clip-path:circle(0% at 30px 30px);transition:clip-path .6s var(--ease)}
+.soc:hover::before,.soc:focus-visible::before{clip-path:circle(150% at 30px 30px)}
+.soc:hover,.soc:focus-visible{color:#000;transform:translateY(-4px)}
+.soc svg{width:40px;height:40px;margin-bottom:auto}
+.soc b{font-family:var(--display);font-weight:400;font-size:30px;line-height:1}
+.soc span{font-size:15px;opacity:.8}
+.soc em{font-style:normal;font-size:13px;font-weight:800;opacity:.7}
+@media(max-width:900px){.socs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.socs{grid-template-columns:minmax(0,1fr)}.soc{min-height:180px}}
+.nform{display:flex;flex-direction:column;gap:14px}
+.nform .btn{align-self:flex-start;margin-top:6px}
+.nok{display:flex;align-items:center;gap:14px;font-weight:700;color:var(--ok)}

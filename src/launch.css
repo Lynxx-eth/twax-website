@@ -1,0 +1,42 @@
+.ba-head{display:flex;justify-content:space-between;align-items:end;gap:16px 40px;flex-wrap:wrap;margin-bottom:clamp(28px,4vw,48px)}
+.ba{position:relative;border-radius:28px;overflow:hidden;min-height:340px;user-select:none;touch-action:pan-y}
+.ba-side{position:absolute;inset:0;padding:clamp(26px,4vw,56px);display:flex;flex-direction:column;gap:18px}
+.ba-side .tag{font-family:var(--display);font-size:clamp(24px,3vw,40px);line-height:1}
+.ba-side .ticks li{font-size:clamp(16px,1.5vw,19px)}
+.ba-side>*{max-width:44%}
+@media(max-width:700px){.ba-side>*{max-width:100%}}
+.ba .old{background:#1b1b1b}
+.ba .new{background:var(--gold);color:#000;clip-path:inset(0 0 0 var(--p));align-items:flex-end;text-align:right}
+.ba .new .ticks li{color:#000;padding-left:0;padding-right:30px}
+.ba .new .ticks li::before{left:auto;right:0;background-color:#000;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%23e2c736' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;z-index:3;margin:0}
+.ba-handle{position:absolute;top:0;bottom:0;left:var(--p);width:3px;background:#000;transform:translateX(-50%);z-index:2;pointer-events:none}
+.ba-handle span{position:absolute;top:50%;left:50%;width:54px;height:54px;border-radius:50%;background:var(--chalk);color:#000;display:grid;place-items:center;transform:translate(-50%,-50%);box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.ba-handle svg{width:26px;height:26px}
+.ba input:focus-visible~.ba-handle span{outline:3px solid var(--gold);outline-offset:3px}
+@media(max-width:700px){.ba{min-height:520px}.ba .new{align-items:flex-start;text-align:left}.ba .new{clip-path:inset(var(--p) 0 0 0)}.ba-handle{left:0;right:0;width:auto;height:3px;top:var(--p);bottom:auto;transform:translateY(-50%)}.ba input{cursor:ns-resize}.ba .new{justify-content:flex-end}.ba .new .ticks li{padding-right:0;padding-left:30px}.ba .new .ticks li::before{left:0;right:auto}}
+.sim{align-items:start}
+.meter .mt{font-size:18px;margin-bottom:12px}
+.meter .mt b{font-size:28px;margin-right:8px}
+.meter .bar{height:16px;border-radius:99px;background:var(--face-2);overflow:hidden}
+.meter .bar i{display:block;height:100%;width:0;background:var(--gold);border-radius:99px;transition:width .8s var(--spring)}
+.meter.full .bar i{background:var(--ok)}
+.field .btn{min-height:44px;padding:0 16px}
+.log{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:200px;overflow:auto}
+.log li{display:flex;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:12px;background:var(--face);font-size:15px;animation:tin .45s var(--spring)}
+.log li span:last-child{font-family:var(--mono);color:var(--gold)}
+.sim-foot{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap;margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}
+.done{display:flex;align-items:center;gap:14px;margin-top:14px;color:var(--ok);font-weight:700}
+.flav{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px calc(50% - min(260px,43%)) 24px;scrollbar-width:none}
+.flav::-webkit-scrollbar{display:none}
+.fl{flex:0 0 min(520px,86%);scroll-snap-align:center;border-radius:30px;padding:clamp(26px,3.5vw,44px);transition:transform .5s var(--ease),opacity .5s;min-height:440px;display:flex;flex-direction:column;gap:18px}
+.fl:not(.act){transform:scale(.93);opacity:.55}
+.fl h3{font-size:clamp(34px,4vw,56px)}
+.fl .pill{align-self:flex-start;padding:6px 14px;border-radius:999px;font-weight:700;font-size:14px;border:1.5px solid currentColor}
+.fl dl{margin:0;display:grid;gap:14px}
+.fl dl div{display:grid;grid-template-columns:110px 1fr;gap:14px;border-top:1.5px solid currentColor;padding-top:12px;opacity:.92}
+.fl dt{font-weight:800}.fl dd{margin:0}
+.fl .ticks li{color:inherit}
+.flav-nav{display:flex;gap:10px}
+.flav-nav .btn{width:54px;padding:0;justify-content:center}
+#flavSec{transition:background-color .6s}

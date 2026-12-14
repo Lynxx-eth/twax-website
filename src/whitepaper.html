@@ -1,0 +1,296 @@
+<section class="phero">
+  <div class="stage" id="stage"></div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <div class="crumb"><span class="ic"><i data-i="document-list"></i></span>White paper</div>
+    <h1 class="h-page" data-split>The TWAX Protocol, Version 2.0</h1>
+    <p class="lead">A Xeris-connected community token and open economic protocol. Draft dated December 2026. Read it here in full or download the PDF.</p>
+    <div class="ctas">
+      <a class="btn venom" href="assets/docs/TWAX-Protocol-White-Paper-v2.0.pdf" target="_blank" rel="noopener"><i data-i="download-loop"></i>Download PDF</a>
+      <a class="btn btn-ghost" href="#read"><i data-i="document-list"></i>Read online</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap split fb-wrap">
+    <div class="stack">
+      <h2 class="h-sec" data-split>The paper in six pages</h2>
+      <p class="lead">Short on time? Flip through the summary. Each page links to the full section below.</p>
+      <div class="fb-nav"><button class="btn btn-ghost" id="fbPrev" aria-label="Previous page"><i data-i="arrow-left"></i></button><span class="num" id="fbNum">1 / 6</span><button class="btn btn-gold" id="fbNext" aria-label="Next page"><i data-i="arrow-right"></i></button></div>
+    </div>
+    <div class="flipbook" id="flipbook" tabindex="0" aria-label="Summary flipbook. Use left and right arrow keys."></div>
+  </div>
+</section>
+
+<section class="sec wp" id="read">
+  <div class="wrap wp-grid">
+    <aside class="toc-wrap">
+      <button class="toc-btn" id="tocBtn" aria-expanded="false"><i data-i="document-list"></i><span id="tocCur">Contents</span><i data-i="chevron-down"></i></button>
+      <nav class="toc" id="toc" aria-label="White paper sections"></nav>
+    </aside>
+    <article class="doc" id="doc">
+      <header class="doc-h">
+        <p class="kick">The TWAX Protocol, Version 2.0 draft</p>
+        <p class="doc-sub">A fixed-supply, XRS-paired community economy for transparent launch access, XRS-backed staking baskets, deflationary token mechanics and permissionless development.</p>
+        <div class="callout"><b>Version 2.0 design changes.</b> This draft removes the automatic 50/50 purchase split and 365-day supply lock; adds a 1% (210,000-token) cumulative launch purchase cap per eligible wallet; retains wallet staking baskets, existing reward allocations, buybacks, burns and six-month halvings; and adds a post-Year-3 buyback-and-burn acceleration phase.</div>
+        <p class="muted"><b>Working premise.</b> TWAX is proposed as an open economic layer connected to Xeris. Its core monetary rules should be publicly inspectable, while independent developers remain free to build applications and services around it. This document describes a proposed design, not a claim that every feature is deployed, audited, supported by Xeris, or guaranteed to produce returns.</p>
+      </header>
+
+      <h2 id="revision">Revision summary</h2>
+      <p>This Version 2.0 draft revises the supplied Version 2.0 community-token paper for the $TWAX name while retaining its principal economic structure: a 21,000,000 maximum supply; a TWAX/XRS market; XRS-backed wallet staking baskets; developer and community staking reward splits; creator-fee split; six-month reward halvings; a four-year ecosystem distribution concept; open-source protocol; staked voting; and security disclosures.</p>
+      <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Area</th><th>TWAX Protocol treatment</th></tr></thead><tbody>
+        <tr><td data-l="Area">Wallet purchase cap</td><td data-l="Treatment">210,000 TWAX cumulative purchases per eligible wallet (1% of maximum supply).</td></tr>
+        <tr><td data-l="Area">Automatic purchase lock</td><td data-l="Treatment">Removed: no automatic 50/50 tradable/locked split and no automatic 365-day purchase lock.</td></tr>
+        <tr><td data-l="Area">Staking baskets</td><td data-l="Treatment">Wallet-level accounting tied to actual XRS principal and native staking, where supported.</td></tr>
+        <tr><td data-l="Area">Reward allocations</td><td data-l="Treatment">Developer 50/50; creator fees 50/50; community treasury 50/50.</td></tr>
+        <tr><td data-l="Area">Halving</td><td data-l="Treatment">Reward emission rate halves every six months.</td></tr>
+        <tr><td data-l="Area">Post-Year-3 phase</td><td data-l="Treatment">After month 36, increase buyback-and-burn cadence/priority using designated funds and published limits.</td></tr>
+        <tr><td data-l="Area">Launch</td><td data-l="Treatment">Fair launch preferred; capped presale offered as a documented alternative.</td></tr>
+        <tr><td data-l="Area">Open economy</td><td data-l="Treatment">Permissionless applications, marketplaces, payments, AI-agent, analytics and developer ecosystem.</td></tr>
+      </tbody></table></div>
+
+      <h2 id="summary">Executive summary</h2>
+      <p>$TWAX is a proposed fixed-supply community token for the Xeris ecosystem. Its initial maximum supply is 21,000,000 TWAX. The intended primary market is TWAX/XRS. Under Version 2.0, no eligible wallet may purchase more than 210,000 TWAX cumulatively through the official launch mechanism. Purchases are not automatically split or locked.</p>
+      <ul>
+        <li><b>Supply:</b> 21,000,000 maximum initial supply; no additional minting after launch under the proposed core rules.</li>
+        <li><b>Launch cap:</b> 1% of maximum supply per eligible wallet, equal to 210,000 TWAX.</li>
+        <li><b>Staking:</b> wallet-specific baskets account for actual XRS staking principal and realized rewards.</li>
+        <li><b>Developer stake:</b> initial 1,000 XRS; net realized rewards split 50% to TWAX buyback/burn and 50% to XRS purchases for basket funding.</li>
+        <li><b>Creator fees:</b> 50% to TWAX buyback/burn and 50% to eligible holder staking rewards.</li>
+        <li><b>Community treasury:</b> separate 1,000 XRS; net realized rewards split 50% to TWAX buybacks/staking support and 50% to holder rewards.</li>
+        <li><b>Halving:</b> TWAX community reward emissions halve every six months.</li>
+        <li><b>Year 3 transition:</b> after month 36, buyback-and-burn operations become more aggressive, subject to available realized funds and published execution limits.</li>
+        <li><b>Open economy:</b> public code, APIs, indexers, dashboards and permissionless third-party applications.</li>
+      </ul>
+      <div class="callout">No token price, market capitalization, 7% APY, liquidity level, XRS supply impact or investment return is guaranteed. Any scenario or calculation in this paper is explanatory, not a forecast.</div>
+
+      <h2 id="s1">1. Purpose and design principles</h2>
+      <ul>
+        <li><b>Transparency:</b> publish supply, launch allocations, wallet-cap records, basket accounting, treasury movements, fees, buybacks, burns and distributions.</li>
+        <li><b>Fixed monetary policy:</b> enforce the maximum supply and reward schedule through verifiable code.</li>
+        <li><b>Fair access:</b> apply public launch rules and the same per-wallet purchase ceiling.</li>
+        <li><b>Community participation:</b> provide defined voting, grants and contributor programs.</li>
+        <li><b>Permissionless innovation:</b> independent developers may build applications using documented interfaces.</li>
+        <li><b>Security by design:</b> cryptographic controls, testing, audits and protocol rules provide security; AI monitoring is supplemental.</li>
+        <li><b>Separation of funds:</b> distinguish liquidity principal, staking principal, realized rewards, treasury assets, fees, buybacks and burns.</li>
+      </ul>
+
+      <h2 id="s2">2. Token supply and allocation</h2>
+      <p>The proposed initial maximum supply is 21,000,000 TWAX. No additional tokens should be minted after launch. Deployment verification must demonstrate that no hidden mint authority or privileged supply-expansion path exists.</p>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Allocation category</th><th>Amount</th><th>Share</th></tr></thead><tbody>
+        <tr><td>Public launch and liquidity</td><td class="num">8,400,000</td><td>40%</td></tr>
+        <tr><td>Community rewards</td><td class="num">4,200,000</td><td>20%</td></tr>
+        <tr><td>Ecosystem development</td><td class="num">3,150,000</td><td>15%</td></tr>
+        <tr><td>Treasury</td><td class="num">2,100,000</td><td>10%</td></tr>
+        <tr><td>Founder/team</td><td class="num">1,050,000</td><td>5%</td></tr>
+        <tr><td>Strategic partnerships</td><td class="num">1,050,000</td><td>5%</td></tr>
+        <tr><td>Reserve</td><td class="num">1,050,000</td><td>5%</td></tr>
+        <tr><td>Total</td><td class="num">21,000,000</td><td>100%</td></tr>
+      </tbody></table></div>
+      <p>The allocation is retained from the source paper and remains proposed. Exact wallet addresses, vesting/release schedules, custody and control arrangements must be disclosed before launch. The wallet purchase cap applies to launch purchases through the designated mechanism; it does not automatically cap tokens received through grants, rewards, airdrops or secondary-market transfers unless separately specified.</p>
+
+      <h2 id="s3">3. 1% wallet purchase cap</h2>
+      <p>The official fair-launch or presale mechanism must enforce a cumulative purchase ceiling of 1% of the initial maximum supply for each eligible wallet: 210,000 TWAX. This is a cumulative ceiling across all launch transactions and phases, not a per-transaction allowance.</p>
+      <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Metric</th><th>Rule</th></tr></thead><tbody>
+        <tr><td data-l="Metric">Maximum supply</td><td data-l="Rule">21,000,000 TWAX</td></tr>
+        <tr><td data-l="Metric">Purchase cap</td><td data-l="Rule">1% of maximum supply</td></tr>
+        <tr><td data-l="Metric">Maximum cumulative launch purchase</td><td data-l="Rule">210,000 TWAX per eligible wallet</td></tr>
+        <tr><td data-l="Metric">Cap reset</td><td data-l="Rule">None during the defined launch period</td></tr>
+        <tr><td data-l="Metric">Automatic lock</td><td data-l="Rule">None; former 365-day lock removed</td></tr>
+        <tr><td data-l="Metric">Secondary-market transfers</td><td data-l="Rule">Not covered by launch cap unless a separate disclosed rule applies</td></tr>
+      </tbody></table></div>
+      <p>The launch contract or sale router should record each wallet's cumulative purchased amount and reject transactions that exceed the cap. Multiple launch venues must share or reconcile the same cap registry. A wallet cap is not a one-person-one-cap guarantee: one person may control multiple wallets. Any Sybil-resistance or identity process must be disclosed and reviewed for privacy, fairness and legal compliance. The protocol should not claim the cap applies to every secondary-market purchase unless its architecture can reliably enforce that without disrupting ordinary transfers.</p>
+
+      <h2 id="s4">4. Fair launch and presale framework</h2>
+      <h3>4.1 Preferred baseline: transparent fair launch</h3>
+      <p>A fair launch is the preferred baseline. The public-launch allocation should be offered through a published mechanism with transparent price discovery and the same 210,000-TWAX cumulative purchase ceiling per eligible wallet. The ceiling is a maximum, not a promised allocation.</p>
+      <ul>
+        <li>Publish launch date, duration, price-discovery method, accepted asset, transaction costs, sale limits and allocation formula.</li>
+        <li>Use a transparent mechanism such as a public auction or fixed-price pro-rata sale; disclose oversubscription and refund rules.</li>
+        <li>Publish source code, audit status, cap-registry logic, treasury addresses and final allocation report.</li>
+        <li>Separate sale proceeds from liquidity reserves, staking principal and protocol revenue.</li>
+        <li>Disclose team, treasury, reserve and partnership allocations and any vesting.</li>
+      </ul>
+      <h3>4.2 Alternative: capped presale</h3>
+      <p>A presale may fund audits, liquidity, development or launch infrastructure. It must have a public subscription window, disclosed price or pricing formula, use-of-proceeds budget, custody, refund/cancellation terms, eligibility rules and the same 210,000-TWAX cumulative purchase ceiling per wallet. Any private or strategic allocation must be separately disclosed and must not secretly bypass the cap or obtain undisclosed preferential economics.</p>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Issue</th><th>Fair launch (preferred)</th><th>Capped presale (alternative)</th></tr></thead><tbody>
+        <tr><td>Access</td><td>Public under published rules</td><td>Eligible participants in a defined window</td></tr>
+        <tr><td>Price formation</td><td>Auction or transparent formula</td><td>Pre-disclosed price/formula</td></tr>
+        <tr><td>Wallet cap</td><td>210,000 cumulative</td><td>210,000 cumulative</td></tr>
+        <tr><td>Main trade-off</td><td>Potentially more volatile opening market</td><td>Potential allocation/fairness concerns</td></tr>
+      </tbody></table></div>
+      <h3>4.3 Liquidity and TWAX/XRS market</h3>
+      <p>TWAX/XRS is the intended primary market route and may be used for protocol buybacks. Publish liquidity-provider ownership, withdrawal authority, lock terms if any, routing, slippage limits, execution cadence and transaction reporting. Liquidity deposits are capital, not protocol revenue. A market pair does not guarantee liquidity, stable price or appreciation.</p>
+
+      <h2 id="s5">5. XRS-backed wallet staking baskets</h2>
+      <p>The basket model remains central. Removing the automatic purchase lock does not remove staking baskets. Each eligible wallet may have a separate accounting record linking its participation to an attributable share of actual XRS native staking. TWAX itself is not assumed to be accepted by Xeris native staking; XRS is the native staking asset.</p>
+      <ul>
+        <li>Each eligible wallet has a separate basket record.</li>
+        <li>Records include attributed XRS principal, native staking position references, realized rewards, fees and distributions.</li>
+        <li>Basket accounting must reconcile to actual XRS controlled and staked by the protocol.</li>
+        <li>Reward entitlements follow published rules; no XRS principal or reward may be counted in more than one basket.</li>
+        <li>The protocol must specify whether basket eligibility requires voluntary TWAX staking, holding or another objective participation condition. This is separate from the removed automatic purchase lock.</li>
+      </ul>
+      <p>If Xeris supports dedicated native staking accounts per basket, they may be used. Otherwise, XRS may be staked in a pooled native position while wallet-level accounting remains separate. Ownership, principal, rewards, withdrawal rights, validator exposure and fees must remain auditable. Verify Xeris' current official rules for account creation, signers, minimums, validators, reward claiming, unbonding, slashing, delegation and smart-contract permissions before implementation.</p>
+      <p>Rewards must be based on realized native staking rewards and other explicitly designated funding. A 7% APY may be modeled as a target but must not be advertised as guaranteed unless a funded, enforceable mechanism can meet it under adverse conditions.</p>
+
+      <h2 id="s6">6. Independent six-month halving schedule</h2>
+      <p>TWAX community reward emissions halve every six months. Xeris' native emission schedule remains independent. Halving reduces the rate of scheduled distribution, not existing balances or the 21,000,000 maximum supply.</p>
+      <div class="scroll"><table class="tbl"><thead><tr><th>Time from launch</th><th>Scheduled emission rate</th></tr></thead><tbody>
+        <tr><td>Months 0–6</td><td>100% of initial rate</td></tr><tr><td>Months 6–12</td><td>50%</td></tr><tr><td>Months 12–18</td><td>25%</td></tr><tr><td>Months 18–24</td><td>12.5%</td></tr><tr><td>Months 24–30</td><td>6.25%</td></tr><tr><td>Months 30–36</td><td>3.125%</td></tr><tr><td>Months 36–42</td><td>1.5625%</td></tr><tr><td>Months 42–48</td><td>0.78125%</td></tr><tr><td>Thereafter</td><td>Halves every six months</td></tr>
+      </tbody></table></div>
+      <p>The exact initial emission rate, reward allocation, epoch boundaries, rounding rules and treatment of missed distributions must be encoded and tested. Undistributed tokens remain in their original allocation unless an explicit, pre-disclosed rule authorizes another treatment.</p>
+
+      <h2 id="s7">7. Post-Year-3 deflationary acceleration</h2>
+      <p>At the end of month 36, the protocol enters a Post-Year-3 Deflationary Acceleration Phase. The community reward emission schedule continues to halve every six months; it does not abruptly stop or lose its existing reward allocations. The change is to the operating priority and cadence of the buyback-and-burn program.</p>
+      <ul>
+        <li>Increase the frequency or regularity of TWAX/XRS buyback execution after month 36, subject to actual available funds, market depth, slippage limits and published safeguards.</li>
+        <li>Continue directing the existing 50% developer-stake net-reward share to TWAX buyback and permanent burn.</li>
+        <li>Continue directing the existing 50% creator-fee net share to TWAX buyback and permanent burn.</li>
+        <li>Continue the existing 50% community-treasury net-reward allocation to buybacks and staking support; disclose the portion permanently burned versus retained for basket support.</li>
+        <li>If the community reward allocation contains tokens that are genuinely unallocated or remain undistributed, they may be added to a post-Year-3 burn reserve only under a rule defined before launch, with no double-counting and no reduction of already-earned holder rewards.</li>
+        <li>Publish monthly and cumulative buyback, burn, net-emission and circulating-supply reports. A burn should be counted only after permanent on-chain destruction is verified.</li>
+      </ul>
+      <p>The acceleration phase does not mean that XRS is automatically burned. XRS is the asset used to buy TWAX on the TWAX/XRS market; the acquired TWAX is then permanently burned. XRS principal committed to native staking remains XRS staking principal unless a separate, explicit XRS-burn mechanism is independently designed and approved.</p>
+
+      <h2 id="s8">8. Existing reward and treasury allocations (retained)</h2>
+      <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Funding stream</th><th>Allocation 1</th><th>Allocation 2</th></tr></thead><tbody>
+        <tr><td data-l="Stream">Developer stake net realized rewards</td><td data-l="Allocation 1">50%: TWAX buyback and permanent burn</td><td data-l="Allocation 2">50%: XRS purchases for basket funding</td></tr>
+        <tr><td data-l="Stream">Creator fees, net</td><td data-l="Allocation 1">50%: TWAX buyback and permanent burn</td><td data-l="Allocation 2">50%: eligible holder staking rewards</td></tr>
+        <tr><td data-l="Stream">Community treasury net realized rewards</td><td data-l="Allocation 1">50%: TWAX buybacks and staking support</td><td data-l="Allocation 2">50%: holder staking rewards</td></tr>
+      </tbody></table></div>
+      <p>The developer stake begins with a proposed 1,000 XRS purchase and stake. A separate 1,000 XRS community treasury is proposed. Principal is not revenue. The community treasury's first 50% must be split transparently between actual burn and retained staking support before deployment. Do not claim a triple burn unless all three streams permanently destroy TWAX.</p>
+
+      <h2 id="s9">9. Open-source economy and Xeris ecosystem growth</h2>
+      <p>TWAX is intended to function as an open economic layer rather than a closed application. The core token and accounting protocol should be open source, with public specifications, tests, build instructions, deployment records and a suitable license. Independent developers should be able to inspect, fork and extend the system.</p>
+      <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Open economy layer</th><th>Potential contribution to the ecosystem</th></tr></thead><tbody>
+        <tr><td data-l="Layer">Wallets and portfolio tools</td><td data-l="Contribution">Make TWAX/XRS balances, baskets and rewards easy to inspect and use.</td></tr>
+        <tr><td data-l="Layer">Marketplaces and commerce</td><td data-l="Contribution">Enable merchants and creators to accept or exchange ecosystem assets where supported.</td></tr>
+        <tr><td data-l="Layer">Payment and settlement tools</td><td data-l="Contribution">Create additional transactional uses and routes into Xeris.</td></tr>
+        <tr><td data-l="Layer">AI agents and automation</td><td data-l="Contribution">Build trading interfaces, treasury monitoring, customer services and workflow agents with explicit permissions.</td></tr>
+        <tr><td data-l="Layer">Analytics and data services</td><td data-l="Contribution">Offer public supply, staking, fee, burn and liquidity analytics.</td></tr>
+        <tr><td data-l="Layer">Games and community apps</td><td data-l="Contribution">Create optional use cases, participation programs and community distribution.</td></tr>
+        <tr><td data-l="Layer">Developer grants and APIs</td><td data-l="Contribution">Lower the cost of building independent Xeris-connected applications.</td></tr>
+        <tr><td data-l="Layer">Subnet and infrastructure integrations</td><td data-l="Contribution">Explore Xeris subnet-compatible services only where technical interfaces and governance permit.</td></tr>
+      </tbody></table></div>
+      <p>The public API and indexer should expose supply, balances, launch-cap usage, basket accounting, XRS staking references, rewards, fees, buybacks, burns, halving epochs and governance data. The API is an access layer; authoritative economic state must remain independently verifiable from on-chain records.</p>
+      <p>The intended feedback loop is: open tools attract developers and users; useful applications generate transactions and ecosystem activity; activity may create demand for XRS and TWAX, fees and staking participation; realized fee and staking rewards fund the published reward and buyback rules; verified burns reduce TWAX supply. This is a hypothesis to test, not a guaranteed growth loop.</p>
+
+      <h2 id="s10">10. Growth model, volume accounting and accumulation</h2>
+      <p>This section replaces the source paper's scenario charts with a text-only accounting framework. It does not introduce a new protocol fee, fee rate, APY, price target or forecast. The source paper does not specify the creator-fee rate, future trading volume, realized XRS staking yield, market price or execution costs; therefore no numeric burn or reward forecast can be responsibly calculated from the available protocol parameters alone.</p>
+      <h3>10.1 Volume-linked creator-fee accounting</h3>
+      <p>Where an application or marketplace charges a creator fee, define the fee rate and covered activity in advance. For a reporting period, gross creator fees can be expressed as:</p>
+      <div class="formula">Gross creator fees = eligible fee-bearing volume × published creator-fee rate</div>
+      <p>Net creator fees equal gross creator fees less explicitly attributable collection costs, refunds and other disclosed deductions. Under the retained allocation, net creator fees are divided as follows:</p>
+      <ul><li>50% of net creator fees: TWAX buyback and permanent burn.</li><li>50% of net creator fees: eligible holder staking rewards.</li></ul>
+      <p>The protocol should publish eligible volume, the applied fee rate, gross fees, deductions, net fees, the TWAX buyback amount, the quantity of TWAX acquired, the quantity permanently burned and the amount distributed to holders. If no fee is charged on a particular activity, that activity contributes no creator-fee funding.</p>
+      <h3>10.2 Staking-reward accumulation</h3>
+      <p>Developer-stake and community-treasury calculations must use realized net rewards, not principal, estimated yield or an advertised APY. For each reporting period:</p>
+      <ul>
+        <li><b>Developer stake:</b> 50% of net realized XRS staking rewards is allocated to TWAX buyback/burn; 50% is allocated to XRS purchases for basket funding.</li>
+        <li><b>Community treasury:</b> 50% of net realized rewards is allocated to TWAX buybacks and staking support; 50% is allocated to holder staking rewards. The first 50% must be further disclosed as burned TWAX versus XRS or other assets retained for basket support.</li>
+        <li><b>Holder reward pool:</b> creator-fee allocation plus the holder-reward portion of community-treasury net rewards, plus any other explicitly authorized funding.</li>
+      </ul>
+      <div class="formula">Net distributable rewards = realized rewards − disclosed fees, costs and reserves</div>
+      <p>Wallet-level reward accumulation should be based on the published eligibility rule and each wallet's attributable basket participation over the applicable earning period. The accounting system must prevent the same XRS principal or reward from being credited to multiple baskets.</p>
+      <h3>10.3 TWAX burn and supply accumulation</h3>
+      <p>For each period, report separately the TWAX bought, the TWAX permanently burned and the TWAX retained by treasury or another protocol-controlled address. A practical accounting identity is:</p>
+      <div class="formula">Cumulative TWAX burned = prior verified burns + current-period verified permanent burns</div>
+      <p>The current-period burn may be funded by the developer-stake allocation, creator-fee allocation and the portion of community-treasury funds explicitly designated for burn. A buyback is not itself a burn. Only a verifiable permanent destruction transaction reduces total supply.</p>
+      <p>Net circulating-supply change should be reported separately from total-supply change. It must account for newly distributed or unlocked TWAX, transfers into or out of the circulating-supply definition, and verified burns. Treasury-held TWAX, undistributed reward allocations and liquidity positions must be classified consistently and disclosed.</p>
+      <h3>10.4 Scenario reporting without invented forecasts</h3>
+      <p>Once live data exists, the dashboard may publish conservative, base and high-activity cases using disclosed inputs: eligible fee-bearing volume, the actual creator-fee rate, realized XRS staking rewards, execution costs, market depth, buyback price, reward eligibility and the proportion of treasury funds designated for permanent burn. Each case must show assumptions and formulas, not imply a guaranteed outcome. Until those inputs are verified, the paper intentionally presents the calculation method rather than fabricated token amounts, XRS accumulation or price projections.</p>
+
+      <h2 id="s11">11. Buybacks, burns and supply accounting</h2>
+      <p>The dashboard must report separately: (1) TWAX purchased, (2) TWAX permanently burned, (3) TWAX held by treasury, (4) TWAX distributed as rewards, (5) TWAX remaining in each allocation, (6) gross and net emissions, and (7) circulating supply under a published definition. Buyback alone is not a burn. A buyback only reduces total supply when the purchased tokens are verifiably and permanently destroyed. Net supply change must compare emissions and unlocks with actual burns.</p>
+
+      <h2 id="s12">12. Staked voting and gated future access</h2>
+      <p>Holding TWAX and voluntarily committing tokens to a defined staking or participation program may provide eligibility for future features, proposals and community voting. The voting formula, snapshots, minimum participation, quorum, proposal thresholds, voting windows and delegated-vote treatment must be published. Voting weight is not ownership of Xeris or a guarantee that proposals will be implemented. Governance must not secretly mint tokens, seize assets, reverse burns or rewrite immutable core rules.</p>
+
+      <h2 id="s13">13. AI-assisted security and verification</h2>
+      <p>AI may assist with code-diff review, invariant testing, suspicious treasury-movement alerts, supply monitoring, deployment checks and public security reports. AI must not hold unilateral authority over balances, consensus, treasury withdrawals, burns or upgrades. Core rules must function if AI services are unavailable.</p>
+
+      <h2 id="s14">14. Technical architecture</h2>
+      <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Module</th><th>Responsibility</th></tr></thead><tbody>
+        <tr><td data-l="Module"><code>token_core</code></td><td data-l="Role">Fixed supply, balances, transfers</td></tr>
+        <tr><td data-l="Module"><code>launch_manager</code></td><td data-l="Role">Fair-launch/presale purchase accounting and 1% wallet cap</td></tr>
+        <tr><td data-l="Module"><code>staking_basket</code></td><td data-l="Role">Wallet-level XRS principal and reward accounting</td></tr>
+        <tr><td data-l="Module"><code>xeris_adapter</code></td><td data-l="Role">Integration with native Xeris staking</td></tr>
+        <tr><td data-l="Module"><code>developer_stake / treasury</code></td><td data-l="Role">Principal, reward accounting and authorization</td></tr>
+        <tr><td data-l="Module"><code>creator_fees</code></td><td data-l="Role">Fee collection and 50/50 allocation</td></tr>
+        <tr><td data-l="Module"><code>rewards</code></td><td data-l="Role">Holder reward calculations and payouts</td></tr>
+        <tr><td data-l="Module"><code>buyback</code></td><td data-l="Role">Transparent TWAX purchases using XRS</td></tr>
+        <tr><td data-l="Module"><code>burn</code></td><td data-l="Role">Permanent TWAX destruction and proof</td></tr>
+        <tr><td data-l="Module"><code>halving</code></td><td data-l="Role">Six-month emission schedule</td></tr>
+        <tr><td data-l="Module"><code>year3_accelerator</code></td><td data-l="Role">Post-month-36 buyback cadence and eligible reserve routing</td></tr>
+        <tr><td data-l="Module"><code>public_api</code></td><td data-l="Role">Public data and application interfaces</td></tr>
+        <tr><td data-l="Module"><code>verification</code></td><td data-l="Role">Invariant tests, monitoring and audit reporting</td></tr>
+      </tbody></table></div>
+
+      <h2 id="s15">15. Security, testing and risk management</h2>
+      <ul>
+        <li>Verify fixed supply and absence of hidden mint authority.</li>
+        <li>Test cumulative wallet-cap accounting across all launch phases and transaction routes.</li>
+        <li>Test fair-launch or presale allocation, oversubscription, refunds and cap enforcement.</li>
+        <li>Reconcile wallet baskets to actual XRS principal and native staking records.</li>
+        <li>Review native Xeris staking integration, signer model, rewards, unbonding and slashing.</li>
+        <li>Test reward and fee accounting, treasury authorization, buyback routing, slippage and permanent burns.</li>
+        <li>Test halving epochs, Year-3 phase transition, reserve eligibility and no double-counting.</li>
+        <li>Complete independent smart-contract and infrastructure audits and publish reproducible builds.</li>
+      </ul>
+      <p>Failure scenarios must include validator downtime, unbonding delays, insufficient XRS, low liquidity, failed swaps, extreme slippage, reward shortfalls, duplicate claims, compromised application integrations and network interruptions. Define safe failure behavior before launch.</p>
+
+      <h2 id="s16">16. Launch roadmap</h2>
+      <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Phase</th><th>Required work</th></tr></thead><tbody>
+        <tr><td data-l="Phase">I — Specification</td><td data-l="Work">Finalize allocation, wallet cap, launch format, basket formula, reward definitions, Year-3 accelerator and governance boundaries.</td></tr>
+        <tr><td data-l="Phase">II — Development</td><td data-l="Work">Implement token, launch manager, baskets, Xeris adapter, fees, rewards, buybacks, burns, halving, API and dashboard.</td></tr>
+        <tr><td data-l="Phase">III — Testing and security</td><td data-l="Work">Run economic simulations, cap and accounting tests, native staking integration tests, independent audits and reproducible builds.</td></tr>
+        <tr><td data-l="Phase">IV — Community launch</td><td data-l="Work">Deploy fixed-supply token, launch mechanism, TWAX/XRS pair, XRS staking mechanisms, public code, API and dashboard.</td></tr>
+        <tr><td data-l="Phase">V — Ecosystem expansion</td><td data-l="Work">Support permissionless applications, developer grants, integrations, staked voting and funded four-year distributions.</td></tr>
+      </tbody></table></div>
+
+      <h2 id="s17">17. Risks and disclosures</h2>
+      <p>TWAX is a proposed digital-asset protocol. This paper does not guarantee price appreciation, liquidity, staking returns, adoption, security or regulatory treatment. Digital assets can lose substantial or all of their value. The wallet cap cannot prevent one person from using multiple wallets unless additional identity or eligibility controls are adopted. Buybacks can be costly or ineffective in thin markets. Burns may be outweighed by emissions or unlocks. Staking rewards vary, validators may fail, and unbonding may restrict withdrawals. Fees and staking rewards may be insufficient to fund targets. Token distribution, fees, staking, voting and airdrops may have legal and tax consequences.</p>
+      <p>Claims about Xeris capabilities, post-quantum security, staking, smart-contract execution and network compatibility must be checked against current official technical documentation and independent audits before being stated as factual guarantees.</p>
+
+      <h2 id="s18">18. Conclusion</h2>
+      <p>TWAX is intended to be a fixed-supply, Xeris-connected community protocol combining transparent launch access, a 1% wallet purchase ceiling, XRS-backed wallet staking baskets, six-month reward halvings, defined reward allocations, buybacks and burns, and an open developer economy. After month 36, the protocol is designed to prioritize more frequent and aggressive TWAX buyback-and-burn activity using designated funds, while preserving existing reward allocations and continuing the halving schedule. Its broader purpose is to encourage independent applications and real ecosystem activity that can benefit Xeris through utility, participation and demand for XRS.</p>
+      <blockquote>The creator can start the protocol. The community should be able to build its future.</blockquote>
+
+      <h2 id="appA">Appendix A — Decisions required before deployment</h2>
+      <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Open item</th><th>Required decision</th></tr></thead><tbody>
+        <tr><td data-l="Item">Launch allocation</td><td data-l="Decision">Confirm exact sub-allocations, custody, vesting and liquidity control.</td></tr>
+        <tr><td data-l="Item">Wallet cap scope</td><td data-l="Decision">Define official launch routes, cumulative accounting and Sybil/eligibility approach.</td></tr>
+        <tr><td data-l="Item">Fair launch or presale</td><td data-l="Decision">Choose price discovery, sale window, refunds, proceeds custody and allocation rules.</td></tr>
+        <tr><td data-l="Item">Basket funding</td><td data-l="Decision">Set amount and source of XRS principal attributed to each basket.</td></tr>
+        <tr><td data-l="Item">Native staking</td><td data-l="Decision">Verify account, signer, minimum, validator, reward, unbonding and contract rules.</td></tr>
+        <tr><td data-l="Item">Holder rewards</td><td data-l="Decision">Define reward asset, calculation, eligibility and funding limits.</td></tr>
+        <tr><td data-l="Item">Treasury buybacks</td><td data-l="Decision">Specify what portion is burned versus retained for staking support.</td></tr>
+        <tr><td data-l="Item">Year-3 accelerator</td><td data-l="Decision">Define buyback cadence, eligible reserves, execution limits and reporting.</td></tr>
+        <tr><td data-l="Item">Airdrop</td><td data-l="Decision">Define separate funding or a disclosed carve-out from existing reward allocations.</td></tr>
+        <tr><td data-l="Item">Creator fees</td><td data-l="Decision">Define fee rate, covered activity, collection and net-revenue calculation.</td></tr>
+        <tr><td data-l="Item">Governance</td><td data-l="Decision">Define weight, snapshots, quorum, proposal scope and boundaries.</td></tr>
+        <tr><td data-l="Item">Immutability</td><td data-l="Decision">Specify upgrade authority, key removal, deployment verification and emergency limits.</td></tr>
+      </tbody></table></div>
+
+      <h2 id="appB">Appendix B — Core accounting principles</h2>
+      <ul>
+        <li>Never count liquidity principal as earned revenue.</li>
+        <li>Never count the same XRS principal or reward in more than one basket.</li>
+        <li>Separate staking principal from realized staking rewards.</li>
+        <li>Separate XRS purchases from XRS burns.</li>
+        <li>Separate TWAX purchased from TWAX permanently burned.</li>
+        <li>Report gross rewards, fees, costs, net distributable amounts, emissions and burns.</li>
+        <li>Do not promise fixed APY without sufficient enforceable funding.</li>
+        <li>Do not describe a buyback as a burn until tokens are verifiably destroyed.</li>
+        <li>Do not imply the wallet cap prevents multiple-wallet concentration.</li>
+        <li>Do not describe a network feature as live until deployed and independently verified.</li>
+      </ul>
+
+      <h2 id="appC">Appendix C — Text-only model notes</h2>
+      <p>The source paper's scenario charts were conceptual sensitivity illustrations. They did not use verified live XRS supply, float, staking, price, liquidity, fee revenue or adoption data. The assumed USD 30 million XRS market-cap benchmark was hypothetical and is not carried into this text-only edition. A market-cap comparison does not establish that one token is intrinsically more valuable than another. The actual economic test is sustainable use, liquidity, net supply change and verifiable value flows.</p>
+      <p class="muted"><b>Document status:</b> Version 2.0 Draft — subject to final token-allocation decisions, official Xeris compatibility verification, legal review, economic simulation and independent security audits.</p>
+    </article>
+  </div>
+</section>

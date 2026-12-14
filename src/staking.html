@@ -1,0 +1,61 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="goo2"><feGaussianBlur in="SourceGraphic" stdDeviation="10" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10"/></filter>
+</defs></svg>
+
+<section class="phero">
+  <div class="stage" id="stage"></div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <div class="crumb"><span class="ic"><i data-i="x-basket"></i></span>Staking</div>
+    <h1 class="h-page" data-split>Every wallet gets its own basket</h1>
+    <p class="lead">A basket is a wallet's own record of the real XRS staked on its behalf on Xeris, and the rewards that stake actually earned. Blue coins are XRS principal. Gold coins are rewards.</p>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap">
+    <h2 class="h-sec" data-split>What a basket keeps track of</h2>
+    <div class="grid g4" style="margin-top:clamp(32px,5vw,56px)">
+      <div class="panel"><div class="ic-badge"><i data-i="x-coin"></i></div><h3 class="h-sub">XRS principal</h3><p class="muted small" style="margin:10px 0 0">The share of real, natively staked XRS attributed to this wallet.</p></div>
+      <div class="panel"><div class="ic-badge"><i data-i="link"></i></div><h3 class="h-sub">Staking references</h3><p class="muted small" style="margin:10px 0 0">Links to the actual Xeris staking positions behind the record.</p></div>
+      <div class="panel"><div class="ic-badge"><i data-i="x-chart"></i></div><h3 class="h-sub">Realized rewards</h3><p class="muted small" style="margin:10px 0 0">Rewards the stake actually earned, never an estimate or an advertised rate.</p></div>
+      <div class="panel"><div class="ic-badge"><i data-i="clipboard-check"></i></div><h3 class="h-sub">Fees and payouts</h3><p class="muted small" style="margin:10px 0 0">Every fee taken and every distribution paid, reconciled to the chain.</p></div>
+    </div>
+    <ul class="ticks" style="margin-top:32px;max-width:820px">
+      <li>No XRS principal or reward may ever be counted in more than one basket.</li>
+      <li>If Xeris supports dedicated staking accounts, each basket can have its own. Otherwise XRS is staked in a pool and wallet records stay separate.</li>
+      <li>The rule for who qualifies for a basket, whether holding or voluntary staking of TWAX, must be published before launch.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec band-face" id="splits">
+  <div class="wrap">
+    <div class="sp-intro">
+      <h2 class="h-sec" data-split>Where the money goes: always 50/50</h2>
+      <p class="lead">Three funding streams. Each is split in half by a fixed rule, and only realized net amounts count. Principal is never treated as revenue.</p>
+    </div>
+    <div class="streams" id="streams"></div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="wrap split halv">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Rewards halve every six months</h2>
+      <p class="lead">The community reward emission rate halves on a fixed schedule. Balances you already hold and the 21,000,000 cap are not affected.</p>
+      <p class="muted">This schedule belongs to TWAX alone. Xeris' native emission schedule runs separately.</p>
+    </div>
+    <div class="rows hrows" id="halving"></div>
+  </div>
+</section>
+
+<section class="sec-tight band-gold">
+  <div class="wrap apy">
+    <div>
+      <h2 class="h-sec">7% is a target, not a promise</h2>
+      <p style="margin-top:14px">A 7% APY can be used as a model. It will only be advertised as guaranteed if a funded, enforceable mechanism can pay it in bad conditions too. Rewards follow what was actually earned:</p>
+    </div>
+    <div class="formula" style="background:#000">Net distributable rewards = realized rewards − disclosed fees, costs and reserves</div>
+  </div>
+</section>
