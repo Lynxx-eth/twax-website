@@ -46,12 +46,22 @@ function initScroll() {
   lenis.on('scroll', () => ST && ST.update());
   gsap.ticker.add((t) => lenis.raf(t * 1000));
   gsap.ticker.lagSmoothing(0);
-  document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
+}
+
+/* in-page links (#id): scroll within this page. Needed on pages with a <base>, where
+   the browser would otherwise resolve #id against the base address and leave the page. */
+function hashLinks() {
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[href^="#"]');
+    if (!a || e.defaultPrevented) return;
     const id = a.getAttribute('href');
     if (id.length < 2) return;
-    const t = document.querySelector(id);
-    if (t) { e.preventDefault(); lenis.scrollTo(t, { offset: -80 }); }
-  }));
+    let t = null; try { t = document.querySelector(id); } catch (_) {}
+    if (!t) return;
+    e.preventDefault();
+    if (lenis) lenis.scrollTo(t, { offset: -80 }); else t.scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
+    if (a.classList.contains('skip')) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
+  });
 }
 
 /* ---------------- nav ---------------- */
@@ -378,6 +388,7 @@ function boot() {
   initNav();
   initTransitions();
   initScroll();
+  hashLinks();
   venom();
   tilt();
   pops();

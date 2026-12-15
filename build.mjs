@@ -25,7 +25,7 @@ function head(p) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8">${p.base ? `\n<base href="${p.base}">\n<meta name="robots" content="noindex">` : ''}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${p.title}</title>
 <meta name="claude:search" content="${p.id === 'index' ? 'Multi-page website for the TWAX community token on the Xeris ecosystem. Visitors explore a 3D coin, tokenomics, staking, launch rules, burns, roadmap and the white paper. Black, silver and gold design with hand-drawn lines and live 3D scenes; a crypto project landing site.' : `${p.name} page of the TWAX token website. ${p.desc}`}">
@@ -124,7 +124,7 @@ ${svgDefs()}
 ${nav(p)}
 <main id="main">
 ${body}
-${next(p)}
+${p.noNext ? '' : next(p)}
 </main>
 ${footer()}
 <div class="pt" aria-hidden="true">${'<i></i>'.repeat(8)}</div><div class="pt-push" aria-hidden="true"></div><div class="pt-iris" aria-hidden="true"></div><div class="pt-label" aria-hidden="true"></div>
@@ -140,8 +140,12 @@ ${existsSync(`site/assets/js/pages/${p.id}.js`) ? `<script type="module" src="as
 `;
 }
 
+// pages that are built but kept out of the nav, footer and page lists
+const EXTRA = [
+  { id: '404', file: '404.html', name: 'Page not found', icon: 'x-coin', blurb: '', title: 'Page not found — TWAX', desc: 'This page is not on the TWAX site. Pick another page or flip the coin for a random one.', base: '/', noNext: true },
+];
 const only = process.argv.slice(2);
-for (const p of PAGES) {
+for (const p of [...PAGES, ...EXTRA]) {
   if (only.length && !only.includes(p.id)) continue;
   const src = `src/${p.id}.html`;
   if (!existsSync(src)) { console.log('skip', p.id); continue; }

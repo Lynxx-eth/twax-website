@@ -1,0 +1,25 @@
+.lost{position:relative;min-height:100svh;display:grid;align-items:center;padding:110px 0 70px;overflow:hidden;background:radial-gradient(70% 60% at 50% 42%,#15140c 0%,#000 70%)}
+.lost .stage{position:absolute;inset:0;z-index:2;pointer-events:none}
+.lost .stage canvas{width:100%;height:100%}
+.lost-in{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px}
+.lost-in>*{max-width:640px}
+.digits{display:flex;align-items:center;justify-content:center;gap:clamp(6px,1.5vw,18px);max-width:none;margin:6px 0 4px}
+.d4{font-family:var(--display);font-size:clamp(130px,24vw,330px);line-height:.85;color:var(--chalk);display:block}
+.zero{width:clamp(118px,21vw,290px);height:clamp(118px,21vw,290px);border-radius:50%;flex:none;position:relative;z-index:3;cursor:pointer;pointer-events:auto;background:none}
+.zero:focus-visible{outline:2px solid var(--gold);outline-offset:6px}
+.lost-t{font-size:clamp(26px,3vw,40px);margin-top:clamp(8px,1.5vw,18px)}
+.lost .ctas{justify-content:center}
+.lost .lead{margin:0 auto}
+.lost .chip{margin-bottom:6px}
+.where-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:20px 40px;align-items:end;margin-bottom:clamp(26px,4vw,44px)}
+.where-head .field>svg{width:22px;height:22px;color:var(--gold);flex:none}
+.where-head input::-webkit-search-cancel-button{display:none}
+@media(max-width:820px){.where-head{grid-template-columns:minmax(0,1fr)}}
+.dest{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px}
+.dc{display:flex;gap:16px;align-items:center;background:var(--face);border-radius:20px;padding:18px;border:1px solid transparent;transition:border-color .3s,transform .45s var(--spring),opacity .3s}
+.dc:hover,.dc:focus-visible{border-color:var(--gold);transform:translateY(-3px)}
+.dc .ic{flex:none;width:48px;height:48px;border-radius:14px;background:#000;display:grid;place-items:center;color:var(--gold)}
+.dc .ic svg{width:26px;height:26px}
+.dc b{display:block;font-size:17px}
+.dc span span{display:block;color:var(--muted);font-size:14px;line-height:1.35}
+.dc[hidden]{display:none}

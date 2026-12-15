@@ -14,6 +14,7 @@ A 12-page website for the TWAX community token, with a live 3D scene on every pa
 | `site/assets/js/site.js` | Shared engine: smooth scroll, nav, page transitions, reveals, toasts, confetti, 3D loader. |
 | `site/assets/js/three-kit.js` | Shared 3D tools, including the TWAX coin built from the logo. |
 | `site/assets/js/scenes/` | One 3D scene per page. |
+| `src/404.html` | The page Vercel shows for any wrong address. It uses `<base href="/">` so it works at any depth, like `/token/abc`. |
 | `site/assets/js/pages/` | One script per page for its interactions. |
 | `gen-icons.cjs` | Rebuilds `site/assets/js/icons.js` from the animated icon set (needs `npm install`). |
 | `tools/` | Screenshot and test scripts used during development (Playwright). |
