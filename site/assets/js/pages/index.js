@@ -76,7 +76,7 @@ if (gsap && ST && !RM) {
 const world = document.querySelector('#spworld');
 const list = PAGES.filter((p) => p.id !== 'index');
 const GAP = 760;
-world.innerHTML = list.map((p, i) => `<a class="sp-card" href="${p.id}.html" data-label="${p.name}" style="--i:${i}"><span class="no">${String(i + 1).padStart(2, '0')} / ${list.length}</span><span class="art">${icon(p.icon)}</span><span><b>${p.name}</b><span>${p.blurb}</span></span></a>`).join('');
+world.innerHTML = list.map((p, i) => `<a class="sp-card" href="${p.id}.html" data-label="${p.name}"${p.id === 'buy' ? ' data-pt="mint"' : ''} style="--i:${i}"><span class="no">${String(i + 1).padStart(2, '0')} / ${list.length}</span><span class="art">${icon(p.icon)}</span><span><b>${p.name}</b><span>${p.blurb}</span></span></a>`).join('');
 const cards = [...world.children];
 function placeCards(depth) {
   const mob = innerWidth < 700;

@@ -127,7 +127,7 @@ function initTransitions() {
   } else root.classList.remove('pt-in-blinds', 'pt-in-push', 'pt-in-iris');
 
   addEventListener('pageshow', (e) => {
-    if (e.persisted && gsap) { gsap.set(blinds, { scaleY: 0 }); gsap.set(push, { xPercent: 100 }); gsap.set(iris, { clipPath: 'circle(0% at 50% 50%)' }); gsap.set(label, { opacity: 0 }); document.querySelector('.pt')?.classList.remove('on'); }
+    if (e.persisted && gsap) { document.querySelector('.pt-mint')?.classList.remove('on'); gsap.set(blinds, { scaleY: 0 }); gsap.set(push, { xPercent: 100 }); gsap.set(iris, { clipPath: 'circle(0% at 50% 50%)' }); gsap.set(label, { opacity: 0 }); document.querySelector('.pt')?.classList.remove('on'); }
   });
 
   document.addEventListener('click', (e) => {
@@ -151,6 +151,20 @@ function initTransitions() {
     } else if (type === 'push') {
       gsap.to('main', { x: -120, duration: 0.7, ease: 'expo.inOut' });
       gsap.fromTo(push, { xPercent: 100 }, { xPercent: 0, duration: 0.7, ease: 'expo.inOut', onComplete: go });
+    } else if (type === 'mint') {
+      // step into the Mint: the sparkle from the logo opens at the link and swallows the screen
+      const m = document.querySelector('.pt-mint');
+      const r = a.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const spk = m.querySelector('svg'), hole = m.querySelector('.hole');
+      m.classList.add('on');
+      gsap.set(spk, { x: cx - 50, y: cy - 50, scale: 0, rotate: -90, opacity: 1 });
+      gsap.set(hole, { clipPath: `circle(0px at ${cx}px ${cy}px)` });
+      const tl = gsap.timeline({ onComplete: go });
+      tl.to(spk, { scale: 1.6, rotate: 0, duration: 0.35, ease: 'back.out(2.2)' })
+        .to(spk, { scale: 46, rotate: 120, duration: 0.75, ease: 'expo.in' }, '+=0.05')
+        .to(hole, { clipPath: `circle(${Math.hypot(innerWidth, innerHeight)}px at ${cx}px ${cy}px)`, duration: 0.6, ease: 'expo.in' }, '-=0.6')
+        .to(spk, { opacity: 0, duration: 0.15 }, '-=0.12');
     } else {
       const r = a.getBoundingClientRect();
       iris.style.setProperty('--ix', (r.left + r.width / 2) + 'px'); iris.style.setProperty('--iy', (r.top + r.height / 2) + 'px');

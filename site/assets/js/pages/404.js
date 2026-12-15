@@ -25,7 +25,7 @@ document.querySelector('#zero').addEventListener('click', flip);
 
 /* every page, filterable */
 const dest = document.querySelector('#dest');
-dest.innerHTML = PAGES.map((p) => `<a class="dc" href="${p.id === 'index' ? 'index.html' : p.id + '.html'}" data-label="${p.name}" data-k="${(p.name + ' ' + p.blurb).toLowerCase()}"><span class="ic">${icon(p.icon)}</span><span><b>${p.name}</b><span>${p.blurb}</span></span></a>`).join('');
+dest.innerHTML = PAGES.map((p) => `<a class="dc" href="${p.id === 'index' ? 'index.html' : p.id + '.html'}" data-label="${p.name}"${p.id === 'buy' ? ' data-pt="mint"' : ''} data-k="${(p.name + ' ' + p.blurb).toLowerCase()}"><span class="ic">${icon(p.icon)}</span><span><b>${p.name}</b><span>${p.blurb}</span></span></a>`).join('');
 enhance(dest);
 const q = document.querySelector('#q'), empty = document.querySelector('#empty');
 function filter() {

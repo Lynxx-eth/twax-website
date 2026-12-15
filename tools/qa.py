@@ -1,6 +1,6 @@
 import asyncio, sys
 from playwright.async_api import async_playwright
-PAGES=['index','token','xeris','staking','launch','burn','roadmap','whitepaper','build','governance','security','community']
+PAGES=['index','token','xeris','staking','launch','buy','burn','roadmap','whitepaper','build','governance','security','community']
 W,H=int(sys.argv[1]),int(sys.argv[2])
 async def main():
   async with async_playwright() as p:

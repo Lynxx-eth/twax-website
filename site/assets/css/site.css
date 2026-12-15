@@ -377,3 +377,14 @@ table.tbl{width:100%;border-collapse:collapse;font-size:15px}
 .src a{text-decoration:underline;text-underline-offset:3px}
 
 .credits{flex-basis:100%;font-size:12px;opacity:.75}
+
+/* step-into-the-Mint transition (any Buy link) */
+.pt-mint{position:fixed;inset:0;z-index:183;pointer-events:none;visibility:hidden}
+.pt-mint.on{visibility:visible;pointer-events:auto}
+.pt-mint .hole{position:absolute;inset:0;background:#000;clip-path:circle(0px at 50% 50%)}
+.pt-mint svg{position:absolute;left:0;top:0;width:100px;height:100px;overflow:visible;transform-origin:50% 50%}
+.pt-mint svg path{fill:none;stroke:var(--gold);stroke-width:7;stroke-linecap:round}
+.btn-buy{--bg:var(--gold);--fg:#000}
+
+.nav-cta{white-space:nowrap}
+@media(max-width:480px){.nav-cta{min-height:42px;padding:0 14px;font-size:15px;gap:8px}.nav-cta svg{display:none}}

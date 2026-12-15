@@ -5,7 +5,9 @@
   "scripts": {
     "build": "node build.mjs",
     "icons": "node gen-icons.cjs",
-    "serve": "cd site && python3 -m http.server 8080"
+    "serve": "cd site && python3 -m http.server 8080",
+    "bundle-sdk": "node tools/bundle-sdk.mjs",
+    "dev": "node tools/dev-server.mjs"
   },
   "license": "ISC",
   "dependencies": {
@@ -17,5 +19,10 @@
     "lenis": "^1.3.30",
     "three": "^0.170.0"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2",
+    "xeris-sdk": "^4.0.0"
+  }
 }

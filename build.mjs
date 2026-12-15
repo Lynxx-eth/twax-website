@@ -7,6 +7,7 @@ export const PAGES = [
   { id: 'xeris', name: 'Xeris', icon: 'x-globe', blurb: 'How TWAX connects to XRS', title: 'Xeris and XRS — TWAX', desc: 'How TWAX connects to Xeris: the TWAX/XRS market, XRS native staking and what the Xeris chain provides.' },
   { id: 'staking', name: 'Staking', icon: 'x-basket', blurb: 'XRS-backed wallet baskets', title: 'Staking baskets — TWAX', desc: 'Wallet-level staking baskets backed by real XRS staking, how rewards are split, and the six-month halving schedule.' },
   { id: 'launch', name: 'Launch', icon: 'x-rocket', blurb: 'Fair launch and the wallet cap', title: 'Launch — TWAX', desc: 'The TWAX fair launch, the capped presale alternative, and the 210,000 TWAX cumulative purchase cap per wallet.' },
+  { id: 'buy', name: 'Buy', icon: 'x-coin', blurb: 'Step into the Mint', title: 'Buy TWAX — the Mint', desc: 'Buy TWAX with XRS through the official launch, up to 210,000 TWAX per wallet. The sale is not open yet; try a practice run.' },
   { id: 'burn', name: 'Burn', icon: 'x-flame', blurb: 'Buybacks, burns, Year 3', title: 'Buyback and burn — TWAX', desc: 'How TWAX buybacks become verified permanent burns, what funds them, and the post-Year-3 acceleration phase.' },
   { id: 'roadmap', name: 'Roadmap', icon: 'x-route', blurb: 'Five phases to launch and beyond', title: 'Roadmap — TWAX', desc: 'The five TWAX phases: specification, development, testing and security, community launch, ecosystem expansion.' },
   { id: 'whitepaper', name: 'Whitepaper', icon: 'document-list', blurb: 'Read Version 2.0 in full', title: 'Whitepaper — TWAX', desc: 'The TWAX Protocol white paper, Version 2.0 draft, to read online or download as a PDF.' },
@@ -59,7 +60,7 @@ function svgDefs() {
 }
 
 function nav(p) {
-  const more = PAGES.filter((x) => x.id !== 'index' && !PRIMARY.includes(x.id));
+  const more = PAGES.filter((x) => x.id !== 'index' && x.id !== 'buy' && !PRIMARY.includes(x.id));
   return `<a class="skip" href="#main">Skip to content</a>
 <header class="nav">
   <a class="brand" href="index.html" data-pt="iris" aria-label="TWAX home"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
@@ -72,18 +73,18 @@ function nav(p) {
       </div>
     </div>
   </nav>
-  <a class="btn venom nav-cta" href="whitepaper.html" data-label="Whitepaper"><i data-i="document-list"></i>Whitepaper</a>
+  <a class="btn venom btn-buy nav-cta" href="buy.html" data-pt="mint"${p.id === 'buy' ? ' aria-current="page"' : ''}><i data-i="x-coin"></i>Buy TWAX</a>
   <button class="burger" aria-label="Menu" aria-expanded="false"><i data-i="close-to-menu-transition"></i></button>
 </header>
 <div class="mmenu" aria-hidden="false"><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i>
-  <nav aria-label="Mobile">${PAGES.map((x, i) => `<a href="${href(x.id)}" style="--i:${i}" data-label="${x.name}"><small>${String(i + 1).padStart(2, '0')}</small>${x.name}</a>`).join('')}</nav>
+  <nav aria-label="Mobile">${PAGES.map((x, i) => `<a href="${href(x.id)}" style="--i:${i}" data-label="${x.name}"${x.id === 'buy' ? ' data-pt="mint"' : ''}><small>${String(i + 1).padStart(2, '0')}</small>${x.name}</a>`).join('')}</nav>
 </div>`;
 }
 
 function next(p) {
   const i = PAGES.findIndex((x) => x.id === p.id);
   const n = PAGES[(i + 1) % PAGES.length];
-  return `<a class="next" href="${href(n.id)}" data-pt="push">
+  return `<a class="next" href="${href(n.id)}" data-pt="${n.id === 'buy' ? 'mint' : 'push'}">
   <div class="wrap">
     <div class="k"><i data-i="${n.icon}"></i>Next: ${n.blurb.toLowerCase()}</div>
     <div class="t">${n.name}<i data-i="arrow-right"></i></div>
@@ -94,7 +95,7 @@ function next(p) {
 function footer() {
   const cols = [
     ['Protocol', ['token', 'xeris', 'staking', 'burn']],
-    ['Launch', ['launch', 'roadmap', 'whitepaper', 'governance']],
+    ['Launch', ['launch', 'buy', 'roadmap', 'whitepaper', 'governance']],
     ['Community', ['build', 'security', 'community']],
   ];
   return `<footer class="foot">
@@ -106,7 +107,7 @@ function footer() {
         <div class="socials">${SOCIALS.map(([ic, n]) => `<a href="#" aria-label="TWAX on ${n} (link coming soon)" data-soon>${`<i data-i="${ic}"></i>`}</a>`).join('')}</div>
         <p class="ph-note">Social links are placeholders until the official accounts are live.</p>
       </div>
-      ${cols.map(([h, ids]) => `<div><h4>${h}</h4><ul>${ids.map((id) => `<li><a href="${href(id)}">${PAGES.find((x) => x.id === id).name}</a></li>`).join('')}</ul></div>`).join('\n      ')}
+      ${cols.map(([h, ids]) => `<div><h4>${h}</h4><ul>${ids.map((id) => `<li><a href="${href(id)}"${id === 'buy' ? ' data-pt="mint"' : ''}>${PAGES.find((x) => x.id === id).name}</a></li>`).join('')}</ul></div>`).join('\n      ')}
     </div>
     <div class="foot-legal">
       <p>TWAX is a proposed protocol described in a Version 2.0 draft white paper. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
@@ -127,7 +128,7 @@ ${body}
 ${p.noNext ? '' : next(p)}
 </main>
 ${footer()}
-<div class="pt" aria-hidden="true">${'<i></i>'.repeat(8)}</div><div class="pt-push" aria-hidden="true"></div><div class="pt-iris" aria-hidden="true"></div><div class="pt-label" aria-hidden="true"></div>
+<div class="pt" aria-hidden="true">${'<i></i>'.repeat(8)}</div><div class="pt-mint" aria-hidden="true"><div class="hole"></div><svg viewBox="-10 -10 120 120"><path d="M24 24L76 77M77 23L23 76M53 -2L51 13M48 87L50 102M-2 51L13 49M87 51L102 50"/></svg></div><div class="pt-push" aria-hidden="true"></div><div class="pt-iris" aria-hidden="true"></div><div class="pt-label" aria-hidden="true"></div>
 <script defer src="assets/vendor/gsap.min.js"></script>
 <script defer src="assets/vendor/ScrollTrigger.min.js"></script>
 <script defer src="assets/vendor/SplitText.min.js"></script>

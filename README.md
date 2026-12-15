@@ -21,12 +21,36 @@ A 12-page website for the TWAX community token, with a live 3D scene on every pa
 
 Files in `site/*.html` are generated. Change `src/` or `build.mjs` and run `node build.mjs`, otherwise your edits will be overwritten.
 
+## The buy page (the Mint)
+
+`buy.html` is where TWAX will be bought at launch. Until then it shows "Sale not open yet" and offers a practice run that touches nothing real.
+
+| Piece | File |
+| --- | --- |
+| Launch settings (the switch) | `site/assets/js/buy/config.js` |
+| Wallet connection (Xeris wallet via the official SDK, or the practice wallet) | `site/assets/js/buy/wallet.js` |
+| Sale status, cap lookups, price | `site/assets/js/buy/sale.js` |
+| The purchase flow on the page | `site/assets/js/pages/buy.js` |
+| The 3D vault | `site/assets/js/scenes/buy.js` |
+| Server functions on Vercel | `api/sale/status.js`, `api/sale/cap.js`, `api/xeris.js` (secure relay to the Xeris node) |
+| Server settings | Vercel environment variables, listed in `.env.example` |
+| Browser build of the Xeris SDK | `site/assets/vendor/xeris-sdk.esm.js` (rebuild with `npm run bundle-sdk`) |
+
+**Going live, in order:**
+1. Write the sale contract. It must enforce the 210,000 per-wallet cap and refunds. Deploy it on the Xeris **testnet**.
+2. In Vercel, set `XERIS_RPC_URL`, `XERIS_EXPLORER_URL` and `SALE_CONTRACT_ID` (see `.env.example`).
+3. Update `fromContractState` and `purchasedBy` in `api/_lib/xeris.js`, and `saleMethod` plus the arguments in `wallet.js`, to match the contract's real field and method names.
+4. In `config.js`, set `mode: 'testnet'`, `saleContractId`, `explorerTxUrl`, then test real purchases with test XRS.
+5. After an independent audit and legal review, deploy on mainnet and switch the settings to `mode: 'mainnet'` and the mainnet node.
+
+The site never holds keys or funds. Every purchase is signed in the buyer's own wallet, and the contract enforces the rules.
+
 ## Work on it locally
 
 ```
 npm install          # only needed to rebuild icons
 node build.mjs       # rebuild all pages (or: node build.mjs token burn)
-npm run serve        # open http://localhost:8080
+npm run dev          # http://localhost:3000, works like Vercel (clean URLs, 404 page, /api functions)
 ```
 
 Use a local server: opening the files directly with `file://` blocks the 3D modules.
