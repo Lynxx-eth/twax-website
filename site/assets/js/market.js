@@ -72,7 +72,7 @@ function shell() {
   </div>
   <div class="mkt-chart"><svg data-chart preserveAspectRatio="none" aria-label="TWAX price chart"></svg><p class="mkt-msg" data-msg></p></div>
   <div class="mkt-foot"><p class="src">Read from the official Xeris mainnet node. XRS is priced from the XRS/xUSDC pool. New coins can move fast: these numbers are information, not advice.</p>
-  <a class="btn btn-ghost" href="https://dex.xerisweb.com/?network=mainnet#swap" target="_blank" rel="noopener noreferrer">${icon('external-link')}Full chart on Xeris DEX</a></div>`;
+  <a class="btn btn-ghost" href="https://launchpad.xerisweb.com/coin/twax-0mjttf5aik" target="_blank" rel="noopener noreferrer">${icon('external-link')}Live chart on the Xeris Launchpad</a></div>`;
 }
 
 function draw(box, series) {
@@ -109,7 +109,7 @@ function render(box, j, series) {
     st.className = 'mkt-st off'; box.querySelector('[data-stt]').textContent = 'Live data unavailable here';
     set('supply', int(SNAPSHOT.supply)); set('pct', `${(SNAPSHOT.supply / MAX_SUPPLY * 100).toFixed(1)}% of the cap, read on ${SNAPSHOT.when}`);
     box.querySelector('[data-k="bar"]').style.width = (SNAPSHOT.supply / MAX_SUPPLY * 100) + '%';
-    box.querySelector('[data-msg]').textContent = 'Live prices load on the published website, where they update every 30 seconds. Open the Xeris DEX for the current price.';
+    box.querySelector('[data-msg]').textContent = 'Live prices load on the published website, where they update every 30 seconds. Open TWAX on the Xeris Launchpad for the current price.';
     return;
   }
   st.className = 'mkt-st live'; box.querySelector('[data-stt]').textContent = 'Live from Xeris mainnet';
@@ -117,7 +117,7 @@ function render(box, j, series) {
   const first = box.dataset.done !== '1';
   const put = (k, v) => { const el = box.querySelector(`[data-k="${k}"]`); if (!el) return; el.classList.toggle('long', v.length > 9); el.title = v; if (first && !RM) { el.dataset.pop = v; popNumber(el); } else el.textContent = v; };
   put('price', j.priceUsd != null ? usd(j.priceUsd) : 'Not available');
-  set('pxrs', j.priceXrs != null ? xrs(j.priceXrs) + ' per TWAX' : 'Check the price on the Xeris DEX');
+  set('pxrs', j.priceXrs != null ? xrs(j.priceXrs) + ' per TWAX' : 'Check the price on the Xeris Launchpad');
   put('mcap', usd(j.marketCapUsd));
   put('fdv', usd(j.fdvUsd));
   put('supply', int(j.token.supply));

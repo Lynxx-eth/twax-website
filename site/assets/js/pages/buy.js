@@ -1,12 +1,12 @@
-// Buy page: a guided, five-step route to buying TWAX on the official Xeris DEX,
-// wired to the Mint scene and the live market data. Purchases happen on dex.xerisweb.com
+// Buy page: a guided, five-step route to buying TWAX on the official Xeris apps,
+// wired to the Mint scene and the live market data. Purchases happen on launchpad.xerisweb.com or dex.xerisweb.com
 // in the buyer's own wallets; this page never signs or holds anything.
 import { mountScene, gsap, RM, icon, enhance, toast, confetti, smartField, popNumber } from '../site.js';
 import { mountMarket, subscribe, TOKEN_ID, MAX_SUPPLY, SNAPSHOT } from '../market.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const DEX = 'https://dex.xerisweb.com/?network=mainnet';
-const LINKS = { bridge: DEX + '#bridge', swap: DEX + '#swap', launchpad: 'https://launchpad.xerisweb.com/', explorer: 'https://explorer.xerisweb.com/?network=mainnet', xeris: 'https://xerisweb.com' };
+const LINKS = { bridge: DEX + '#bridge', swap: DEX + '#swap', launchpad: 'https://launchpad.xerisweb.com/coin/twax-0mjttf5aik', explorer: 'https://explorer.xerisweb.com/?network=mainnet', xeris: 'https://xerisweb.com' };
 const FAKE_ID = 'lp_twax-15xqcbru2s';
 const SNAP_MINTED = SNAPSHOT.supply / MAX_SUPPLY;
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -48,7 +48,7 @@ document.addEventListener('click', async (e) => {
 const HELP = [
   ['My wallet says I can\'t pay the network fee', 'Fees on Xeris are paid in native XRS. Wrapped XRS and xUSDC can\'t pay them. Swap a little xUSDC for XRS, or keep about 0.01 XRS spare.'],
   ['My bridge or swap still says pending', 'Check <b>Activity</b> on the Xeris DEX before you try again. Paying twice won\'t make the first one faster.'],
-  ['I can\'t find TWAX in the swap list', 'Paste the full token ID, ' + TOKEN_ID + '. If the DEX says trading is closed or shows no quote, use the TWAX page on the Xeris Launchpad.'],
+  ['I can\'t find TWAX in the DEX swap list', 'Buy on TWAX\'s own page on the Xeris Launchpad, launchpad.xerisweb.com/coin/twax-0mjttf5aik. The DEX only lists a launchpad coin once its pool is open.'],
   ['I see two coins called TWAX', 'Only ' + TOKEN_ID + ' is this project. The other, ' + FAKE_ID + ', copies the symbol.'],
   ['The swap fails unless I raise the slippage a lot', 'There isn\'t enough liquidity for that size right now. Lower the amount instead of raising the limit.'],
   ['TWAX isn\'t showing in my wallet', 'Search your Xeris address on the Xeris Explorer. If the swap went through, the TWAX is there even if the wallet hasn\'t refreshed.'],
@@ -100,13 +100,14 @@ const VIEWS = [
     ${ext(LINKS.swap, 'Open the swap')}
     <div class="g-nav"><button class="btn btn-ghost" data-go="1" type="button">${icon('arrow-left')}Back</button><button class="btn btn-ghost" data-go="3" type="button">I have XRS${icon('arrow-right')}</button></div>`,
   () => `
-    <h3>Swap XRS for TWAX</h3>
+    <h3>Buy TWAX with XRS</h3>
     <div class="idbox"><code>${TOKEN_ID}</code><button type="button" data-copy="${TOKEN_ID}">${icon('clipboard-check')}Copy</button></div>
     <ul class="g-list">
-      <li>In <b>Swap</b>, pick XRS to TWAX. Launchpad coins trade against XRS.</li>
-      <li>Search with the ID above. It must say <b>Together We Are ※eris</b> and <b>${TOKEN_ID}</b>.</li>
-      <li>Check the TWAX you'll get and the price impact. Leave the slippage limit low: 0.5% is the minimum.</li>
-      <li>New here? Swap a small amount first, check it arrived, then buy the rest.</li>
+      <li>Open TWAX's own page on the <b>Xeris Launchpad</b>. New TWAX is minted there for each buy, so that's where to buy right now.</li>
+      <li>Check the page says <b>Together We Are ※eris</b> and <b>${TOKEN_ID}</b>, and the address bar says <b>launchpad.xerisweb.com</b>.</li>
+      <li>Connect your Xeris wallet and enter how much XRS to spend.</li>
+      <li>Check the TWAX you'll get, the fees and the price impact before you approve. Keep any slippage limit low.</li>
+      <li>New here? Buy a small amount first, check it arrived, then buy the rest.</li>
     </ul>
     <div class="g-warn">${icon('alert-circle')}<span>Ignore <b>${FAKE_ID}</b>. It also calls itself TWAX, but it isn't this project.</span></div>
     <div class="g-est">
@@ -115,9 +116,9 @@ const VIEWS = [
       <div class="hint" id="estHint"></div>
       <p class="out" id="estOut"></p>
     </div>
-    ${ext(LINKS.swap, 'Open the TWAX swap')}
+    ${ext(LINKS.launchpad, 'Buy TWAX on the Xeris Launchpad')}
     <div class="g-nav"><button class="btn btn-ghost" data-go="2" type="button">${icon('arrow-left')}Back</button><button class="btn btn-ghost" data-go="4" type="button">I bought TWAX${icon('arrow-right')}</button></div>
-    <p class="g-tip">If the DEX says trading is closed or shows no quote for TWAX, buy from the TWAX page on the <a href="${LINKS.launchpad}" target="_blank" rel="noopener noreferrer">Xeris Launchpad</a> instead. Check the same token ID there.</p>`,
+    <p class="g-tip">If TWAX shows a quote in the <b>Launchpad coins</b> tab of the <a href="${LINKS.swap}" target="_blank" rel="noopener noreferrer">Xeris DEX swap</a>, you can buy it there too. Check the same token ID.</p>`,
   () => `
     <div class="done">${SUCC}<h3>Check it arrived</h3></div>
     <ul class="g-list">
@@ -154,7 +155,7 @@ function go(n) {
 function bind() {
   body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(+b.dataset.go)));
   // opening the DEX: a little spin in the world, and a reminder of the address to check
-  body.querySelectorAll('a[target=_blank]').forEach((a) => a.addEventListener('click', () => { world?.signing(true); world?.pulse('good'); if (a.href.startsWith('https://dex.xerisweb.com')) toast('Opening dex.xerisweb.com. Check the address bar before you sign.', 'security'); }));
+  body.querySelectorAll('a[target=_blank]').forEach((a) => a.addEventListener('click', () => { world?.signing(true); world?.pulse('good'); const h = new URL(a.href).hostname; if (h.endsWith('xerisweb.com')) toast(`Opening ${h}. Check the address bar before you sign.`, 'security'); }));
   if (step === 0) {
     const boxes = [...body.querySelectorAll('.prep')], starts = [...body.querySelectorAll('[data-start]')];
     const upd = () => { const ok = boxes.every((b) => b.checked); starts.forEach((s) => { s.disabled = !ok; }); };
@@ -181,12 +182,12 @@ function refreshEst() {
   const x = Number(raw);
   hint.textContent = ''; hint.className = 'hint';
   if (raw && !(x > 0)) { hint.textContent = 'Enter an amount of XRS above zero.'; hint.className = 'hint bad'; out.textContent = ''; world?.setPurchase(0); return; }
-  if (!x) { out.textContent = market?.priceXrs ? `Live price: ${market.priceXrs.toLocaleString('en-US', { maximumSignificantDigits: 4 })} XRS per TWAX.` : 'The live estimate shows on the published website. The DEX always shows the exact amount before you approve.'; world?.setPurchase(0); return; }
-  if (!market?.priceXrs) { out.textContent = 'No live price here. The DEX shows the exact amount before you approve.'; world?.setPurchase(0); return; }
+  if (!x) { out.textContent = market?.priceXrs ? `Live price: ${market.priceXrs.toLocaleString('en-US', { maximumSignificantDigits: 4 })} XRS per TWAX.` : 'The live estimate shows on the published website. The launchpad always shows the exact amount before you approve.'; world?.setPurchase(0); return; }
+  if (!market?.priceXrs) { out.textContent = 'No live price here. The launchpad shows the exact amount before you approve.'; world?.setPurchase(0); return; }
   const tw = x / market.priceXrs;
   clearTimeout(popT);
   popT = setTimeout(() => {
-    out.innerHTML = `About <b id="estN"></b> TWAX${market.priceUsd ? `, worth about $${fmt(tw * market.priceUsd, 2)}` : ''}. Bigger buys get less per XRS, because each buy moves the price. The DEX shows the exact amount before you approve.`;
+    out.innerHTML = `About <b id="estN"></b> TWAX${market.priceUsd ? `, worth about $${fmt(tw * market.priceUsd, 2)}` : ''}. Bigger buys get less per XRS, because each buy moves the price. The launchpad shows the exact amount before you approve.`;
     const n = $('#estN'); n.dataset.pop = fmt(tw); popNumber(n);
   }, 120);
   world?.setPurchase(Math.min(1, tw / (MAX_SUPPLY * 0.01)), tw / MAX_SUPPLY);

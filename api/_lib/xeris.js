@@ -41,10 +41,38 @@ function send(res, code, obj, cache = 'no-store') {
 }
 
 // pull an array out of whatever envelope the node wraps it in
-const list = (j) => (Array.isArray(j) ? j : Array.isArray(j?.tokens) ? j.tokens : Array.isArray(j?.launchpads) ? j.launchpads : Array.isArray(j?.data) ? j.data : Array.isArray(j?.result) ? j.result : []);
+const list = (j) => (Array.isArray(j) ? j : ['tokens', 'launchpads', 'contracts', 'data', 'result', 'items'].map((k) => j?.[k]).find(Array.isArray) || []);
 const unwrap = (j) => j?.contract || j?.data || j?.result || j;
 const num = (v) => (v === null || v === undefined || v === '' ? NaN : Number(v));
 // first finite number among several possible field names
 function pick(o, names) { for (const n of names) { const v = num(o?.[n]); if (Number.isFinite(v)) return v; } return NaN; }
 
-module.exports = { ENV, getJSON, send, list, unwrap, num, pick };
+// first positive number anywhere in a nested object whose key matches a pattern
+function findNum(o, re, depth = 0) {
+  if (!o || typeof o !== 'object' || depth > 4) return NaN;
+  for (const [k, v] of Object.entries(o)) {
+    if (re.test(k)) { const n = num(v); if (n > 0) return n; }
+  }
+  for (const v of Object.values(o)) { const n = findNum(v, re, depth + 1); if (n > 0) return n; }
+  return NaN;
+}
+
+// for /api/market?probe=1: did a node route answer, and with what shape?
+async function probe(path) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 6000);
+  try {
+    const r = await fetch(ENV.rpc + path, { signal: ctl.signal, redirect: 'error', headers: { accept: 'application/json' } });
+    const text = (await r.text()).slice(0, 200000);
+    let sample = text.slice(0, 400);
+    try {
+      const j = JSON.parse(text);
+      const items = list(j);
+      const hit = items.find((x) => JSON.stringify(x).includes(ENV.launchpadId));
+      sample = JSON.stringify(hit || (items.length ? { count: items.length, first: items[0] } : j)).slice(0, 1500);
+    } catch (_) {}
+    return { path, status: r.status, sample };
+  } catch (e) { return { path, status: 0, error: e.name }; } finally { clearTimeout(t); }
+}
+
+module.exports = { ENV, getJSON, probe, send, list, unwrap, num, pick, findNum };

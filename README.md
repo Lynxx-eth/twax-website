@@ -87,7 +87,7 @@ Import the GitHub repo on vercel.com/new. `vercel.json` already sets the build c
 ## Still to do
 
 - Social links are placeholders (`href="#"` with `data-soon`): update `SOCIALS` in `build.mjs` and the four cards in `src/community.html`.
-- Confirm the TWAX price source once deployed. If the price shows "Not available", check the launchpad's TWAX page in a browser's network tab for the endpoint it reads, and add it to `api/market.js`.
+- Confirm the TWAX price source once deployed: open `/api/market?probe=1` on the live site, or run `node tools/probe-xeris.mjs` on any computer. It lists which Xeris node routes answer. `/api/market` tries the launchpad quote, the launchpad contract state, `/launchpads` and `/contracts` (for a graduated TWAX/XRS pool) in that order.
 - The notify form in `src/community.html` sends nothing yet. Connect a form service in `site/assets/js/pages/community.js`.
 - The burn report on `burn.html` shows zeros until the burn program exists.
 - Set `og:image` in `build.mjs` to an absolute URL once you have a domain.

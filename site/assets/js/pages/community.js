@@ -22,7 +22,7 @@ const FAQ = [
   ['Is TWAX made by Xeris?', 'No. TWAX is a community coin that launched on the Xeris Launchpad. Xeris runs the chain and the apps you buy through, but it does not run or endorse TWAX.'],
   ['How many TWAX will exist?', 'At most 1,000,000,000, enforced on-chain. New TWAX is minted only by the Xeris Launchpad when someone buys, and never past the cap.'],
   ['Is there a presale or a wallet cap?', 'No. There is no presale, private sale or reserved allocation, and there never will be. There is also no per-wallet cap: the Version 2.0 plan for one was retired when TWAX launched on the launchpad.'],
-  ['How do I buy TWAX?', 'With XRS on the official Xeris DEX at dex.xerisweb.com. The Buy page walks you through every step, from getting xUSDC to the final swap.'],
+  ['How do I buy TWAX?', 'With XRS, on TWAX\'s own page on the Xeris Launchpad: launchpad.xerisweb.com/coin/twax-0mjttf5aik. To get XRS, use the official Xeris DEX at dex.xerisweb.com. The Buy page walks you through every step.'],
   ['Which TWAX is the real one?', 'The real TWAX has the token ID lp_twax-0mjttf5aik and the name “Together We Are ※eris”. Another token on Xeris also uses the symbol TWAX (lp_twax-15xqcbru2s). It is not this project. Always match the full ID.'],
   ['Will my tokens be locked?', 'No. TWAX you buy is yours to hold, send or sell straight away.'],
   ['Someone messaged me offering help or a deal. Is it real?', 'No. The TWAX community never messages first, never asks for a seed phrase or private key, and never asks you to send coins to be swapped for you. Block and report them.'],
