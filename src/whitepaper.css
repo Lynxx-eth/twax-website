@@ -46,3 +46,6 @@ blockquote{margin:28px 0;font-family:var(--display);font-size:clamp(24px,2.6vw,3
   .toc{position:absolute;left:0;right:0;top:calc(100% + 8px);background:#0e0e0e;border:1px solid var(--line-2);border-radius:18px;padding:8px;max-height:60vh;clip-path:inset(0 0 100% 0 round 18px);opacity:0;pointer-events:none;transition:clip-path .5s var(--ease),opacity .25s}
   .toc-wrap[data-open] .toc{clip-path:inset(0 0 0 0 round 18px);opacity:1;pointer-events:auto}
 }
+.doc ol{padding-left:22px;display:flex;flex-direction:column;gap:8px;margin:0 0 1.2em}
+.doc ol li::marker{color:var(--gold);font-weight:800}
+.doc td b{color:var(--gold)}

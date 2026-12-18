@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Staking baskets — TWAX</title>
-<meta name="claude:search" content="Staking page of the TWAX token website. Wallet-level staking baskets backed by real XRS staking, how rewards are split, and the six-month halving schedule.">
-<meta name="description" content="Wallet-level staking baskets backed by real XRS staking, how rewards are split, and the six-month halving schedule.">
+<meta name="claude:search" content="Staking page of the TWAX token website. The planned wallet-level staking baskets backed by real XRS staking, how rewards would be split, and the six-month halving schedule. Not live yet.">
+<meta name="description" content="The planned wallet-level staking baskets backed by real XRS staking, how rewards would be split, and the six-month halving schedule. Not live yet.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Staking baskets — TWAX">
-<meta property="og:description" content="Wallet-level staking baskets backed by real XRS staking, how rewards are split, and the six-month halving schedule.">
+<meta property="og:description" content="The planned wallet-level staking baskets backed by real XRS staking, how rewards would be split, and the six-month halving schedule. Not live yet.">
 <meta property="og:image" content="assets/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/img/favicon.png" type="image/png">
@@ -43,10 +43,7 @@
 @media(max-width:820px){.apy{grid-template-columns:minmax(0,1fr)}}
 
 </style>
-<script>
-document.documentElement.classList.add('js');
-try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pt-in-'+t)}catch(e){}
-</script>
+<script src="assets/js/boot.js"></script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}</script>
 </head>
 <body data-page="staking">
@@ -69,9 +66,9 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <button class="more-btn" aria-expanded="false" aria-haspopup="true">More <i data-i="chevron-down"></i></button>
       <div class="more-panel" role="menu">
         <a role="menuitem" href="roadmap.html" data-label="Roadmap"><span class="ic"><i data-i="x-route"></i></span><span><b>Roadmap</b><span>Five phases to launch and beyond</span></span></a>
-        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.0 in full</span></span></a>
+        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.1 in full</span></span></a>
         <a role="menuitem" href="build.html" data-label="Build"><span class="ic"><i data-i="x-terminal"></i></span><span><b>Build</b><span>Open code, APIs and grants</span></span></a>
-        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Staked voting and its limits</span></span></a>
+        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Planned staked voting</span></span></a>
         <a role="menuitem" href="security.html" data-label="Security"><span class="ic"><i data-i="x-lock"></i></span><span><b>Security</b><span>Audits, testing, risks</span></span></a>
         <a role="menuitem" href="community.html" data-label="Community"><span class="ic"><i data-i="account-add"></i></span><span><b>Community</b><span>FAQ, socials and updates</span></span></a>
       </div>
@@ -97,6 +94,8 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
     <p class="lead">A basket is a wallet's own record of the real XRS staked on its behalf on Xeris, and the rewards that stake actually earned. Blue coins are XRS principal. Gold coins are rewards.</p>
   </div>
 </section>
+<section class="notice" aria-label="Status"><div class="wrap notice-in"><span class="tag-plan">Planned</span><p>Staking is planned, not live. There is no TWAX staking program yet, so nobody can stake for you or pay you rewards today. Anyone asking you to deposit TWAX or XRS for staking is running a scam.</p><a href="buy.html" data-pt="mint">What you can do today</a></div></section>
+
 
 <section class="sec">
   <div class="wrap">
@@ -110,7 +109,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
     <ul class="ticks" style="margin-top:32px;max-width:820px">
       <li>No XRS principal or reward may ever be counted in more than one basket.</li>
       <li>If Xeris supports dedicated staking accounts, each basket can have its own. Otherwise XRS is staked in a pool and wallet records stay separate.</li>
-      <li>The rule for who qualifies for a basket, whether holding or voluntary staking of TWAX, must be published before launch.</li>
+      <li>The rule for who qualifies for a basket, whether holding or voluntary staking of TWAX, must be published before the program starts.</li>
     </ul>
   </div>
 </section>
@@ -148,7 +147,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
 
 <a class="next" href="launch.html" data-pt="push">
   <div class="wrap">
-    <div class="k"><i data-i="x-rocket"></i>Next: fair launch and the wallet cap</div>
+    <div class="k"><i data-i="x-rocket"></i>Next: how twax launched</div>
     <div class="t">Launch<i data-i="arrow-right"></i></div>
   </div>
 </a>
@@ -167,7 +166,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
     </div>
     <div class="foot-legal">
-      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features marked Planned in the Version 2.1 white paper, such as staking baskets, rewards, buybacks, burns and voting, are not live. TWAX has no presale, and no one from TWAX will message you first or ask for a seed phrase. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>

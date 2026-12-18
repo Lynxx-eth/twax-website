@@ -12,7 +12,7 @@ async def main():
       pg.on('pageerror',lambda e: errs.append('PAGEERROR '+str(e)))
       pg.on('requestfailed',lambda r: errs.append('REQFAIL '+r.url))
       pg.on('response',lambda r: errs.append(f'HTTP{r.status} '+r.url) if r.status>=400 else None)
-      await pg.goto(f'http://localhost:8080/{name}.html'); await pg.wait_for_timeout(3500)
+      await pg.goto(f'http://localhost:8080/{name}'); await pg.wait_for_timeout(3500)
       h=await pg.evaluate('document.documentElement.scrollHeight')
       for y in range(0,h,700):
         await pg.evaluate(f'window.scrollTo(0,{y})'); await pg.wait_for_timeout(120)

@@ -100,8 +100,8 @@
 /* guided buying steps inside the console */
 .g-lead{font-size:15px;color:#cfd0d2}
 .g-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.g-list li{display:flex;gap:10px;font-size:14.5px;line-height:1.45;color:#d6d7d9}
-.g-list li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-top:8px}
+.g-list li{position:relative;padding-left:17px;font-size:14.5px;line-height:1.45;color:#d6d7d9;overflow-wrap:anywhere}
+.g-list li::before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
 .g-list b{color:var(--chalk)}
 .g-warn{display:flex;gap:10px;align-items:flex-start;background:rgba(255,107,91,.1);border:1px solid rgba(255,107,91,.35);border-radius:14px;padding:12px 14px;font-size:13.5px;color:#ffd6d0}
 .g-warn svg{flex:none;width:20px;height:20px;color:var(--bad);margin-top:1px}
@@ -148,3 +148,8 @@
 .rules-gold li::before{content:counter(r);position:absolute;left:0;top:12px;font-family:var(--display);font-size:22px;line-height:1.1}
 @media(max-width:820px){.rules-gold{grid-template-columns:minmax(0,1fr)}}
 .fine{margin:24px 0 0;font-size:14px;max-width:90ch;color:#2a2508}
+.g-warn.ok{background:rgba(226,199,54,.08);border-color:rgba(226,199,54,.35);color:#efe3a8}
+.g-warn.ok svg{color:var(--gold)}
+.g-start{display:flex;flex-direction:column;gap:8px}
+.g-start .btn{width:100%;justify-content:center}
+.g-start .btn:disabled{opacity:.45;cursor:not-allowed}

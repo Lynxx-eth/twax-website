@@ -6,7 +6,7 @@ import { icon, popNumber, RM } from './site.js';
 export const TOKEN_ID = 'lp_twax-0mjttf5aik';
 export const MAX_SUPPLY = 1_000_000_000;
 // last value read by hand from the Xeris mainnet node, shown only if live data can't load
-const SNAPSHOT = { supply: 485326843, when: '18 Dec 2026' };
+export const SNAPSHOT = { supply: 504597116, when: '18 Dec 2026' };
 const KEY = 'twax-px-v1';
 const subs = new Set();
 let last = null;
@@ -23,7 +23,31 @@ const xrs = (v) => (v == null ? '' : v.toLocaleString('en-US', { maximumSignific
 function loadSeries() { try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); const cut = Date.now() - 864e5; return a.filter((p) => p[0] > cut); } catch (_) { return []; } }
 function saveSeries(a) { try { localStorage.setItem(KEY, JSON.stringify(a.slice(-600))); } catch (_) {} }
 
-export function subscribe(fn) { subs.add(fn); if (last) fn(last); return () => subs.delete(fn); }
+let series = loadSeries();
+let got = false, timer = null, polling = false;
+
+// One poller per page, shared by every panel and scene that wants market data.
+// Subscribers get the latest reading, or null when live data can't be loaded.
+export function subscribe(fn) { subs.add(fn); if (got) fn(last); poll(); return () => subs.delete(fn); }
+
+async function tick() {
+  try {
+    const j = await fetchMarket();
+    last = j;
+    if (j.priceUsd > 0) { series.push([Date.now(), j.priceUsd]); saveSeries(series); }
+  } catch (_) { last = null; }
+  got = true;
+  subs.forEach((f) => f(last));
+}
+function poll() {
+  if (polling) return;
+  polling = true;
+  tick();
+  const start = () => { if (!timer) timer = setInterval(tick, 30000); };
+  const stop = () => { clearInterval(timer); timer = null; };
+  start();
+  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : (tick(), start())));
+}
 
 async function fetchMarket() {
   const ctl = new AbortController();
@@ -108,21 +132,6 @@ export function mountMarket(box) {
   if (!box) return;
   box.classList.add('mkt');
   box.innerHTML = shell();
-  let series = loadSeries();
-  let timer = null;
-  async function tick() {
-    try {
-      const j = await fetchMarket();
-      last = j;
-      if (j.priceUsd > 0) { series.push([Date.now(), j.priceUsd]); saveSeries(series); }
-      render(box, j, series);
-      subs.forEach((f) => f(j));
-    } catch (_) { render(box, null, series); subs.forEach((f) => f(null)); }
-  }
-  tick();
-  const start = () => { if (!timer) timer = setInterval(tick, 30000); };
-  const stop = () => { clearInterval(timer); timer = null; };
-  start();
-  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : (tick(), start())));
+  subscribe((j) => render(box, j, series));
   new ResizeObserver(() => draw(box, series)).observe(box.querySelector('.mkt-chart'));
 }

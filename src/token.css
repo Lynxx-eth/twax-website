@@ -13,3 +13,4 @@
 .row .nm b{display:block}
 .row .nm span{font-size:13px;color:var(--muted)}
 .row .sw{display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:10px;vertical-align:-1px;border:1px solid var(--line-2)}
+.cap-n{display:block;font-size:.66em;line-height:1.05;color:var(--gold)}

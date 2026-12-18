@@ -119,8 +119,8 @@
 /* guided buying steps inside the console */
 .g-lead{font-size:15px;color:#cfd0d2}
 .g-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
-.g-list li{display:flex;gap:10px;font-size:14.5px;line-height:1.45;color:#d6d7d9}
-.g-list li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-top:8px}
+.g-list li{position:relative;padding-left:17px;font-size:14.5px;line-height:1.45;color:#d6d7d9;overflow-wrap:anywhere}
+.g-list li::before{content:"";position:absolute;left:0;top:7px;width:7px;height:7px;border-radius:50%;background:var(--gold)}
 .g-list b{color:var(--chalk)}
 .g-warn{display:flex;gap:10px;align-items:flex-start;background:rgba(255,107,91,.1);border:1px solid rgba(255,107,91,.35);border-radius:14px;padding:12px 14px;font-size:13.5px;color:#ffd6d0}
 .g-warn svg{flex:none;width:20px;height:20px;color:var(--bad);margin-top:1px}
@@ -167,12 +167,14 @@
 .rules-gold li::before{content:counter(r);position:absolute;left:0;top:12px;font-family:var(--display);font-size:22px;line-height:1.1}
 @media(max-width:820px){.rules-gold{grid-template-columns:minmax(0,1fr)}}
 .fine{margin:24px 0 0;font-size:14px;max-width:90ch;color:#2a2508}
+.g-warn.ok{background:rgba(226,199,54,.08);border-color:rgba(226,199,54,.35);color:#efe3a8}
+.g-warn.ok svg{color:var(--gold)}
+.g-start{display:flex;flex-direction:column;gap:8px}
+.g-start .btn{width:100%;justify-content:center}
+.g-start .btn:disabled{opacity:.45;cursor:not-allowed}
 
 </style>
-<script>
-document.documentElement.classList.add('js');
-try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pt-in-'+t)}catch(e){}
-</script>
+<script src="assets/js/boot.js"></script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}</script>
 </head>
 <body data-page="buy">
@@ -195,9 +197,9 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <button class="more-btn" aria-expanded="false" aria-haspopup="true">More <i data-i="chevron-down"></i></button>
       <div class="more-panel" role="menu">
         <a role="menuitem" href="roadmap.html" data-label="Roadmap"><span class="ic"><i data-i="x-route"></i></span><span><b>Roadmap</b><span>Five phases to launch and beyond</span></span></a>
-        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.0 in full</span></span></a>
+        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.1 in full</span></span></a>
         <a role="menuitem" href="build.html" data-label="Build"><span class="ic"><i data-i="x-terminal"></i></span><span><b>Build</b><span>Open code, APIs and grants</span></span></a>
-        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Staked voting and its limits</span></span></a>
+        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Planned staked voting</span></span></a>
         <a role="menuitem" href="security.html" data-label="Security"><span class="ic"><i data-i="x-lock"></i></span><span><b>Security</b><span>Audits, testing, risks</span></span></a>
         <a role="menuitem" href="community.html" data-label="Community"><span class="ic"><i data-i="account-add"></i></span><span><b>Community</b><span>FAQ, socials and updates</span></span></a>
       </div>
@@ -215,7 +217,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
   <div class="veil" id="veil" aria-hidden="true"></div>
   <div class="mint-title">
     <h1 class="mint-h" id="mint-h" data-split="2.2" data-now>The Mint</h1>
-    <p class="mint-sub">The gold ring shows how much of the 1,000,000,000 TWAX cap has been minted. Follow the five steps to buy through the official Xeris DEX.</p>
+    <p class="mint-sub">The gold ring shows how much of the 1,000,000,000 TWAX cap has been minted. Follow the steps to buy through the official Xeris apps. Already have XRS? You can skip straight to the swap.</p>
   </div>
   <aside class="console" id="console">
     <header class="c-head">
@@ -247,7 +249,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <li><img class="tok" src="assets/img/coin-512.png" alt=""><b>TWAX</b><small>ID lp_twax-0mjttf5aik</small></li>
     </ol>
     <div class="grid g3 logic" style="margin-top:clamp(28px,4vw,48px)">
-      <div class="panel"><div class="ic-badge"><i data-i="x-chart"></i></div><h3 class="h-sub">How the price moves</h3><p class="muted small" style="margin:10px 0 0">TWAX is a Xeris launchpad coin. When someone buys, new TWAX is minted on the launchpad curve and the price goes up. When someone sells, it goes down. Nothing can mint past 1,000,000,000.</p></div>
+      <div class="panel"><div class="ic-badge"><i data-i="x-chart"></i></div><h3 class="h-sub">How the price moves</h3><p class="muted small" style="margin:10px 0 0">TWAX is a Xeris Launchpad coin. Buying mints new TWAX through the launchpad, and every trade moves the price. Bigger buys move it more, so check the price impact the DEX shows before you sign. Nothing can mint past 1,000,000,000.</p></div>
       <div class="panel"><div class="ic-badge"><i data-i="x-percent"></i></div><h3 class="h-sub">Market cap, explained</h3><p class="muted small" style="margin:10px 0 0">Market cap is the price times the TWAX minted so far. Fully diluted value is the price times the full 1,000,000,000, as if every coin existed.</p></div>
       <div class="panel"><div class="ic-badge"><i data-i="x-globe"></i></div><h3 class="h-sub">Why you need XRS</h3><p class="muted small" style="margin:10px 0 0">Every action on Xeris pays a small network fee in native XRS. xUSDC and wrapped XRS can't pay fees, so keep a little native XRS in your Xeris wallet.</p></div>
     </div>
@@ -292,6 +294,17 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
   </div>
 </section>
 
+<section class="sec" id="help">
+  <div class="wrap split" style="align-items:start">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Stuck? Common problems</h2>
+      <p class="lead">Most problems have a simple cause. Never pay a second time until you know what happened to the first payment.</p>
+      <p class="muted small" style="margin:0">Nobody from TWAX will message you to help. If someone does, it's a scam.</p>
+    </div>
+    <div class="acc" id="helpAcc"></div>
+  </div>
+</section>
+
 <section class="sec band-gold" id="safety">
   <div class="wrap">
     <h2 class="h-sec">Rules that keep your money safe</h2>
@@ -300,6 +313,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <li><b>Check the address bar.</b> Swap only on dex.xerisweb.com. Look-alike sites copy the design perfectly.</li>
       <li><b>Match the full token ID.</b> lp_twax-0mjttf5aik and nothing else.</li>
       <li><b>Start small.</b> Make a test purchase first, check it arrived, then buy more.</li>
+      <li><b>Keep the slippage limit low.</b> The DEX minimum is 0.5%. If a swap only goes through with a much higher limit, there isn't enough liquidity for that size, so buy less.</li>
       <li><b>Check every character of your Xeris address</b> before you bridge. A valid address can still belong to someone else.</li>
       <li><b>Nobody from TWAX will message you first.</b> There are no private sales, support agents or "recovery" services.</li>
       <li><b>Keep fees in reserve:</b> some SOL in your Solana wallet and some native XRS in your Xeris wallet.</li>
@@ -311,7 +325,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
 
 <a class="next" href="burn.html" data-pt="push">
   <div class="wrap">
-    <div class="k"><i data-i="x-flame"></i>Next: buybacks, burns, year 3</div>
+    <div class="k"><i data-i="x-flame"></i>Next: planned buybacks and burns</div>
     <div class="t">Burn<i data-i="arrow-right"></i></div>
   </div>
 </a>
@@ -330,7 +344,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
     </div>
     <div class="foot-legal">
-      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features marked Planned in the Version 2.1 white paper, such as staking baskets, rewards, buybacks, burns and voting, are not live. TWAX has no presale, and no one from TWAX will message you first or ask for a seed phrase. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>

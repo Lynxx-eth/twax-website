@@ -1,11 +1,11 @@
 import { mountScene, pinHero, gsap, RM, popNumber, toast } from '../site.js';
 
 const PH = [
-  ['I', 'Specification', 'Finalize the allocation, wallet cap, launch format, basket formula, reward definitions, Year-3 accelerator and governance limits.'],
-  ['II', 'Development', 'Build the token, launch manager, baskets, Xeris adapter, fees, rewards, buybacks, burns, halving, API and dashboard.'],
-  ['III', 'Testing and security', 'Run economic simulations, cap and accounting tests, native staking integration tests, independent audits and reproducible builds.'],
-  ['IV', 'Community launch', 'Deploy the fixed-supply token, launch mechanism, TWAX/XRS pair, XRS staking, public code, API and dashboard.'],
-  ['V', 'Ecosystem expansion', 'Support open applications, developer grants, integrations, staked voting and funded four-year distributions.'],
+  ['I', 'Launch (done)', 'TWAX launched on the Xeris Launchpad and trades against XRS on Xeris Mainnet Beta. The 1,000,000,000 cap is enforced on-chain.'],
+  ['II', 'Specification', 'Publish community wallets, reward funding, the basket formula, the burn method and voting rules.'],
+  ['III', 'Development', 'Build baskets, rewards, fees, buybacks, burns, the public API and the dashboard.'],
+  ['IV', 'Testing and security', 'Run simulations, accounting tests and native staking tests, then independent audits and reproducible builds.'],
+  ['V', 'Rollout and ecosystem', 'Switch on audited features one at a time, then grants, integrations and staked voting.'],
 ];
 const esc = (s) => s.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 document.querySelector('#phases').innerHTML = PH.map(([n, t, d]) => `<li><span class="n">${n}</span><h3>${t}</h3><p>${d}</p></li>`).join('');
@@ -46,18 +46,18 @@ mountScene('#stage', () => import('../scenes/roadmap.js')).then((api) => {
 
 /* Appendix A checklist (kept in this browser only) */
 const DEC = [
-  ['Launch allocation', 'Exact sub-allocations, custody, vesting and liquidity control'],
-  ['Wallet cap scope', 'Official launch routes, cumulative accounting, eligibility approach'],
-  ['Fair launch or presale', 'Price discovery, sale window, refunds, proceeds custody, allocation rules'],
+  ['Community wallets', 'Addresses, purpose and who controls each one'],
+  ['Reward funding', 'Source and amount of funds used to buy reward TWAX'],
+  ['Burn method', 'How TWAX is permanently destroyed on Xeris, checked first'],
   ['Basket funding', 'Amount and source of XRS principal for each basket'],
   ['Native staking', 'Account, signer, minimum, validator, reward, unbonding and contract rules'],
   ['Holder rewards', 'Reward asset, calculation, eligibility and funding limits'],
   ['Treasury buybacks', 'How much is burned versus kept for staking support'],
   ['Year-3 accelerator', 'Buyback cadence, eligible reserves, execution limits, reporting'],
-  ['Airdrop', 'Separate funding, or a disclosed carve-out from reward allocations'],
+  ['Audits', 'Independent auditors for every TWAX contract'],
   ['Creator fees', 'Fee rate, covered activity, collection and net-revenue calculation'],
   ['Governance', 'Vote weight, snapshots, quorum, proposal scope and boundaries'],
-  ['Immutability', 'Upgrade authority, key removal, deployment checks and emergency limits'],
+  ['Upgrades', 'Who can upgrade any contract, and the limits on that power'],
 ];
 const KEY = 'twax-decisions';
 let saved = []; try { saved = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (_) {}

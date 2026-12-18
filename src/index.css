@@ -27,8 +27,8 @@
 .numbers .n p b{color:var(--chalk)}
 .numbers .big-num{color:var(--chalk);white-space:nowrap}
 .numbers .n.wide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:end;gap:14px 40px}
-.numbers .n.wide .big-num{font-size:clamp(36px,7.6vw,124px);grid-row:span 2}
-@media(max-width:900px){.numbers .n.wide{grid-template-columns:minmax(0,1fr)}.numbers .n.wide .big-num{grid-row:auto;font-size:clamp(34px,10.6vw,90px)}}
+.numbers .n.wide .big-num{font-size:clamp(32px,calc((100vw - 460px) / 10),92px);grid-row:span 2}
+@media(max-width:900px){.numbers .n.wide{grid-template-columns:minmax(0,1fr)}.numbers .n.wide .big-num{grid-row:auto;font-size:clamp(26px,calc((100vw - 48px) / 10.4),90px)}}
 .numbers .mark.o svg path{stroke-width:4}
 @media(max-width:900px){.numbers .nums{grid-template-columns:minmax(0,1fr)}}
 

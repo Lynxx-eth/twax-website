@@ -1,18 +1,42 @@
 // Assembles the static pages: shared head, nav, transitions, footer + page body.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+
+// The only inline script on the site. Its hash goes into the Content Security Policy.
+const IMPORTMAP = '{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}';
+const IMPORTMAP_HASH = `'sha256-${createHash('sha256').update(IMPORTMAP).digest('base64')}'`;
+export const CSP = [
+  "default-src 'self'",
+  `script-src 'self' ${IMPORTMAP_HASH}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "media-src 'self'",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  'upgrade-insecure-requests',
+].join('; ');
+// Every outside link on the site must point to one of these hosts. The build fails
+// otherwise, so a phishing link can't slip in through an edit or a pull request.
+const LINK_HOSTS = ['xerisweb.com', 'dex.xerisweb.com', 'launchpad.xerisweb.com', 'explorer.xerisweb.com', 'xeris.netlify.app'];
 
 export const PAGES = [
-  { id: 'index', name: 'Home', icon: 'x-coin', blurb: 'The whole protocol on one screen', title: 'TWAX — the community token for the Xeris economy', desc: 'TWAX is a community coin on Xeris Mainnet Beta, traded against XRS: 1,000,000,000 max supply, a 1% wallet launch cap, XRS-backed staking baskets, six-month halvings and verified burns.' },
-  { id: 'token', name: 'Token', icon: 'x-layers', blurb: 'Supply, allocation and the 1% cap', title: 'Token — TWAX', desc: 'The 1,000,000,000 TWAX fixed supply, how it is allocated, and the rules that stop extra minting.' },
+  { id: 'index', name: 'Home', icon: 'x-coin', blurb: 'The whole protocol on one screen', title: 'TWAX — the community token for the Xeris economy', desc: 'TWAX is a community coin on Xeris Mainnet Beta, traded against XRS, with a 1,000,000,000 cap enforced on-chain. Live price, how to buy safely, and the plan for staking, halvings and verified burns.' },
+  { id: 'token', name: 'Token', icon: 'x-layers', blurb: 'Live supply and the cap', title: 'Token — TWAX', desc: 'The 1,000,000,000 TWAX cap, how much has been minted through the Xeris Launchpad, and the rules the chain enforces.' },
   { id: 'xeris', name: 'Xeris', icon: 'x-globe', blurb: 'How TWAX connects to XRS', title: 'Xeris and XRS — TWAX', desc: 'How TWAX connects to Xeris: the TWAX/XRS market, XRS native staking and what the Xeris chain provides.' },
-  { id: 'staking', name: 'Staking', icon: 'x-basket', blurb: 'XRS-backed wallet baskets', title: 'Staking baskets — TWAX', desc: 'Wallet-level staking baskets backed by real XRS staking, how rewards are split, and the six-month halving schedule.' },
-  { id: 'launch', name: 'Launch', icon: 'x-rocket', blurb: 'Fair launch and the wallet cap', title: 'Launch — TWAX', desc: 'The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.' },
+  { id: 'staking', name: 'Staking', icon: 'x-basket', blurb: 'Planned XRS-backed baskets', title: 'Staking baskets — TWAX', desc: 'The planned wallet-level staking baskets backed by real XRS staking, how rewards would be split, and the six-month halving schedule. Not live yet.', notice: 'Staking is planned, not live. There is no TWAX staking program yet, so nobody can stake for you or pay you rewards today. Anyone asking you to deposit TWAX or XRS for staking is running a scam.' },
+  { id: 'launch', name: 'Launch', icon: 'x-rocket', blurb: 'How TWAX launched', title: 'Launch — TWAX', desc: 'How TWAX launched on the Xeris Launchpad, how minting works, and why there is no presale and no per-wallet cap.' },
   { id: 'buy', name: 'Buy', icon: 'x-coin', blurb: 'How to buy, step by step', title: 'Buy TWAX — the Mint', desc: 'How to buy TWAX safely on the official Xeris DEX: bridge USDC, get XRS, swap for TWAX (ID lp_twax-0mjttf5aik). Live price and market cap.' },
-  { id: 'burn', name: 'Burn', icon: 'x-flame', blurb: 'Buybacks, burns, Year 3', title: 'Buyback and burn — TWAX', desc: 'How TWAX buybacks become verified permanent burns, what funds them, and the post-Year-3 acceleration phase.' },
+  { id: 'burn', name: 'Burn', icon: 'x-flame', blurb: 'Planned buybacks and burns', title: 'Buyback and burn — TWAX', desc: 'How planned TWAX buybacks would become verified permanent burns, what funds them, and the Year 3 acceleration phase.', notice: 'Buybacks and burns are planned, not live. No TWAX has been bought back or burned yet. Every future burn will be listed here with its transaction, so you can check it yourself.' },
   { id: 'roadmap', name: 'Roadmap', icon: 'x-route', blurb: 'Five phases to launch and beyond', title: 'Roadmap — TWAX', desc: 'The five TWAX phases: specification, development, testing and security, community launch, ecosystem expansion.' },
-  { id: 'whitepaper', name: 'Whitepaper', icon: 'document-list', blurb: 'Read Version 2.0 in full', title: 'Whitepaper — TWAX', desc: 'The TWAX Protocol white paper, Version 2.0 draft, to read online or download as a PDF.' },
-  { id: 'build', name: 'Build', icon: 'x-terminal', blurb: 'Open code, APIs and grants', title: 'Build on TWAX', desc: 'Build on TWAX: protocol modules, the public API, open-economy app ideas and developer grants.' },
-  { id: 'governance', name: 'Governance', icon: 'x-vote', blurb: 'Staked voting and its limits', title: 'Governance — TWAX', desc: 'How staked TWAX voting is meant to work, what it can decide, and what it can never do.' },
+  { id: 'whitepaper', name: 'Whitepaper', icon: 'document-list', blurb: 'Read Version 2.1 in full', title: 'Whitepaper — TWAX', desc: 'The TWAX Protocol white paper, Version 2.1: what is live, what is planned and what was retired. Read online or download the PDF.' },
+  { id: 'build', name: 'Build', icon: 'x-terminal', blurb: 'Open code, APIs and grants', title: 'Build on TWAX', desc: 'Build on TWAX: protocol modules, the planned public API, open-economy app ideas and developer grants.', notice: 'The public API, modules and grants on this page are planned. What works today: the TWAX token on Xeris, and the public Xeris node that anyone can read supply and prices from.' },
+  { id: 'governance', name: 'Governance', icon: 'x-vote', blurb: 'Planned staked voting', title: 'Governance — TWAX', desc: 'How planned staked TWAX voting is meant to work, what it could decide, and what it can never do.', notice: 'Staked voting is planned, not live. No TWAX vote can be held yet, and the sample proposal on this page is a demo.' },
   { id: 'security', name: 'Security', icon: 'x-lock', blurb: 'Audits, testing, risks', title: 'Security and risks — TWAX', desc: 'How TWAX is meant to be tested and audited, the role of AI monitoring, and the risks you should know.' },
   { id: 'community', name: 'Community', icon: 'account-add', blurb: 'FAQ, socials and updates', title: 'Community and FAQ — TWAX', desc: 'Join the TWAX community, get launch updates and read answers to common questions.' },
 ];
@@ -42,11 +66,8 @@ function head(p) {
 <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/site.css">
 ${existsSync(`src/${p.id}.css`) ? `<style>\n${readFileSync(`src/${p.id}.css`, 'utf8')}\n</style>` : ''}
-<script>
-document.documentElement.classList.add('js');
-try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pt-in-'+t)}catch(e){}
-</script>
-<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}</script>
+<script src="assets/js/boot.js"></script>
+<script type="importmap">${IMPORTMAP}</script>
 </head>`;
 }
 
@@ -110,12 +131,19 @@ function footer() {
       ${cols.map(([h, ids]) => `<div><h4>${h}</h4><ul>${ids.map((id) => `<li><a href="${href(id)}"${id === 'buy' ? ' data-pt="mint"' : ''}>${PAGES.find((x) => x.id === id).name}</a></li>`).join('')}</ul></div>`).join('\n      ')}
     </div>
     <div class="foot-legal">
-      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features marked Planned in the Version 2.1 white paper, such as staking baskets, rewards, buybacks, burns and voting, are not live. TWAX has no presale, and no one from TWAX will message you first or ask for a seed phrase. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>
   </div>
 </footer>`;
+}
+
+function notice(p, body) {
+  if (!p.notice) return body;
+  const strip = `\n<section class="notice" aria-label="Status"><div class="wrap notice-in"><span class="tag-plan">Planned</span><p>${p.notice}</p><a href="buy.html" data-pt="mint">What you can do today</a></div></section>\n`;
+  const i = body.indexOf('</section>');
+  return i < 0 ? strip + body : body.slice(0, i + 10) + strip + body.slice(i + 10);
 }
 
 function shell(p, body) {
@@ -124,7 +152,7 @@ function shell(p, body) {
 ${svgDefs()}
 ${nav(p)}
 <main id="main">
-${body}
+${notice(p, body)}
 ${p.noNext ? '' : next(p)}
 </main>
 ${footer()}
@@ -145,7 +173,7 @@ ${existsSync(`site/assets/js/pages/${p.id}.js`) ? `<script type="module" src="as
 const EXTRA = [
   { id: '404', file: '404.html', name: 'Page not found', icon: 'x-coin', blurb: '', title: 'Page not found — TWAX', desc: 'This page is not on the TWAX site. Pick another page or flip the coin for a random one.', base: '/', noNext: true },
 ];
-const only = process.argv.slice(2);
+const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 for (const p of [...PAGES, ...EXTRA]) {
   if (only.length && !only.includes(p.id)) continue;
   const src = `src/${p.id}.html`;
@@ -154,3 +182,36 @@ for (const p of [...PAGES, ...EXTRA]) {
   console.log('built', href(p.id));
 }
 writeFileSync('site/assets/js/pages-data.js', 'export const PAGES=' + JSON.stringify(PAGES.map(({ id, name, icon, blurb }) => ({ id, name, icon, blurb }))) + ';\n');
+
+// ---- safety checks: fail the build rather than ship something unsafe ----
+function walk(dir, out = []) {
+  for (const n of readdirSync(dir)) {
+    const f = join(dir, n);
+    if (statSync(f).isDirectory()) { if (n !== 'vendor') walk(f, out); } else if (/\.(html|js|css)$/.test(n)) out.push(f);
+  }
+  return out;
+}
+const problems = [];
+for (const f of walk('site')) {
+  const txt = readFileSync(f, 'utf8');
+  for (const m of txt.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) {
+    const host = m[1].toLowerCase();
+    if (host === 'www.w3.org') continue; // SVG namespace, not a link
+    if (!LINK_HOSTS.includes(host)) problems.push(`${f}: link to ${host} is not on the allowlist in build.mjs`);
+    if (m[0].startsWith('http://')) problems.push(`${f}: insecure http:// link to ${host}`);
+  }
+  if (f.endsWith('.html')) {
+    for (const m of txt.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*type="importmap")[^>]*>/g)) problems.push(`${f}: inline <script> would be blocked by the CSP`);
+    for (const m of txt.matchAll(/\son[a-z]+="/g)) problems.push(`${f}: inline event handler would be blocked by the CSP`);
+    for (const m of txt.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) if (!/rel="[^"]*noopener/.test(m[0])) problems.push(`${f}: target=_blank link without rel=noopener`);
+  }
+}
+const vj = JSON.parse(readFileSync('vercel.json', 'utf8'));
+const cspHeader = vj.headers.flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy');
+if (!cspHeader) problems.push('vercel.json has no Content-Security-Policy header');
+else if (cspHeader.value !== CSP) {
+  if (process.argv.includes('--write-csp')) { cspHeader.value = CSP; writeFileSync('vercel.json', JSON.stringify(vj, null, 2) + '\n'); console.log('updated the CSP in vercel.json'); }
+  else problems.push('The CSP in vercel.json is out of date. Run: node build.mjs --write-csp');
+}
+if (problems.length) { console.error('\nBuild stopped by safety checks:\n- ' + problems.join('\n- ')); process.exit(1); }
+console.log('safety checks passed');

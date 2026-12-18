@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Governance — TWAX</title>
-<meta name="claude:search" content="Governance page of the TWAX token website. How staked TWAX voting is meant to work, what it can decide, and what it can never do.">
-<meta name="description" content="How staked TWAX voting is meant to work, what it can decide, and what it can never do.">
+<meta name="claude:search" content="Governance page of the TWAX token website. How planned staked TWAX voting is meant to work, what it could decide, and what it can never do.">
+<meta name="description" content="How planned staked TWAX voting is meant to work, what it could decide, and what it can never do.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Governance — TWAX">
-<meta property="og:description" content="How staked TWAX voting is meant to work, what it can decide, and what it can never do.">
+<meta property="og:description" content="How planned staked TWAX voting is meant to work, what it could decide, and what it can never do.">
 <meta property="og:image" content="assets/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/img/favicon.png" type="image/png">
@@ -44,10 +44,7 @@
 .vbtn:disabled{opacity:.45;cursor:default}
 
 </style>
-<script>
-document.documentElement.classList.add('js');
-try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pt-in-'+t)}catch(e){}
-</script>
+<script src="assets/js/boot.js"></script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}</script>
 </head>
 <body data-page="governance">
@@ -70,9 +67,9 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <button class="more-btn" aria-expanded="false" aria-haspopup="true">More <i data-i="chevron-down"></i></button>
       <div class="more-panel" role="menu">
         <a role="menuitem" href="roadmap.html" data-label="Roadmap"><span class="ic"><i data-i="x-route"></i></span><span><b>Roadmap</b><span>Five phases to launch and beyond</span></span></a>
-        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.0 in full</span></span></a>
+        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.1 in full</span></span></a>
         <a role="menuitem" href="build.html" data-label="Build"><span class="ic"><i data-i="x-terminal"></i></span><span><b>Build</b><span>Open code, APIs and grants</span></span></a>
-        <a role="menuitem" href="governance.html" data-label="Governance" aria-current="page"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Staked voting and its limits</span></span></a>
+        <a role="menuitem" href="governance.html" data-label="Governance" aria-current="page"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Planned staked voting</span></span></a>
         <a role="menuitem" href="security.html" data-label="Security"><span class="ic"><i data-i="x-lock"></i></span><span><b>Security</b><span>Audits, testing, risks</span></span></a>
         <a role="menuitem" href="community.html" data-label="Community"><span class="ic"><i data-i="account-add"></i></span><span><b>Community</b><span>FAQ, socials and updates</span></span></a>
       </div>
@@ -94,6 +91,8 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
     <p class="lead">Holding TWAX and committing it to a staking or participation program may make you eligible to vote. Each wave across the seats is a sample vote.</p>
   </div>
 </section>
+<section class="notice" aria-label="Status"><div class="wrap notice-in"><span class="tag-plan">Planned</span><p>Staked voting is planned, not live. No TWAX vote can be held yet, and the sample proposal on this page is a demo.</p><a href="buy.html" data-pt="mint">What you can do today</a></div></section>
+
 
 <section class="sec">
   <div class="wrap split" style="align-items:start">
@@ -134,7 +133,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
     </div>
     <div class="panel prop" id="prop">
       <span class="small muted">Example proposal</span>
-      <h3 class="h-sub">Open a first developer grant round from the ecosystem development allocation</h3>
+      <h3 class="h-sub">Open a first developer grant round from disclosed community funds</h3>
       <div class="res">
         <div class="rb"><span>For</span><div class="bar"><i id="rFor"></i></div><b class="num" id="pFor">0%</b></div>
         <div class="rb"><span>Against</span><div class="bar ag"><i id="rAg"></i></div><b class="num" id="pAg">0%</b></div>
@@ -169,7 +168,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
     </div>
     <div class="foot-legal">
-      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features marked Planned in the Version 2.1 white paper, such as staking baskets, rewards, buybacks, burns and voting, are not live. TWAX has no presale, and no one from TWAX will message you first or ask for a seed phrase. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>

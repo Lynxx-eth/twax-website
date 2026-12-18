@@ -417,3 +417,13 @@ table.tbl{width:100%;border-collapse:collapse;font-size:15px}
 .idbox code{flex:1;font-size:15px;color:var(--gold);overflow-wrap:anywhere}
 .idbox button{flex:none;min-height:40px;padding:0 14px;border-radius:10px;background:var(--gold);color:#000;font-weight:800;font-size:14px;display:inline-flex;align-items:center;gap:6px}
 .idbox button svg{width:18px;height:18px}
+a.ul{text-decoration:underline;text-underline-offset:3px;color:var(--chalk)}
+.row .bar i{transition:transform 1.2s var(--ease),width .8s var(--ease)}
+.tag-plan,.tag-live{display:inline-block;vertical-align:middle;margin-left:8px;padding:3px 9px;border-radius:999px;font:700 12px/1.2 var(--body);letter-spacing:.02em}
+.tag-plan{border:1px solid var(--line-2);color:var(--muted)}
+.tag-live{background:var(--gold);color:#000}
+.notice{background:#0c0c0c;border-block:1px solid var(--line);padding:18px 0}
+.notice-in{display:flex;align-items:center;gap:14px 18px;flex-wrap:wrap}
+.notice-in .tag-plan{margin:0;flex:none}
+.notice-in p{margin:0;flex:1 1 420px;color:#d4d5d7;font-size:15px}
+.notice-in a{font-weight:800;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}

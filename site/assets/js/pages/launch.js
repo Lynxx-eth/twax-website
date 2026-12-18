@@ -1,50 +1,49 @@
-import { mountScene, pinHero, toast, confetti, shake, popNumber, icon } from '../site.js';
+import { mountScene, pinHero } from '../site.js';
+import { subscribe, SNAPSHOT, MAX_SUPPLY } from '../market.js';
 
-mountScene('#stage', () => import('../scenes/launch.js')).then((api) => api && pinHero(api, '+=60%'));
+mountScene('#stage', () => import('../scenes/launch.js')).then((api) => {
+  if (!api) return;
+  scene = api; api.setMinted(supply / MAX_SUPPLY);
+  pinHero(api, '+=60%');
+});
 
 /* before / after slider */
 const ba = document.querySelector('#ba'), rng = document.querySelector('#baRange');
 rng.addEventListener('input', () => ba.style.setProperty('--p', rng.value + '%'));
 
-/* wallet cap simulator */
-const CAP = 10000000;
-let used = 0;
-const f = document.querySelector('#amtField'), inp = document.querySelector('#amt'), hint = document.querySelector('#hint');
-const usedEl = document.querySelector('#used'), bar = document.querySelector('#usedBar'), log = document.querySelector('#log'), ack = document.querySelector('#ack');
-const fmt = (n) => n.toLocaleString('en-US');
-function setHint(t, cls = '') { hint.textContent = t; hint.className = 'hint ' + cls; }
-function render() {
-  usedEl.dataset.pop = fmt(used); popNumber(usedEl);
-  bar.style.width = (used / CAP) * 100 + '%';
-  document.querySelector('.meter').classList.toggle('full', used >= CAP);
-}
-function add() {
-  if (!ack.checked) { shake(ack.closest('.cbx')); setHint('Tick the box below to confirm you understand the cap first.', 'bad'); return; }
-  const n = Math.round(Number(inp.value.replace(/[,\s_]/g, '')));
-  if (!Number.isFinite(n) || n <= 0) { shake(f); setHint('Enter a whole number of TWAX above zero.', 'bad'); return; }
-  if (used + n > CAP) { shake(f); setHint(`That would bring this wallet to ${fmt(used + n)} TWAX. The launch would reject it. This wallet can buy ${fmt(CAP - used)} more.`, 'bad'); return; }
-  used += n;
-  const li = document.createElement('li');
-  li.innerHTML = `<span>Purchase ${log.children.length + 1}</span><span>+${fmt(n)}</span>`;
-  log.prepend(li);
-  render();
-  inp.value = ''; f.classList.remove('has');
-  if (used === CAP) {
-    setHint('', 'ok');
-    hint.insertAdjacentHTML('beforeend', `<div class="done"><svg class="succ" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 16-17"/></svg>This wallet has reached the 10,000,000 TWAX cap.</div>`);
-    const r = document.querySelector('#add').getBoundingClientRect();
-    confetti(r.left + r.width / 2, r.top);
-    toast('Cap reached: 10,000,000 TWAX');
-  } else {
-    setHint(`${fmt(CAP - used)} TWAX left under the cap.`, 'ok');
-    toast(`Purchase added: ${fmt(n)} TWAX`, 'plus');
+/* share calculator, using the live minted supply */
+let supply = SNAPSHOT.supply, live = false, scene = null;
+const inp = document.querySelector('#amt'), f = document.querySelector('#amtField'), hint = document.querySelector('#hint');
+const ofMinted = document.querySelector('#ofMinted'), ofCap = document.querySelector('#ofCap');
+const barMinted = document.querySelector('#barMinted'), barCap = document.querySelector('#barCap'), src = document.querySelector('#simSrc');
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const pct = (v) => (v === 0 ? '0%' : v < 0.0001 ? 'under 0.0001%' : v < 1 ? v.toPrecision(2) + '%' : v.toFixed(2) + '%');
+function calc() {
+  const raw = inp.value.replace(/[,\s_]/g, '');
+  hint.textContent = ''; hint.className = 'hint';
+  let n = 0;
+  if (raw) {
+    n = Number(raw);
+    if (!/^\d+(\.\d+)?$/.test(raw) || !Number.isFinite(n)) { f.classList.add('err'); hint.textContent = 'Enter a number of TWAX, like 1,000,000.'; hint.className = 'hint bad'; n = 0; }
+    else if (n > supply) { hint.textContent = `That is more than all ${fmt(supply)} TWAX minted so far.`; hint.className = 'hint bad'; }
   }
+  const a = Math.min(100, (n / supply) * 100), c = Math.min(100, (n / MAX_SUPPLY) * 100);
+  ofMinted.textContent = pct(a); ofCap.textContent = pct(c);
+  barMinted.style.width = a + '%'; barCap.style.width = c + '%';
+  if (!hint.textContent && a >= 1) { hint.textContent = 'A wallet this size could move the price a lot if it sold. Check the biggest holders on the Xeris explorer.'; hint.className = 'hint'; }
+  src.textContent = live ? `Uses ${fmt(supply)} TWAX minted, live from the Xeris mainnet node.` : `Uses ${fmt(supply)} TWAX minted, read from the Xeris mainnet node on ${SNAPSHOT.when}. Live figures load on the published website.`;
 }
-document.querySelector('#add').addEventListener('click', add);
-inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
-ack.addEventListener('change', () => { if (ack.checked) setHint(''); });
-document.querySelector('#reset').addEventListener('click', () => { used = 0; log.innerHTML = ''; setHint(''); render(); toast('Simulator reset', 'rotate-90'); });
-render();
+inp.addEventListener('input', calc);
+function setSupply(s, isLive) {
+  supply = s; live = isLive;
+  const fr = s / MAX_SUPPLY;
+  scene?.setMinted(fr);
+  const line = document.querySelector('[data-minted-line]');
+  if (line) line.textContent = `${Math.floor(fr * 100)} of 100 pillars are gold: ${fmt(s)} TWAX minted${isLive ? '' : ` as of ${SNAPSHOT.when}`}.`;
+  calc();
+}
+setSupply(SNAPSHOT.supply, false);
+subscribe((j) => (j ? setSupply(j.token.supply, true) : setSupply(SNAPSHOT.supply, false)));
 
 /* flavor swipe */
 const flav = document.querySelector('#flav');

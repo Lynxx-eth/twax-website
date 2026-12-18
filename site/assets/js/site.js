@@ -336,7 +336,7 @@ export function smartField(field) {
   const upd = () => field.classList.toggle('has', !!input.value);
   input.addEventListener('input', () => { upd(); field.classList.remove('err'); });
   clr?.addEventListener('click', () => {
-    if (RM) { input.value = ''; upd(); input.focus(); return; }
+    if (RM) { input.value = ''; input.dispatchEvent(new Event('input')); input.focus(); return; }
     // dissolve: overlay each character and let it blow away
     const r = input.getBoundingClientRect(); const cs = getComputedStyle(input);
     const ov = document.createElement('div');
@@ -344,7 +344,7 @@ export function smartField(field) {
     ov.innerHTML = [...input.value].map((ch, i) => `<span class="dissolve-char" style="animation-delay:${i * 18}ms">${ch.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]))}</span>`).join('');
     document.body.append(ov);
     input.style.color = 'transparent';
-    setTimeout(() => { ov.remove(); input.value = ''; input.style.color = ''; upd(); input.focus(); }, 520 + input.value.length * 18);
+    setTimeout(() => { ov.remove(); input.value = ''; input.style.color = ''; input.dispatchEvent(new Event('input')); input.focus(); }, 520 + input.value.length * 18);
   });
   upd();
   return input;

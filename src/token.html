@@ -4,8 +4,8 @@
   <div class="shade"></div>
   <div class="wrap copy">
     <div class="crumb"><span class="ic"><i data-i="x-layers"></i></span>Token</div>
-    <h1 class="h-page" data-split>1,000,000,000 TWAX. Never more.</h1>
-    <p class="lead">The maximum supply is set once, at launch. Scroll to pull the supply apart and see where every slice is proposed to go.</p>
+    <h1 class="h-page" data-split><span class="cap-n">1,000,000,000</span> TWAX. Never more.</h1>
+    <p class="lead">The cap is written into the token on Xeris. TWAX is minted only when someone buys it through the Xeris Launchpad, so the gold part of the stack grows with every purchase. Scroll to pull it apart.</p>
     <div class="scroll-hint"><i data-i="arrow-down"></i>Scroll to explode the stack</div>
   </div>
 </section>
@@ -13,8 +13,8 @@
 <section class="sec">
   <div class="wrap split tok-top">
     <div class="stack">
-      <h2 class="h-sec" data-split>Where the supply is proposed to go</h2>
-      <p class="lead">Seven allocations add up to the full 1,000,000,000. Exact wallet addresses, vesting, custody and control must be published before launch.</p>
+      <h2 class="h-sec" data-split>Where the supply really is</h2>
+      <p class="lead">There are only two parts: TWAX people have bought, and TWAX the launchpad may still mint. There is no presale and no reserved allocation for a team, treasury or partners. The creator's own holdings are shown on the TWAX page of the Xeris Launchpad.</p>
     </div>
     <div class="holo facts" id="facts">
       <div class="facts-in">
@@ -23,7 +23,8 @@
           <div><dt>Ticker</dt><dd>$TWAX</dd></div>
           <div><dt>Maximum supply</dt><dd class="num">1,000,000,000</dd></div>
           <div><dt>Primary market</dt><dd>TWAX / XRS</dd></div>
-          <div><dt>Launch cap per wallet</dt><dd class="num">10,000,000</dd></div>
+          <div><dt>Minted so far</dt><dd class="num" data-minted>—</dd></div>
+          <div><dt>Mint policy</dt><dd>Xeris Launchpad only</dd></div>
           <div><dt>Status</dt><dd>Live, Xeris Mainnet Beta</dd></div>
           <div><dt>Token ID</dt><dd class="num">lp_twax-0mjttf5aik</dd></div>
         </dl>
@@ -32,7 +33,7 @@
   </div>
   <div class="wrap" style="margin-top:clamp(40px,6vw,72px)">
     <div class="rows" id="alloc"></div>
-    <p class="small muted" style="margin-top:16px">Allocation carried over from the source paper. It stays a proposal until final token-allocation decisions are made.</p>
+    <p class="small muted" style="margin-top:16px" data-src>Read from the Xeris mainnet node. Check it yourself on the <a class="ul" href="https://explorer.xerisweb.com/token/lp_twax-0mjttf5aik" target="_blank" rel="noopener noreferrer">Xeris explorer</a>.</p>
   </div>
 </section>
 
@@ -53,27 +54,27 @@
 
 <section class="sec">
   <div class="wrap">
-    <h2 class="h-sec" data-split>What the 1% cap does and doesn't cover</h2>
+    <h2 class="h-sec" data-split>Before you buy, know this</h2>
     <div class="grid g2" style="margin-top:clamp(28px,4vw,48px)">
       <div class="panel">
         <div class="ic-badge"><i data-i="confirm-circle"></i></div>
-        <h3 class="h-sub">Covered</h3>
+        <h3 class="h-sub">Enforced by the chain</h3>
         <ul class="ticks">
-          <li>Every purchase through the official fair launch or presale</li>
-          <li>All launch phases and venues, added together per wallet</li>
-          <li>A hard ceiling of 10,000,000 TWAX, with no reset during launch</li>
+          <li>No more than 1,000,000,000 TWAX can ever exist</li>
+          <li>Only the Xeris Launchpad can mint, and only when someone buys</li>
+          <li>No presale and no reserved allocation</li>
         </ul>
       </div>
       <div class="panel">
         <div class="ic-badge"><i data-i="alert-circle"></i></div>
-        <h3 class="h-sub">Not covered unless a separate rule says so</h3>
+        <h3 class="h-sub">Not enforced, so check it yourself</h3>
         <ul class="ticks no">
-          <li>Tokens received as grants, rewards or airdrops</li>
-          <li>Buying and selling on the open market after launch</li>
-          <li>One person using several wallets</li>
+          <li>There is no per-wallet buying cap. The Version 2.0 plan for one is retired</li>
+          <li>One wallet, or one person with many wallets, can hold a large share</li>
+          <li>Another token also uses the symbol TWAX. Match the full token ID</li>
         </ul>
       </div>
     </div>
-    <div style="margin-top:28px"><a class="more-link" href="launch.html" data-label="Launch"><span class="arr"><i data-i="arrow-right"></i></span>Try the wallet cap simulator</a></div>
+    <div style="margin-top:28px"><a class="more-link" href="buy.html" data-pt="mint" data-label="Buy"><span class="arr"><i data-i="arrow-right"></i></span>How to buy TWAX safely</a></div>
   </div>
 </section>

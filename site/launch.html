@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Launch — TWAX</title>
-<meta name="claude:search" content="Launch page of the TWAX token website. The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.">
-<meta name="description" content="The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.">
+<meta name="claude:search" content="Launch page of the TWAX token website. How TWAX launched on the Xeris Launchpad, how minting works, and why there is no presale and no per-wallet cap.">
+<meta name="description" content="How TWAX launched on the Xeris Launchpad, how minting works, and why there is no presale and no per-wallet cap.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Launch — TWAX">
-<meta property="og:description" content="The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.">
+<meta property="og:description" content="How TWAX launched on the Xeris Launchpad, how minting works, and why there is no presale and no per-wallet cap.">
 <meta property="og:image" content="assets/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/img/favicon.png" type="image/png">
@@ -61,12 +61,10 @@
 #flavSec{transition:background-color .6s}
 
 .launched{display:flex;gap:16px;align-items:flex-start}.launched>svg{width:30px;height:30px;flex:none}.launched p{margin:0;max-width:80ch}.launched a{text-decoration:underline;text-underline-offset:3px;font-weight:800}
+.sim-src{margin:18px 0 0}
 
 </style>
-<script>
-document.documentElement.classList.add('js');
-try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('pt-in-'+t)}catch(e){}
-</script>
+<script src="assets/js/boot.js"></script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}</script>
 </head>
 <body data-page="launch">
@@ -89,9 +87,9 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <button class="more-btn" aria-expanded="false" aria-haspopup="true">More <i data-i="chevron-down"></i></button>
       <div class="more-panel" role="menu">
         <a role="menuitem" href="roadmap.html" data-label="Roadmap"><span class="ic"><i data-i="x-route"></i></span><span><b>Roadmap</b><span>Five phases to launch and beyond</span></span></a>
-        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.0 in full</span></span></a>
+        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.1 in full</span></span></a>
         <a role="menuitem" href="build.html" data-label="Build"><span class="ic"><i data-i="x-terminal"></i></span><span><b>Build</b><span>Open code, APIs and grants</span></span></a>
-        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Staked voting and its limits</span></span></a>
+        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Planned staked voting</span></span></a>
         <a role="menuitem" href="security.html" data-label="Security"><span class="ic"><i data-i="x-lock"></i></span><span><b>Security</b><span>Audits, testing, risks</span></span></a>
         <a role="menuitem" href="community.html" data-label="Community"><span class="ic"><i data-i="account-add"></i></span><span><b>Community</b><span>FAQ, socials and updates</span></span></a>
       </div>
@@ -109,42 +107,42 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
   <div class="shade"></div>
   <div class="wrap copy">
     <div class="crumb"><span class="ic"><i data-i="x-rocket"></i></span>Launch</div>
-    <h1 class="h-page" data-split>One wallet, one percent: the planned cap</h1>
-    <p class="lead">Each pillar is 1% of the 1,000,000,000 supply. The white paper limits each wallet to one pillar, 10,000,000 TWAX, through its launch design.</p>
+    <h1 class="h-page" data-split>Launched on the Xeris Launchpad</h1>
+    <p class="lead">Each pillar is 1% of the 1,000,000,000 cap. A pillar turns gold once that much TWAX has been minted for buyers. <span data-minted-line>About half the field is gold so far.</span></p>
   </div>
 </section>
 
 <section class="sec-tight band-gold">
   <div class="wrap launched">
     <i data-i="alert-loop"></i>
-    <p><b>TWAX is already live.</b> It launched on the Xeris launchpad and trades against XRS. This page explains the launch rules in the white paper. Buys on the launchpad follow the launchpad's own rules, which you can check before you sign. <a href="buy.html" data-pt="mint">How to buy TWAX safely</a></p>
+    <p><b>There is no TWAX presale, private sale or airdrop you can pay into.</b> TWAX is bought only through the official Xeris apps. Anyone who messages you offering a deal, an allocation or help with a swap is trying to take your money. <a href="buy.html" data-pt="mint">How to buy TWAX safely</a></p>
   </div>
 </section>
 
 <section class="sec">
   <div class="wrap">
     <div class="ba-head">
-      <h2 class="h-sec" data-split>What changed in Version 2.0</h2>
-      <p class="muted">Drag the handle to compare the two versions.</p>
+      <h2 class="h-sec" data-split>The plan, and what actually happened</h2>
+      <p class="muted">Drag the handle to compare. White paper Version 2.1 matches what happened.</p>
     </div>
     <div class="ba" id="ba" style="--p:50%">
       <div class="ba-side old">
-        <span class="tag">Before: Version 1</span>
+        <span class="tag">Planned in Version 2.0</span>
         <ul class="ticks no">
-          <li>Every purchase was split automatically, 50% tradable and 50% locked</li>
-          <li>The locked half was held for 365 days</li>
-          <li>No single per-wallet ceiling on launch purchases</li>
+          <li>A custom fair launch, or a capped presale</li>
+          <li>A cap of 10,000,000 TWAX per wallet</li>
+          <li>The whole supply minted at once and split into seven allocations</li>
         </ul>
       </div>
       <div class="ba-side new">
-        <span class="tag">Now: Version 2.0</span>
+        <span class="tag">Live since launch</span>
         <ul class="ticks">
-          <li>No automatic split. Every token you buy is yours to use.</li>
-          <li>No automatic 365-day lock</li>
-          <li>A cumulative cap of 10,000,000 TWAX per eligible wallet</li>
+          <li>Launched on the Xeris Launchpad, open to anyone</li>
+          <li>No per-wallet cap. Check how holdings are spread</li>
+          <li>Minted only as people buy, with no reserved allocation</li>
         </ul>
       </div>
-      <input type="range" min="0" max="100" value="50" aria-label="Compare Version 1 and Version 2.0" id="baRange">
+      <input type="range" min="0" max="100" value="50" aria-label="Compare the Version 2.0 plan with what happened" id="baRange">
       <div class="ba-handle" aria-hidden="true"><span><i data-i="arrows-horizontal"></i></span></div>
     </div>
   </div>
@@ -153,25 +151,22 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
 <section class="sec band-face" id="sim">
   <div class="wrap split sim">
     <div class="stack">
-      <span class="demo-tag"><i data-i="play"></i>Simulator, no real purchases</span>
-      <h2 class="h-sec" data-split>See how the cap adds up</h2>
-      <p class="lead">The cap counts every launch purchase from a wallet, across every phase and venue. Add a few purchases and watch the total.</p>
+      <span class="demo-tag"><i data-i="play"></i>Calculator, no real purchases</span>
+      <h2 class="h-sec" data-split>What share would you hold?</h2>
+      <p class="lead">Type an amount of TWAX to see its share of everything minted so far and of the full cap. Use it to judge size, and to spot when one wallet holds a lot.</p>
       <ul class="ticks">
-        <li>The ceiling is a maximum, not a promised allocation</li>
-        <li>It does not reset during the launch period</li>
-        <li>Purchases that would go over the cap are rejected</li>
+        <li>Every buy on the launchpad mints new TWAX</li>
+        <li>Minting stops for good at 1,000,000,000</li>
+        <li>Your share of minted TWAX shrinks as more is minted</li>
       </ul>
     </div>
     <div class="panel simbox" style="background:#000">
-      <div class="meter"><div class="mt"><b class="num" id="used">0</b><span class="muted"> of 10,000,000 TWAX used</span></div><div class="bar"><i id="usedBar"></i></div></div>
-      <label class="small muted" for="amt" style="display:block;margin:22px 0 8px">Launch purchase amount (TWAX)</label>
-      <div class="field" id="amtField"><input id="amt" inputmode="numeric" autocomplete="off" placeholder="For example 50,000"><button class="clr" type="button" aria-label="Clear amount"><i data-i="close"></i></button><button class="btn btn-gold" type="button" id="add"><i data-i="plus"></i>Add</button></div>
+      <label class="small muted" for="amt" style="display:block;margin:0 0 8px">Amount of TWAX</label>
+      <div class="field" id="amtField"><input id="amt" inputmode="numeric" autocomplete="off" placeholder="For example 1,000,000" maxlength="16"><button class="clr" type="button" aria-label="Clear amount"><i data-i="close"></i></button></div>
       <div class="hint" id="hint" aria-live="polite"></div>
-      <ol class="log" id="log"></ol>
-      <div class="sim-foot">
-        <label class="cbx"><input type="checkbox" id="ack"><span class="box"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span>I understand the cap is per wallet, not per person</span></label>
-        <button class="btn btn-ghost" type="button" id="reset"><i data-i="rotate-90"></i>Reset</button>
-      </div>
+      <div class="meter" style="margin-top:22px"><div class="mt"><b class="num" id="ofMinted">0%</b><span class="muted"> of TWAX minted so far</span></div><div class="bar"><i id="barMinted"></i></div></div>
+      <div class="meter" style="margin-top:18px"><div class="mt"><b class="num" id="ofCap">0%</b><span class="muted"> of the 1,000,000,000 cap</span></div><div class="bar"><i id="barCap"></i></div></div>
+      <p class="small muted sim-src" id="simSrc"></p>
     </div>
   </div>
 </section>
@@ -179,42 +174,41 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
 <section class="sec">
   <div class="wrap">
     <div class="ba-head">
-      <h2 class="h-sec" data-split>Two ways to launch</h2>
-      <p class="muted">Swipe or use the arrows. A fair launch is the preferred route.</p>
+      <h2 class="h-sec" data-split>One way in, two retired</h2>
+      <p class="muted">Swipe or use the arrows.</p>
     </div>
-    <div class="flav" id="flav" tabindex="0" aria-label="Launch options">
+    <div class="flav" id="flav" tabindex="0" aria-label="Launch routes">
       <article class="fl" data-bg="#e2c736" data-fg="#000">
-        <span class="pill">Preferred</span>
-        <h3>Fair launch</h3>
+        <span class="pill">Live</span>
+        <h3>Xeris Launchpad</h3>
         <dl>
-          <div><dt>Access</dt><dd>Public, under published rules</dd></div>
-          <div><dt>Price</dt><dd>Public auction or a transparent formula</dd></div>
-          <div><dt>Wallet cap</dt><dd>10,000,000 TWAX, cumulative</dd></div>
-          <div><dt>Trade-off</dt><dd>The opening market may be more volatile</dd></div>
+          <div><dt>Access</dt><dd>Anyone with a Xeris wallet and native XRS</dd></div>
+          <div><dt>Price</dt><dd>Set by the launchpad as people buy, shown before you sign</dd></div>
+          <div><dt>Wallet cap</dt><dd>None</dd></div>
+          <div><dt>Minting</dt><dd>Only as people buy, up to 1,000,000,000</dd></div>
         </dl>
       </article>
       <article class="fl" data-bg="#c6c8ca" data-fg="#000">
-        <span class="pill">Alternative</span>
-        <h3>Capped presale</h3>
+        <span class="pill">Retired</span>
+        <h3>Capped fair launch</h3>
         <dl>
-          <div><dt>Access</dt><dd>Eligible participants, in a set window</dd></div>
-          <div><dt>Price</dt><dd>A price or formula disclosed in advance</dd></div>
-          <div><dt>Wallet cap</dt><dd>10,000,000 TWAX, cumulative</dd></div>
-          <div><dt>Trade-off</dt><dd>Possible concerns about fair allocation</dd></div>
+          <div><dt>Plan</dt><dd>A public sale with 10,000,000 TWAX per wallet</dd></div>
+          <div><dt>Why retired</dt><dd>TWAX launched on the launchpad instead, which has no per-wallet cap</dd></div>
+          <div><dt>Coming back?</dt><dd>Only with its own audited contract, published in full first</dd></div>
         </dl>
       </article>
       <article class="fl" data-bg="#05081a" data-fg="#f4f4ef">
-        <span class="pill">Both</span>
-        <h3>Must publish</h3>
+        <span class="pill">Retired for good</span>
+        <h3>Presale</h3>
         <ul class="ticks">
-          <li>Date, duration, accepted asset and costs</li>
-          <li>Oversubscription and refund rules</li>
-          <li>Source code, audit status and the cap registry</li>
-          <li>Treasury addresses and a final allocation report</li>
+          <li>There will never be a TWAX presale or private sale</li>
+          <li>No one can reserve TWAX for you</li>
+          <li>Anyone selling an "allocation" is a scammer</li>
+          <li>Report them in the community channels</li>
         </ul>
       </article>
     </div>
-    <div class="flav-nav"><button class="btn btn-ghost" id="flPrev" aria-label="Previous option"><i data-i="arrow-left"></i></button><button class="btn btn-ghost" id="flNext" aria-label="Next option"><i data-i="arrow-right"></i></button></div>
+    <div class="flav-nav"><button class="btn btn-ghost" id="flPrev" aria-label="Previous route"><i data-i="arrow-left"></i></button><button class="btn btn-ghost" id="flNext" aria-label="Next route"><i data-i="arrow-right"></i></button></div>
   </div>
 </section>
 
@@ -222,8 +216,8 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
   <div class="wrap split">
     <h2 class="h-sec">The TWAX/XRS market</h2>
     <div>
-      <p>TWAX/XRS is the intended primary market and the route for buybacks. Before launch the protocol must publish who owns the liquidity, who can withdraw it, any lock terms, routing, slippage limits and how often trades run.</p>
-      <p class="muted" style="margin:0">Money put in as liquidity is capital, not protocol revenue.</p>
+      <p>TWAX trades against XRS through the official Xeris DEX. The pool fee is 0.3% and is included in the quote. Each wallet approval costs a network fee of 0.001 XRS, paid in native XRS, so keep a little XRS spare.</p>
+      <p class="muted" style="margin:0">Planned buybacks would use this same market. None has happened yet, and each one will be reported with its transaction.</p>
     </div>
   </div>
 </section>
@@ -249,7 +243,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
     </div>
     <div class="foot-legal">
-      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features marked Planned in the Version 2.1 white paper, such as staking baskets, rewards, buybacks, burns and voting, are not live. TWAX has no presale, and no one from TWAX will message you first or ask for a seed phrase. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>

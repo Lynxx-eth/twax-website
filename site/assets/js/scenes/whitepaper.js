@@ -5,7 +5,7 @@ function pageTex(seed, title) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 680;
   const g = c.getContext('2d');
   g.fillStyle = '#f2f1ec'; g.fillRect(0, 0, 512, 680);
-  g.fillStyle = '#9a9a96'; g.font = '600 13px Manrope, sans-serif'; g.fillText('THE TWAX PROTOCOL  ·  VERSION 2.0 DRAFT', 40, 44);
+  g.fillStyle = '#9a9a96'; g.font = '600 13px Manrope, sans-serif'; g.fillText('THE TWAX PROTOCOL  ·  VERSION 2.1', 40, 44);
   g.fillRect(40, 56, 432, 1);
   g.fillStyle = '#111'; g.font = '26px Dela, sans-serif'; g.fillText(title, 40, 104);
   let y = 140, r = seed * 9301 + 49297;
@@ -21,7 +21,7 @@ function pageTex(seed, title) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   return t;
 }
-const TITLES = ['Executive summary', 'Token supply', '1% wallet cap', 'Fair launch', 'Staking baskets', 'Halving schedule', 'Year-3 phase', 'Buybacks and burns', 'Open economy', 'Security', 'Roadmap', 'Disclosures'];
+const TITLES = ['Status', 'Executive summary', 'Token supply', 'Buying TWAX', 'Staking baskets', 'Halving schedule', 'Year-3 phase', 'Buybacks and burns', 'Open economy', 'Security', 'Roadmap', 'Disclosures'];
 
 export async function mount(canvas, { reduced } = {}) {
   const st = new Stage(canvas, { fov: 30, reduced });
