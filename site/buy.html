@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buy TWAX — the Mint</title>
-<meta name="claude:search" content="Buy page of the TWAX token website. Buy TWAX with XRS through the official launch, up to 210,000 TWAX per wallet. The sale is not open yet; try a practice run.">
-<meta name="description" content="Buy TWAX with XRS through the official launch, up to 210,000 TWAX per wallet. The sale is not open yet; try a practice run.">
+<meta name="claude:search" content="Buy page of the TWAX token website. How to buy TWAX safely on the official Xeris DEX: bridge USDC, get XRS, swap for TWAX (ID lp_twax-0mjttf5aik). Live price and market cap.">
+<meta name="description" content="How to buy TWAX safely on the official Xeris DEX: bridge USDC, get XRS, swap for TWAX (ID lp_twax-0mjttf5aik). Live price and market cap.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Buy TWAX — the Mint">
-<meta property="og:description" content="Buy TWAX with XRS through the official launch, up to 210,000 TWAX per wallet. The sale is not open yet; try a practice run.">
+<meta property="og:description" content="How to buy TWAX safely on the official Xeris DEX: bridge USDC, get XRS, swap for TWAX (ID lp_twax-0mjttf5aik). Live price and market cap.">
 <meta property="og:image" content="assets/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/img/favicon.png" type="image/png">
@@ -116,6 +116,58 @@
 .scam>svg{width:34px;height:34px;flex:none}
 .scam p{margin:0;font-size:clamp(16px,1.5vw,19px);max-width:80ch}
 
+/* guided buying steps inside the console */
+.g-lead{font-size:15px;color:#cfd0d2}
+.g-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.g-list li{display:flex;gap:10px;font-size:14.5px;line-height:1.45;color:#d6d7d9}
+.g-list li::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--gold);margin-top:8px}
+.g-list b{color:var(--chalk)}
+.g-warn{display:flex;gap:10px;align-items:flex-start;background:rgba(255,107,91,.1);border:1px solid rgba(255,107,91,.35);border-radius:14px;padding:12px 14px;font-size:13.5px;color:#ffd6d0}
+.g-warn svg{flex:none;width:20px;height:20px;color:var(--bad);margin-top:1px}
+.g-tip{font-size:13px;color:var(--muted)}
+.g-nav{display:flex;gap:8px}
+.g-nav .btn{flex:1}
+.g-est{display:flex;flex-direction:column;gap:8px}
+.g-est .field{padding-left:16px}
+.g-est .field input{font:600 20px var(--mono)}
+.g-est .unit{font-weight:800;color:var(--gold);padding-right:8px}
+.g-est .out{font-size:14px;color:#d6d7d9}
+.g-est .out b{font-family:var(--mono);color:var(--gold)}
+.c-steps li{cursor:pointer}
+.c-steps li:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+
+/* below the world */
+.how-top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px 60px;align-items:end;margin-bottom:clamp(28px,4vw,48px)}
+@media(max-width:820px){.how-top{grid-template-columns:minmax(0,1fr)}}
+.route{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:center}
+.route li{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px}
+.route li b{font-size:18px}
+.route li small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.route .tok{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:800 18px var(--body)}
+.route .usdc{background:#2775ca;color:#fff}
+.route .xusdc{background:#0f1e3d;color:#8fb6ff;border:2px solid #2775ca}
+.route .xrs{background:radial-gradient(circle at 35% 30%,#3a4ab0,#0a1030 70%);color:#b8c4ff;border:2px solid #6f80d8}
+.route .xrs svg{width:30px;height:30px}
+.route .hop{position:relative;padding-top:18px}
+.route .hop::before{content:"";position:absolute;top:6px;left:8%;right:8%;height:2px;background:repeating-linear-gradient(90deg,var(--gold) 0 8px,transparent 8px 14px)}
+.route .hop::after{content:"";position:absolute;top:1px;right:6%;border:6px solid transparent;border-left-color:var(--gold)}
+.route .hop span{font-weight:700;font-size:13.5px}
+@media(max-width:900px){.route{grid-template-columns:minmax(0,1fr)}.route li{flex-direction:row;text-align:left;gap:14px}.route li small{margin-left:auto;text-align:right}.route .hop{padding:0 0 0 30px;min-height:40px;flex-direction:column;align-items:flex-start;text-align:left}.route .hop::before{top:0;bottom:0;left:31px;right:auto;width:2px;height:auto;background:repeating-linear-gradient(180deg,var(--gold) 0 8px,transparent 8px 14px)}.route .hop::after{display:none}.route .hop span,.route .hop small{margin-left:44px;text-align:left}}
+.idsum{margin-top:6px}
+.idsum .bad b{color:var(--bad);text-decoration:line-through}
+.links{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.links a{display:flex;align-items:center;gap:14px;background:var(--face);border:1px solid transparent;border-radius:18px;padding:16px 18px;transition:border-color .3s,transform .4s var(--spring)}
+.links a:hover{border-color:var(--gold);transform:translateX(4px)}
+.links a>svg{width:24px;height:24px;color:var(--gold);flex:none}
+.links a>svg:last-child{width:18px;height:18px;color:var(--muted);margin-left:auto}
+.links b{display:block}
+.links small{color:var(--muted);font-size:13px}
+.rules-gold{margin:clamp(24px,3vw,36px) 0 0;padding:0;list-style:none;counter-reset:r;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 32px}
+.rules-gold li{counter-increment:r;position:relative;padding:12px 0 12px 44px;font-size:16px;line-height:1.5;border-top:1.5px solid rgba(0,0,0,.25)}
+.rules-gold li::before{content:counter(r);position:absolute;left:0;top:12px;font-family:var(--display);font-size:22px;line-height:1.1}
+@media(max-width:820px){.rules-gold{grid-template-columns:minmax(0,1fr)}}
+.fine{margin:24px 0 0;font-size:14px;max-width:90ch;color:#2a2508}
+
 </style>
 <script>
 document.documentElement.classList.add('js');
@@ -163,42 +215,97 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
   <div class="veil" id="veil" aria-hidden="true"></div>
   <div class="mint-title">
     <h1 class="mint-h" id="mint-h" data-split="2.2" data-now>The Mint</h1>
-    <p class="mint-sub">Where TWAX changes hands at launch. Your coins land on the plate. The gold ring fills as you use your 210,000 cap.</p>
+    <p class="mint-sub">The gold ring shows how much of the 1,000,000,000 TWAX cap has been minted. Follow the five steps to buy through the official Xeris DEX.</p>
   </div>
   <aside class="console" id="console">
     <header class="c-head">
       <div class="c-top">
         <h2 class="c-title">Buy TWAX</h2>
-        <span class="c-mode" id="cMode"></span>
+        <span class="c-mode">Official route</span>
       </div>
-      <div class="c-meta"><span class="c-status" id="cStatus"><span class="dot"></span><span id="cStatusTxt">Checking the sale</span></span><span class="c-wallet" id="cWallet" hidden></span></div>
-      <ol class="c-steps" id="cSteps" aria-label="Purchase steps"><li>Connect</li><li>Check</li><li>Amount</li><li>Review</li><li>Confirm</li></ol>
+      <div class="c-meta"><span class="c-status live"><span class="dot"></span><span>Trading on Xeris Mainnet Beta</span></span></div>
+      <ol class="c-steps" id="cSteps" aria-label="Buying steps"><li>Prepare</li><li>xUSDC</li><li>XRS</li><li>TWAX</li><li>Check</li></ol>
     </header>
-    <div class="c-body-wrap"><div class="c-body" id="cBody" aria-live="polite"><div class="skel" style="height:22px;width:70%"></div><div class="skel" style="height:14px;width:90%;margin-top:14px"></div><div class="skel" style="height:48px;margin-top:22px;border-radius:999px"></div></div></div>
-    <footer class="c-foot">Buying happens in your own wallet. TWAX never asks for your recovery phrase. Nothing on this page is a promise of price or returns.</footer>
+    <div class="c-body-wrap"><div class="c-body" id="cBody" aria-live="polite"></div></div>
+    <footer class="c-foot">You buy on the official Xeris DEX and sign in your own wallets. This site never asks for your recovery phrase and never holds your funds.</footer>
   </aside>
 </section>
 
-<section class="sec before">
+<section class="sec" id="how">
   <div class="wrap">
-    <h2 class="h-sec" data-split>Before you buy</h2>
-    <div class="grid g4" style="margin-top:clamp(28px,4vw,48px)">
-      <div class="panel"><div class="ic-badge"><i data-i="x-coin"></i></div><h3 class="h-sub">Use a Xeris wallet</h3><p class="muted small" style="margin:10px 0 0">You need a Xeris-compatible wallet in your browser, such as the Xeris Command Center browser.</p></div>
-      <div class="panel"><div class="ic-badge"><i data-i="x-globe"></i></div><h3 class="h-sub">Hold XRS</h3><p class="muted small" style="margin:10px 0 0">TWAX is bought with native XRS on the Xeris chain, plus a small network fee shown in your wallet.</p></div>
-      <div class="panel"><div class="ic-badge"><i data-i="x-percent"></i></div><h3 class="h-sub">Know the cap</h3><p class="muted small" style="margin:10px 0 0">Each wallet can buy up to 210,000 TWAX in total across the whole launch. It never resets.</p></div>
-      <div class="panel"><div class="ic-badge"><i data-i="security"></i></div><h3 class="h-sub">Only buy here</h3><p class="muted small" style="margin:10px 0 0">The official sale runs only through this page and the published contract below.</p></div>
+    <div class="how-top">
+      <h2 class="h-sec" data-split>How buying TWAX works</h2>
+      <p class="lead">TWAX trades against XRS on the Xeris chain. Most people start with USDC on Solana, so the money takes three hops.</p>
     </div>
-    <div class="addr" id="addr">
-      <div><span class="muted small">Official sale contract</span><b class="num" id="addrVal">Published at launch</b></div>
-      <button class="btn btn-ghost" id="addrCopy" type="button" disabled><i data-i="clipboard-check"></i>Copy</button>
+    <ol class="route" aria-label="The route from USDC to TWAX">
+      <li><span class="tok usdc">$</span><b>USDC</b><small>on Solana, in a wallet like Solflare</small></li>
+      <li class="hop"><span>Bridge on the Xeris DEX</span><small>1 USDC = 1 xUSDC, fixed</small></li>
+      <li><span class="tok xusdc">x$</span><b>xUSDC</b><small>on Xeris, in your Xeris wallet</small></li>
+      <li class="hop"><span>Swap</span><small>xUSDC/XRS pool, 0.3% fee</small></li>
+      <li><span class="tok xrs"><i data-i="x-globe"></i></span><b>XRS</b><small>pays fees and buys TWAX</small></li>
+      <li class="hop"><span>Swap</span><small>launchpad coins trade against XRS</small></li>
+      <li><img class="tok" src="assets/img/coin-512.png" alt=""><b>TWAX</b><small>ID lp_twax-0mjttf5aik</small></li>
+    </ol>
+    <div class="grid g3 logic" style="margin-top:clamp(28px,4vw,48px)">
+      <div class="panel"><div class="ic-badge"><i data-i="x-chart"></i></div><h3 class="h-sub">How the price moves</h3><p class="muted small" style="margin:10px 0 0">TWAX is a Xeris launchpad coin. When someone buys, new TWAX is minted on the launchpad curve and the price goes up. When someone sells, it goes down. Nothing can mint past 1,000,000,000.</p></div>
+      <div class="panel"><div class="ic-badge"><i data-i="x-percent"></i></div><h3 class="h-sub">Market cap, explained</h3><p class="muted small" style="margin:10px 0 0">Market cap is the price times the TWAX minted so far. Fully diluted value is the price times the full 1,000,000,000, as if every coin existed.</p></div>
+      <div class="panel"><div class="ic-badge"><i data-i="x-globe"></i></div><h3 class="h-sub">Why you need XRS</h3><p class="muted small" style="margin:10px 0 0">Every action on Xeris pays a small network fee in native XRS. xUSDC and wrapped XRS can't pay fees, so keep a little native XRS in your Xeris wallet.</p></div>
     </div>
   </div>
 </section>
 
-<section class="sec-tight band-gold">
-  <div class="wrap scam">
-    <i data-i="alert-loop"></i>
-    <p><b>Never send XRS to anyone who messages you about TWAX.</b> There are no private deals, no "support" agents who need your wallet, and no early access codes. If it isn't on this page, it isn't the sale.</p>
+<section class="sec band-face" id="market">
+  <div class="wrap">
+    <div class="how-top">
+      <h2 class="h-sec" data-split>TWAX right now</h2>
+      <p class="lead">Live from the Xeris mainnet node. Check the price in the DEX again right before you swap.</p>
+    </div>
+    <div data-market></div>
+  </div>
+</section>
+
+<section class="sec" id="official">
+  <div class="wrap split" style="align-items:start">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Check you have the real TWAX</h2>
+      <p class="lead">Another token on Xeris also uses the symbol TWAX. Symbols can be copied. The token ID can't. Always match the full ID.</p>
+      <div class="idbox"><code id="tokId">lp_twax-0mjttf5aik</code><button type="button" data-copy="lp_twax-0mjttf5aik"><i data-i="clipboard-check"></i>Copy</button></div>
+      <div class="sum idsum">
+        <div><span>Name</span><b>Together We Are ※eris</b></div>
+        <div><span>Symbol</span><b>TWAX</b></div>
+        <div><span>Launchpad coin</span><b>twax-0mjttf5aik</b></div>
+        <div><span>Maximum supply</span><b>1,000,000,000</b></div>
+        <div><span>Decimals</span><b>9</b></div>
+        <div class="bad"><span>Not TWAX, avoid</span><b>lp_twax-15xqcbru2s</b></div>
+      </div>
+    </div>
+    <div class="stack">
+      <h3 class="h-sub">Official Xeris links</h3>
+      <p class="muted small" style="margin:0">As listed on xerisweb.com. Type them yourself or bookmark them. Never follow a link someone sends you.</p>
+      <ul class="links">
+        <li><a href="https://dex.xerisweb.com/?network=mainnet#swap" target="_blank" rel="noopener noreferrer"><i data-i="x-split"></i><span><b>Xeris DEX</b><small>dex.xerisweb.com · bridge and swap</small></span><i data-i="external-link"></i></a></li>
+        <li><a href="https://launchpad.xerisweb.com/" target="_blank" rel="noopener noreferrer"><i data-i="x-rocket"></i><span><b>Xeris Launchpad</b><small>launchpad.xerisweb.com</small></span><i data-i="external-link"></i></a></li>
+        <li><a href="https://explorer.xerisweb.com/?network=mainnet" target="_blank" rel="noopener noreferrer"><i data-i="filter"></i><span><b>Xeris Explorer</b><small>explorer.xerisweb.com · check any transaction</small></span><i data-i="external-link"></i></a></li>
+        <li><a href="https://xerisweb.com" target="_blank" rel="noopener noreferrer"><i data-i="x-globe"></i><span><b>Xeris website</b><small>xerisweb.com</small></span><i data-i="external-link"></i></a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec band-gold" id="safety">
+  <div class="wrap">
+    <h2 class="h-sec">Rules that keep your money safe</h2>
+    <ol class="rules-gold">
+      <li><b>Never share your recovery phrase.</b> No real site, app or person needs it. Anyone who asks is stealing.</li>
+      <li><b>Check the address bar.</b> Swap only on dex.xerisweb.com. Look-alike sites copy the design perfectly.</li>
+      <li><b>Match the full token ID.</b> lp_twax-0mjttf5aik and nothing else.</li>
+      <li><b>Start small.</b> Make a test purchase first, check it arrived, then buy more.</li>
+      <li><b>Check every character of your Xeris address</b> before you bridge. A valid address can still belong to someone else.</li>
+      <li><b>Nobody from TWAX will message you first.</b> There are no private sales, support agents or "recovery" services.</li>
+      <li><b>Keep fees in reserve:</b> some SOL in your Solana wallet and some native XRS in your Xeris wallet.</li>
+      <li><b>Only spend what you can afford to lose.</b> New coins can drop fast and there may not be a buyer when you want to sell.</li>
+    </ol>
+    <p class="fine">xUSDC is issued by the Xeris treasury and is separate from Circle's USDC. To turn xUSDC back into USDC, use Withdraw on the DEX, and never send xUSDC to the redemption address yourself. Withdrawals can take up to 10 minutes, so check your saved transfers before trying again.</p>
   </div>
 </section>
 
@@ -214,7 +321,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
     <div class="foot-top">
       <div>
         <a class="brand" href="index.html" data-pt="iris"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
-        <p class="muted small" style="margin-top:16px">A proposed fixed-supply community token and open economic protocol for the Xeris ecosystem.</p>
+        <p class="muted small" style="margin-top:16px">Together We Are Xeris. A community coin on Xeris Mainnet Beta, hard-capped at 1,000,000,000.</p>
         <div class="socials"><a href="#" aria-label="TWAX on X (link coming soon)" data-soon><i data-i="twitter-x"></i></a><a href="#" aria-label="TWAX on Telegram (link coming soon)" data-soon><i data-i="telegram"></i></a><a href="#" aria-label="TWAX on Discord (link coming soon)" data-soon><i data-i="discord"></i></a><a href="#" aria-label="TWAX on GitHub (link coming soon)" data-soon><i data-i="github-loop"></i></a></div>
         <p class="ph-note">Social links are placeholders until the official accounts are live.</p>
       </div>
@@ -223,7 +330,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
     </div>
     <div class="foot-legal">
-      <p>TWAX is a proposed protocol described in a Version 2.0 draft white paper. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>

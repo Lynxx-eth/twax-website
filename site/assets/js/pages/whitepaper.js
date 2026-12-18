@@ -23,9 +23,9 @@ toc.addEventListener('click', (e) => {
 
 /* summary flipbook with page curl */
 const PAGES = [
-  ['Executive summary', '<span class="big">$TWAX</span><p>A proposed fixed-supply community token for the Xeris ecosystem, traded against XRS.</p>', '#summary'],
-  ['Supply', '<span class="big">21,000,000</span><p>Maximum supply, fixed at launch. 40% goes to the public launch and liquidity.</p>', '#s2'],
-  ['Wallet cap', '<span class="big">210,000</span><p>The most any eligible wallet can buy through the official launch, across every phase.</p>', '#s3'],
+  ['Executive summary', '<span class="big">$TWAX</span><p>A community coin on Xeris Mainnet Beta, hard-capped at 1,000,000,000 and traded against XRS.</p>', '#summary'],
+  ['Supply', '<span class="big">1,000,000,000</span><p>Maximum supply, fixed at launch. 40% goes to the public launch and liquidity.</p>', '#s2'],
+  ['Wallet cap', '<span class="big">10,000,000</span><p>The most any eligible wallet can buy through the official launch, across every phase.</p>', '#s3'],
   ['Staking baskets', '<span class="big">50/50</span><p>Every reward stream splits in half between buyback-and-burn and staking rewards or basket funding.</p>', '#s5'],
   ['Halving', '<span class="big">6 months</span><p>Community reward emissions halve every six months. After month 36, burns speed up.</p>', '#s6'],
   ['Disclosures', '<span class="big">No promises</span><p>No price, APY, liquidity or return is guaranteed. Digital assets can lose all their value.</p>', '#s17'],

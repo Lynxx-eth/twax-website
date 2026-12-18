@@ -40,3 +40,5 @@
 .flav-nav{display:flex;gap:10px}
 .flav-nav .btn{width:54px;padding:0;justify-content:center}
 #flavSec{transition:background-color .6s}
+
+.launched{display:flex;gap:16px;align-items:flex-start}.launched>svg{width:30px;height:30px;flex:none}.launched p{margin:0;max-width:80ch}.launched a{text-decoration:underline;text-underline-offset:3px;font-weight:800}

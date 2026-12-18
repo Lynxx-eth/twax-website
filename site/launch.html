@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Launch — TWAX</title>
-<meta name="claude:search" content="Launch page of the TWAX token website. The TWAX fair launch, the capped presale alternative, and the 210,000 TWAX cumulative purchase cap per wallet.">
-<meta name="description" content="The TWAX fair launch, the capped presale alternative, and the 210,000 TWAX cumulative purchase cap per wallet.">
+<meta name="claude:search" content="Launch page of the TWAX token website. The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.">
+<meta name="description" content="The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Launch — TWAX">
-<meta property="og:description" content="The TWAX fair launch, the capped presale alternative, and the 210,000 TWAX cumulative purchase cap per wallet.">
+<meta property="og:description" content="The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.">
 <meta property="og:image" content="assets/img/og.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/img/favicon.png" type="image/png">
@@ -60,6 +60,8 @@
 .flav-nav .btn{width:54px;padding:0;justify-content:center}
 #flavSec{transition:background-color .6s}
 
+.launched{display:flex;gap:16px;align-items:flex-start}.launched>svg{width:30px;height:30px;flex:none}.launched p{margin:0;max-width:80ch}.launched a{text-decoration:underline;text-underline-offset:3px;font-weight:800}
+
 </style>
 <script>
 document.documentElement.classList.add('js');
@@ -107,8 +109,15 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
   <div class="shade"></div>
   <div class="wrap copy">
     <div class="crumb"><span class="ic"><i data-i="x-rocket"></i></span>Launch</div>
-    <h1 class="h-page" data-split>One wallet. One percent. At most.</h1>
-    <p class="lead">Each pillar is 1% of the supply. No eligible wallet can buy more than one of them, 210,000 TWAX, through the official launch, however many times it buys.</p>
+    <h1 class="h-page" data-split>One wallet, one percent: the planned cap</h1>
+    <p class="lead">Each pillar is 1% of the 1,000,000,000 supply. The white paper limits each wallet to one pillar, 10,000,000 TWAX, through its launch design.</p>
+  </div>
+</section>
+
+<section class="sec-tight band-gold">
+  <div class="wrap launched">
+    <i data-i="alert-loop"></i>
+    <p><b>TWAX is already live.</b> It launched on the Xeris launchpad and trades against XRS. This page explains the launch rules in the white paper. Buys on the launchpad follow the launchpad's own rules, which you can check before you sign. <a href="buy.html" data-pt="mint">How to buy TWAX safely</a></p>
   </div>
 </section>
 
@@ -132,7 +141,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
         <ul class="ticks">
           <li>No automatic split. Every token you buy is yours to use.</li>
           <li>No automatic 365-day lock</li>
-          <li>A cumulative cap of 210,000 TWAX per eligible wallet</li>
+          <li>A cumulative cap of 10,000,000 TWAX per eligible wallet</li>
         </ul>
       </div>
       <input type="range" min="0" max="100" value="50" aria-label="Compare Version 1 and Version 2.0" id="baRange">
@@ -154,7 +163,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       </ul>
     </div>
     <div class="panel simbox" style="background:#000">
-      <div class="meter"><div class="mt"><b class="num" id="used">0</b><span class="muted"> of 210,000 TWAX used</span></div><div class="bar"><i id="usedBar"></i></div></div>
+      <div class="meter"><div class="mt"><b class="num" id="used">0</b><span class="muted"> of 10,000,000 TWAX used</span></div><div class="bar"><i id="usedBar"></i></div></div>
       <label class="small muted" for="amt" style="display:block;margin:22px 0 8px">Launch purchase amount (TWAX)</label>
       <div class="field" id="amtField"><input id="amt" inputmode="numeric" autocomplete="off" placeholder="For example 50,000"><button class="clr" type="button" aria-label="Clear amount"><i data-i="close"></i></button><button class="btn btn-gold" type="button" id="add"><i data-i="plus"></i>Add</button></div>
       <div class="hint" id="hint" aria-live="polite"></div>
@@ -180,7 +189,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
         <dl>
           <div><dt>Access</dt><dd>Public, under published rules</dd></div>
           <div><dt>Price</dt><dd>Public auction or a transparent formula</dd></div>
-          <div><dt>Wallet cap</dt><dd>210,000 TWAX, cumulative</dd></div>
+          <div><dt>Wallet cap</dt><dd>10,000,000 TWAX, cumulative</dd></div>
           <div><dt>Trade-off</dt><dd>The opening market may be more volatile</dd></div>
         </dl>
       </article>
@@ -190,7 +199,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
         <dl>
           <div><dt>Access</dt><dd>Eligible participants, in a set window</dd></div>
           <div><dt>Price</dt><dd>A price or formula disclosed in advance</dd></div>
-          <div><dt>Wallet cap</dt><dd>210,000 TWAX, cumulative</dd></div>
+          <div><dt>Wallet cap</dt><dd>10,000,000 TWAX, cumulative</dd></div>
           <div><dt>Trade-off</dt><dd>Possible concerns about fair allocation</dd></div>
         </dl>
       </article>
@@ -221,7 +230,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
 
 <a class="next" href="buy.html" data-pt="mint">
   <div class="wrap">
-    <div class="k"><i data-i="x-coin"></i>Next: step into the mint</div>
+    <div class="k"><i data-i="x-coin"></i>Next: how to buy, step by step</div>
     <div class="t">Buy<i data-i="arrow-right"></i></div>
   </div>
 </a>
@@ -231,7 +240,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
     <div class="foot-top">
       <div>
         <a class="brand" href="index.html" data-pt="iris"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
-        <p class="muted small" style="margin-top:16px">A proposed fixed-supply community token and open economic protocol for the Xeris ecosystem.</p>
+        <p class="muted small" style="margin-top:16px">Together We Are Xeris. A community coin on Xeris Mainnet Beta, hard-capped at 1,000,000,000.</p>
         <div class="socials"><a href="#" aria-label="TWAX on X (link coming soon)" data-soon><i data-i="twitter-x"></i></a><a href="#" aria-label="TWAX on Telegram (link coming soon)" data-soon><i data-i="telegram"></i></a><a href="#" aria-label="TWAX on Discord (link coming soon)" data-soon><i data-i="discord"></i></a><a href="#" aria-label="TWAX on GitHub (link coming soon)" data-soon><i data-i="github-loop"></i></a></div>
         <p class="ph-note">Social links are placeholders until the official accounts are live.</p>
       </div>
@@ -240,7 +249,7 @@ try{var t=sessionStorage.getItem('twax-pt');if(t&&!matchMedia('(prefers-reduced-
       <div><h4>Community</h4><ul><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
     </div>
     <div class="foot-legal">
-      <p>TWAX is a proposed protocol described in a Version 2.0 draft white paper. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>

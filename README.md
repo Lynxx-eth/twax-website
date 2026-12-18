@@ -23,27 +23,28 @@ Files in `site/*.html` are generated. Change `src/` or `build.mjs` and run `node
 
 ## The buy page (the Mint)
 
-`buy.html` is where TWAX will be bought at launch. Until then it shows "Sale not open yet" and offers a practice run that touches nothing real.
+`buy.html` guides people through buying TWAX on the official Xeris DEX in five steps: prepare, bridge USDC to xUSDC, get XRS, swap XRS for TWAX, check it arrived. Purchases happen on `dex.xerisweb.com` in the buyer's own wallets. This site never signs transactions or holds funds.
 
-| Piece | File |
+**Verified token facts** (read from the Xeris mainnet node on 18 Dec 2026):
+
+| | |
 | --- | --- |
-| Launch settings (the switch) | `site/assets/js/buy/config.js` |
-| Wallet connection (Xeris wallet via the official SDK, or the practice wallet) | `site/assets/js/buy/wallet.js` |
-| Sale status, cap lookups, price | `site/assets/js/buy/sale.js` |
-| The purchase flow on the page | `site/assets/js/pages/buy.js` |
-| The 3D vault | `site/assets/js/scenes/buy.js` |
-| Server functions on Vercel | `api/sale/status.js`, `api/sale/cap.js`, `api/xeris.js` (secure relay to the Xeris node) |
-| Server settings | Vercel environment variables, listed in `.env.example` |
-| Browser build of the Xeris SDK | `site/assets/vendor/xeris-sdk.esm.js` (rebuild with `npm run bundle-sdk`) |
+| Token ID | `lp_twax-0mjttf5aik` |
+| Launchpad coin | `twax-0mjttf5aik` |
+| Name / symbol | Together We Are ※eris / TWAX |
+| Max supply | 1,000,000,000 (9 decimals), minting managed by the Xeris launchpad |
+| Look-alike to warn about | `lp_twax-15xqcbru2s` (also uses the symbol TWAX) |
 
-**Going live, in order:**
-1. Write the sale contract. It must enforce the 210,000 per-wallet cap and refunds. Deploy it on the Xeris **testnet**.
-2. In Vercel, set `XERIS_RPC_URL`, `XERIS_EXPLORER_URL` and `SALE_CONTRACT_ID` (see `.env.example`).
-3. Update `fromContractState` and `purchasedBy` in `api/_lib/xeris.js`, and `saleMethod` plus the arguments in `wallet.js`, to match the contract's real field and method names.
-4. In `config.js`, set `mode: 'testnet'`, `saleContractId`, `explorerTxUrl`, then test real purchases with test XRS.
-5. After an independent audit and legal review, deploy on mainnet and switch the settings to `mode: 'mainnet'` and the mainnet node.
+## Live market data
 
-The site never holds keys or funds. Every purchase is signed in the buyer's own wallet, and the contract enforces the rules.
+`api/market.js` (a Vercel function) reads the official node at `https://mainnetrpc.xerisweb.com`:
+- TWAX supply from `/tokens`, matched by token ID, symbol and name
+- XRS in US dollars from the `xrs-xusdc-mainnet-v1` pool reserves
+- the TWAX price from the launchpad quote, or from the launchpad curve reserves
+
+If a value can't be read it is returned as `null` and the page says so. Nothing is estimated or invented. `site/assets/js/market.js` shows the panel on the home and buy pages, refreshes every 30 seconds and draws the live chart from prices this browser has seen. Settings can be overridden with the variables in `.env.example`.
+
+The live numbers only work on the deployed site (Vercel). The Claude preview can't reach outside servers, so there it shows a clear "unavailable here" state.
 
 ## Work on it locally
 

@@ -28,16 +28,6 @@
       ]
     }
   ],
-  "rewrites": [
-    {
-      "source": "/api/xeris/:target/:path*",
-      "destination": "/api/xeris?target=:target&path=:path"
-    },
-    {
-      "source": "/api/xeris/:target",
-      "destination": "/api/xeris?target=:target"
-    }
-  ],
   "functions": {
     "api/**/*.js": {
       "maxDuration": 10

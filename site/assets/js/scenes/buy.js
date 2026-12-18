@@ -1,7 +1,7 @@
 // Buy: "The Mint". You fall through a gold portal into a vast dark vault:
 // a black glass floor that mirrors everything, towers of coins turning in the dark,
 // gold dust in the air, and the TWAX coin floating over a plinth under a beam of light.
-// The page drives it: setPurchase() grows your coin stack, setUsed() fills the cap ring,
+// The page drives it: setPurchase() grows your coin stack, setUsed() fills the ring with the share of the cap minted,
 // signing() spins the coin up, celebrate() sends coins flying from the towers to you.
 import { THREE, Stage, loadEnv, makeCoin, coinGeometry, clamp, smooth, lerp } from '../three-kit.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
@@ -222,9 +222,10 @@ export async function mount(canvas, { reduced } = {}) {
   return {
     start: () => st.start(), stop: () => st.stop(), setProgress: (p) => st.setProgress(clamp(p)),
     intro,
-    /** used and buying are fractions of the 210,000 cap (0..1) */
+    /** share of the 1,000,000,000 cap minted so far (0..1) */
     setUsed(used) { ringU.uUsed.value = clamp(used); },
-    setPurchase(buying) { ringU.uBuy.value = clamp(buying, 0, 1 - ringU.uUsed.value); targetCount = buying > 0 ? Math.max(1, Math.round(clamp(buying) * MAXS)) : 0; },
+    /** stack: 0..1 fill of the plate; ring: share of the total cap this purchase adds */
+    setPurchase(stack, ring = 0) { ringU.uBuy.value = clamp(ring, 0, 1 - ringU.uUsed.value); targetCount = stack > 0 ? Math.max(1, Math.round(clamp(stack) * MAXS)) : 0; },
     signing(on = true) { if (on) spinBoost = 1.4; },
     pulse(kind = 'good') { pulse = 1; pulseColor.set(kind === 'bad' ? '#ff4b3a' : '#ffd84a'); },
     celebrate() {

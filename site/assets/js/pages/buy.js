@@ -1,71 +1,119 @@
-// Buy page: the console's step-by-step flow, wired to the Mint scene.
-// Real buying only happens in 'testnet' or 'mainnet' mode with a sale contract set
-// (see assets/js/buy/config.js). In 'demo' mode everything is a practice run.
-import { mountScene, gsap, RM, icon, enhance, toast, confetti, shake, popNumber, smartField } from '../site.js';
-import { LAUNCH } from '../buy/config.js';
-import { makeWallet, DemoWallet, WalletError, short } from '../buy/wallet.js';
-import { saleStatus, capUsed, price, minOut, txUrl } from '../buy/sale.js';
+// Buy page: a guided, five-step route to buying TWAX on the official Xeris DEX,
+// wired to the Mint scene and the live market data. Purchases happen on dex.xerisweb.com
+// in the buyer's own wallets; this page never signs or holds anything.
+import { mountScene, gsap, RM, icon, enhance, toast, confetti, smartField, popNumber } from '../site.js';
+import { mountMarket, subscribe, TOKEN_ID, MAX_SUPPLY } from '../market.js';
 
 const $ = (s, r = document) => r.querySelector(s);
-const CAP = LAUNCH.capPerWallet;
-const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 });
-const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-const SUCC = '<svg class="succ" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 16-17"/></svg>';
+const DEX = 'https://dex.xerisweb.com/?network=mainnet';
+const LINKS = { bridge: DEX + '#bridge', swap: DEX + '#swap', launchpad: 'https://launchpad.xerisweb.com/', explorer: 'https://explorer.xerisweb.com/?network=mainnet', xeris: 'https://xerisweb.com' };
+const FAKE_ID = 'lp_twax-15xqcbru2s';
+const SNAP_MINTED = 485326843 / MAX_SUPPLY;
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const SUCC = '<svg class="succ" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 16-17"/></svg>';
+const fmt = (n, d = 0) => Number(n).toLocaleString('en-US', { maximumFractionDigits: d });
+const ext = (href, label, cls = 'btn btn-gold', ic = 'external-link') => `<a class="${cls}" href="${href}" target="_blank" rel="noopener noreferrer">${icon(ic)}${label}</a>`;
 
-const S = { phase: 'boot', practice: LAUNCH.mode === 'demo', wallet: null, address: null, balance: 0, used: 0, amount: 0, status: null, px: null, sig: null };
-let world = null;
+let world = null, market = null, step = 0;
 const mint = $('#mint'), body = $('#cBody'), wrap = $('.c-body-wrap'), steps = $('#cSteps');
 
 /* ---------------- the world ---------------- */
-mountScene('#stage', () => import('../scenes/buy.js')).then((api) => {
-  world = api;
-  land();
-});
-// whether or not 3D loads, the visitor lands
+mountScene('#stage', () => import('../scenes/buy.js')).then((api) => { world = api; world?.setUsed(minted()); land(); });
 const veil = $('#veil');
 let landed = false;
 function land() {
   if (landed) return; landed = true;
   if (gsap && !RM) {
     gsap.to(veil, { opacity: 0, duration: 0.7, ease: 'power2.out', onComplete: () => veil.remove() });
-    setTimeout(() => mint.classList.add('landed'), RM ? 0 : 2100);
+    setTimeout(() => mint.classList.add('landed'), 2100);
     gsap.fromTo('#console', { x: 40, opacity: 0 }, { x: 0, opacity: 1, duration: 0.9, ease: 'expo.out', delay: 2.2 });
   } else { veil.remove(); mint.classList.add('landed'); }
 }
 setTimeout(land, 3500);
 
-/* ---------------- header ---------------- */
-const modeEl = $('#cMode');
-modeEl.textContent = LAUNCH.mode === 'mainnet' ? 'Live sale' : LAUNCH.mode === 'testnet' ? 'Testnet: test XRS only' : 'Practice mode';
-modeEl.className = 'c-mode' + (LAUNCH.mode === 'mainnet' ? ' live' : LAUNCH.mode === 'testnet' ? ' test' : '');
-function setStatus(st) {
-  const el = $('#cStatus'), t = $('#cStatusTxt');
-  const map = { live: 'Sale is live', 'not-open': 'Sale not open yet', paused: 'Sale paused', 'sold-out': 'Sold out', ended: 'Sale ended' };
-  t.textContent = map[st] || 'Sale not open yet';
-  el.className = 'c-status ' + (st === 'live' ? 'live' : 'closed');
-}
-function setWalletChip() {
-  const w = $('#cWallet');
-  if (!S.address) { w.hidden = true; w.innerHTML = ''; return; }
-  w.hidden = false;
-  w.innerHTML = `<span class="av"></span><span id="wAddr">${esc(short(S.address))}</span><button type="button" aria-label="Disconnect wallet">${icon('close')}</button>`;
-  if (gsap && window.ScrambleTextPlugin && !RM) gsap.from('#wAddr', { duration: 0.8, scrambleText: { text: short(S.address), chars: '123456789ABCDEFGHJKLMNPQRSTUVWXYZ' } });
-  w.querySelector('button').addEventListener('click', disconnect);
-}
-const ORDER = ['connect', 'check', 'amount', 'review', 'sign'];
-function setSteps(phase) {
-  const idx = phase === 'done' ? 5 : ORDER.indexOf(phase);
-  steps.classList.toggle('hide', idx < 0 && phase !== 'done');
-  [...steps.children].forEach((li, i) => { li.classList.toggle('on', i === idx); li.classList.toggle('done', i < idx); });
-}
+/* ---------------- live market ---------------- */
+document.querySelectorAll('[data-market]').forEach(mountMarket);
+const minted = () => (market ? market.token.supply / market.token.maxSupply : SNAP_MINTED);
+subscribe((j) => { market = j; world?.setUsed(minted()); if (step === 2 || step === 3) refreshEst(); });
 
-/* ---------------- view switching with a height morph ---------------- */
-function show(phase, html, after) {
-  S.phase = phase;
-  setSteps(phase);
+/* ---------------- copy buttons ---------------- */
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); toast('Token ID copied. Paste it into the DEX search.', 'clipboard-check'); }
+  catch (_) { toast('Copy is blocked here. Select the ID and copy it by hand.', 'alert-circle'); }
+});
+
+/* ---------------- steps ---------------- */
+const VIEWS = [
+  () => `
+    <h3>Before you start</h3>
+    <p class="g-lead">Tick each one. You'll need all three.</p>
+    <div class="acks">
+      ${[['I have a Xeris mainnet wallet and can copy my Xeris address from <b>Receive</b>.'], ['I have <b>USDC on Solana</b> and a little <b>SOL</b> for fees, in a Solana wallet such as Solflare.'], ["I'm only using money I can afford to lose."]]
+        .map(([t], i) => `<label class="cbx"><input type="checkbox" class="prep" id="p${i}"><span class="box">${CHECK}</span><span>${t}</span></label>`).join('')}
+    </div>
+    <button class="btn btn-gold" id="next" type="button" disabled>${icon('arrow-right')}Continue</button>
+    <p class="g-tip">No Xeris wallet yet? Get it through the official Xeris website, <a href="${LINKS.xeris}" target="_blank" rel="noopener noreferrer">xerisweb.com</a>.</p>`,
+  () => `
+    <h3>Bridge USDC into xUSDC</h3>
+    <ul class="g-list">
+      <li>On the DEX, open <b>Buy on Xeris</b> and choose <b>xUSDC</b>.</li>
+      <li>Enter the USDC amount. Network must say <b>Solana</b>. Use only USDC on Solana.</li>
+      <li>Connect your Solana wallet, then paste your <b>Xeris address</b>. Check every character.</li>
+      <li>Press <b>Review xUSDC purchase</b>, then <b>Buy</b>. You get 1 xUSDC for each USDC, and the small Solana fee is shown before you sign.</li>
+    </ul>
+    <div class="g-warn">${icon('alert-circle')}<span>Your wallet will show a message from <b>dex.xerisweb.com</b>. If it names any other site, don't sign.</span></div>
+    ${ext(LINKS.bridge, 'Open Buy on Xeris')}
+    <div class="g-nav"><button class="btn btn-ghost" data-go="0" type="button">${icon('arrow-left')}Back</button><button class="btn btn-ghost" data-go="2" type="button">I have xUSDC${icon('arrow-right')}</button></div>`,
+  () => `
+    <h3>Swap some xUSDC for XRS</h3>
+    <ul class="g-list">
+      <li>On the DEX, open <b>Swap</b> and connect your Xeris wallet.</li>
+      <li>Swap xUSDC for <b>XRS</b>. You'll spend XRS on TWAX, and keep a little to pay network fees, which xUSDC can't pay.</li>
+      <li>Check what you'll receive and the 0.3% pool fee, then approve in your Xeris wallet.</li>
+    </ul>
+    <p class="g-tip" id="xrsPx"></p>
+    <p class="g-tip">Shortcut: on the bridge you can choose XRS instead of xUSDC and skip this step.</p>
+    ${ext(LINKS.swap, 'Open the swap')}
+    <div class="g-nav"><button class="btn btn-ghost" data-go="1" type="button">${icon('arrow-left')}Back</button><button class="btn btn-ghost" data-go="3" type="button">I have XRS${icon('arrow-right')}</button></div>`,
+  () => `
+    <h3>Swap XRS for TWAX</h3>
+    <div class="idbox"><code>${TOKEN_ID}</code><button type="button" data-copy="${TOKEN_ID}">${icon('clipboard-check')}Copy</button></div>
+    <ul class="g-list">
+      <li>In <b>Swap</b>, pick XRS to TWAX. Launchpad coins trade against XRS.</li>
+      <li>Search with the ID above. It must say <b>Together We Are ※eris</b> and <b>${TOKEN_ID}</b>.</li>
+      <li>Check the TWAX you'll get and the price impact, then approve in your Xeris wallet.</li>
+    </ul>
+    <div class="g-warn">${icon('alert-circle')}<span>Ignore <b>${FAKE_ID}</b>. It also calls itself TWAX, but it isn't this project.</span></div>
+    <div class="g-est">
+      <label class="small muted" for="est">Estimate: how much XRS will you spend?</label>
+      <div class="field" id="estF"><input id="est" inputmode="decimal" autocomplete="off" placeholder="0"><span class="unit">XRS</span><button class="clr" type="button" aria-label="Clear">${icon('close')}</button></div>
+      <div class="hint" id="estHint"></div>
+      <p class="out" id="estOut"></p>
+    </div>
+    ${ext(LINKS.swap, 'Open the TWAX swap')}
+    <div class="g-nav"><button class="btn btn-ghost" data-go="2" type="button">${icon('arrow-left')}Back</button><button class="btn btn-ghost" data-go="4" type="button">I bought TWAX${icon('arrow-right')}</button></div>
+    <p class="g-tip">You can also buy from the TWAX page on the <a href="${LINKS.launchpad}" target="_blank" rel="noopener noreferrer">Xeris Launchpad</a>.</p>`,
+  () => `
+    <div class="done">${SUCC}<h3>Check it arrived</h3></div>
+    <ul class="g-list">
+      <li>Open your Xeris wallet. TWAX shows under <b>Tokens</b>.</li>
+      <li>Or search your Xeris address on the Xeris Explorer.</li>
+      <li>Missing? Don't pay again. Check your wallet history and saved transfers first.</li>
+    </ul>
+    ${ext(LINKS.explorer, 'Open the Xeris Explorer')}
+    <button class="btn btn-ghost" data-go="0" type="button">${icon('rotate-90')}Start again</button>`,
+];
+
+function setSteps() {
+  [...steps.children].forEach((li, i) => { li.classList.toggle('on', i === step); li.classList.toggle('done', i < step); li.tabIndex = 0; li.setAttribute('role', 'button'); li.setAttribute('aria-current', i === step ? 'step' : 'false'); });
+}
+function go(n) {
+  step = Math.max(0, Math.min(4, n));
+  setSteps();
   const h0 = wrap.offsetHeight;
-  body.innerHTML = html;
+  body.innerHTML = VIEWS[step]();
   enhance(body);
   const h1 = body.offsetHeight;
   if (gsap && !RM) {
@@ -74,220 +122,50 @@ function show(phase, html, after) {
     setTimeout(() => { wrap.style.height = ''; }, 480);
     gsap.fromTo(body.children, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power3.out', stagger: 0.05 });
   }
-  after?.();
-}
-
-/* ---------------- views ---------------- */
-function viewClosed() {
-  const when = S.status?.opensAt ? new Date(S.status.opensAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'To be announced';
-  const canPractice = LAUNCH.mode === 'demo';
-  const st = S.status?.status || 'not-open';
-  const head = { 'not-open': 'The sale isn’t open yet', paused: 'The sale is paused', 'sold-out': 'The launch allocation is sold out', ended: 'The launch sale has ended' }[st] || 'The sale isn’t open yet';
-  show('closed', `
-    <h3>${head}</h3>
-    <div class="sum"><div><span>Opens</span><b>${esc(st === 'not-open' ? when : '—')}</b></div><div><span>Offered in the launch</span><b>${fmt(LAUNCH.publicAllocation)} TWAX</b></div><div><span>Most per wallet</span><b>${fmt(CAP)} TWAX</b></div><div><span>Pay with</span><b>${esc(LAUNCH.acceptedAsset)}</b></div></div>
-    ${canPractice ? `<p>Walk through the whole purchase with a practice wallet. Nothing is bought and no wallet is needed.</p><button class="btn btn-gold" id="practice" type="button">${icon('play')}Try a practice run</button>` : ''}
-    <a class="btn btn-ghost" href="community.html#notify">${icon('bell-alert-loop')}Get notified when it opens</a>`, () => {
-    $('#practice')?.addEventListener('click', () => { S.practice = true; S.wallet = new DemoWallet(); viewConnect(); });
-  });
-}
-
-function viewConnect() {
-  const practice = S.wallet?.kind === 'demo';
-  show('connect', `
-    <h3>${practice ? 'Connect a practice wallet' : 'Connect your Xeris wallet'}</h3>
-    <p>${practice ? 'A pretend wallet with 5,000 practice XRS. It can’t touch real funds.' : 'Your wallet will ask you to approve the connection. The site never sees your keys.'}</p>
-    <button class="btn btn-gold" id="connect" type="button">${icon('x-coin')}<span>${practice ? 'Connect practice wallet' : 'Connect wallet'}</span></button>
-    ${practice ? '' : '<p class="c-note">No Xeris wallet yet? <a href="https://xeris.netlify.app/" target="_blank" rel="noopener">See Xeris for wallet options</a>.</p>'}`, () => {
-    $('#connect').addEventListener('click', connect);
-  });
-}
-
-async function connect() {
-  const b = $('#connect');
-  b.disabled = true; b.querySelector('span').textContent = 'Waiting for your wallet…';
-  b.insertAdjacentHTML('afterbegin', '<span class="mini-ring" aria-hidden="true"></span>'); b.querySelector('svg')?.remove();
-  try {
-    S.wallet = S.wallet || makeWallet();
-    S.address = await S.wallet.connect();
-    setWalletChip();
-    world?.pulse('good');
-    toast(S.wallet.kind === 'demo' ? 'Practice wallet connected' : 'Wallet connected', 'confirm-circle');
-    viewCheck();
-  } catch (e) { fail(e, viewConnect); }
-}
-
-async function viewCheck() {
-  const row = (id, label) => `<li id="${id}"><span class="ic"><span class="mini-ring"></span></span><span>${label}</span><span class="skel sk"></span></li>`;
-  show('check', `<h3>Checking this wallet</h3><ul class="checks2">${row('ck1', 'Wallet connected')}${row('ck2', 'Network')}${row('ck3', 'XRS balance')}${row('ck4', 'Launch cap used')}</ul>`);
-  const done = (id, value, ok = true) => { const li = $('#' + id); if (!li) return; li.querySelector('.ic').innerHTML = ok ? SUCC : icon('alert-circle', 'bad'); li.querySelector('.sk').outerHTML = `<b>${esc(value)}</b>`; };
-  const pause = (ms) => new Promise((r) => setTimeout(r, RM ? 0 : ms));
-  try {
-    await pause(350); done('ck1', short(S.address));
-    await pause(350); done('ck2', S.wallet.kind === 'demo' ? 'Practice' : `Xeris ${LAUNCH.mode}`);
-    S.balance = await S.wallet.balanceXrs(); done('ck3', `${fmt(S.balance, 2)} XRS`, S.balance > 0);
-    S.used = await capUsed(S.address); done('ck4', `${fmt(S.used)} of ${fmt(CAP)}`, S.used < CAP);
-    world?.setUsed(S.used / CAP);
-    await pause(700);
-    if (S.used >= CAP) return viewCapFull();
-    if (S.balance <= 0) return fail(new WalletError('FUNDS', 'This wallet has no XRS. Add XRS to it, then try again.'), viewCheck);
-    viewAmount();
-  } catch (e) { fail(e, viewCheck); }
-}
-
-function viewCapFull() {
-  show('capfull', `<div class="done">${SUCC}<h3>This wallet has reached its 210,000 TWAX cap</h3><p>The launch cap is per wallet and never resets. You can still trade on the TWAX/XRS market after the launch.</p></div>`);
-}
-
-function viewAmount() {
-  const left = CAP - S.used;
-  const px = S.px;
-  const affordable = px ? Math.floor(S.balance / px) : left;
-  const max = Math.max(0, Math.min(left, affordable));
-  show('amount', `
-    <h3>How much TWAX?</h3>
-    <div class="amt"><div class="field" id="amtF"><input id="amt" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Amount of TWAX" value="${S.amount ? fmt(S.amount) : ''}"><span class="unit">TWAX</span><button class="clr" type="button" aria-label="Clear amount">${icon('close')}</button></div></div>
-    <div class="hint" id="amtHint"></div>
-    <div class="chips">${[10000, 50000, 100000].filter((v) => v <= max).map((v) => `<button type="button" data-v="${v}">${fmt(v)}</button>`).join('')}<button type="button" data-v="${max}">Max ${fmt(max)}</button></div>
-    <div class="sum"><div class="big"><span>You pay</span><b id="cost">0 XRS</b></div><div><span>Cap left after this</span><b id="left">${fmt(left)} TWAX</b></div>${S.practice ? `<div><span>Practice rate</span><b>1 XRS = ${LAUNCH.demo.rate} TWAX</b></div>` : ''}</div>
-    ${S.practice ? '<p class="c-note">The practice rate is made up. The real launch price will be announced before the sale.</p>' : ''}
-    <button class="btn btn-gold" id="toReview" type="button" disabled>${icon('arrow-right')}Review purchase</button>`, () => {
-    const f = $('#amtF'), inp = $('#amt'), hint = $('#amtHint'), go = $('#toReview');
-    const read = () => Math.floor(Number(inp.value.replace(/[,\s_]/g, '')) || 0);
-    let popT;
-    function update(fromUser) {
-      const n = read();
-      const cost = px ? n * px : 0;
-      let msg = '', bad = false;
-      if (n > left) { msg = `That’s over this wallet’s cap. You can buy up to ${fmt(left)} TWAX.`; bad = true; }
-      else if (px && cost > S.balance) { msg = `Not enough XRS. This costs ${fmt(cost, 2)} XRS and the wallet holds ${fmt(S.balance, 2)}.`; bad = true; }
-      hint.textContent = msg; hint.className = 'hint' + (bad ? ' bad' : '');
-      if (bad && fromUser) shake(f);
-      go.disabled = bad || n <= 0;
-      S.amount = bad ? 0 : n;
-      const costEl = $('#cost');
-      clearTimeout(popT);
-      popT = setTimeout(() => { costEl.dataset.pop = `${fmt(cost, 2)} XRS`; popNumber(costEl); }, 120);
-      $('#left').textContent = `${fmt(Math.max(0, left - (bad ? 0 : n)))} TWAX`;
-      world?.setPurchase(bad ? 0 : n / CAP);
-    }
-    inp.addEventListener('input', () => update(true));
-    inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !go.disabled) review(); });
-    $('.chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; inp.value = fmt(+b.dataset.v); f.classList.add('has'); update(false); });
-    // the clear button dissolves the text, then empties the box
-    new MutationObserver(() => { if (!inp.value) update(false); }).observe(f, { attributes: true, attributeFilter: ['class'] });
-    smartField(f);
-    go.addEventListener('click', review);
-    update(false);
-    setTimeout(() => inp.focus({ preventScroll: true }), 300);
-  });
-}
-
-function review() {
-  const n = S.amount, cost = n * (S.px || 0), min = minOut(n);
-  show('review', `
-    <h3>Review your purchase</h3>
-    <div class="sum">
-      <div class="big"><span>You get about</span><b>${fmt(n)} TWAX</b></div>
-      <div><span>At least (1% slippage limit)</span><b>${fmt(min)} TWAX</b></div>
-      <div><span>You pay</span><b>${fmt(cost, 2)} XRS</b></div>
-      <div><span>Network fee</span><b>Shown in your wallet</b></div>
-      <div><span>Cap left after</span><b>${fmt(CAP - S.used - n)} TWAX</b></div>
-    </div>
-    <div class="acks">
-      <label class="cbx"><input type="checkbox" id="ack1"><span class="box">${CHECK}</span><span>I’ve read the <a href="security.html" target="_blank" rel="noopener">risks</a>. Nothing about price or returns is guaranteed.</span></label>
-      <label class="cbx"><input type="checkbox" id="ack2"><span class="box">${CHECK}</span><span>I’m allowed to take part in token sales where I live.</span></label>
-    </div>
-    <button class="btn btn-gold" id="confirm" type="button" disabled>${icon('x-coin')}${S.practice ? 'Confirm practice purchase' : 'Confirm in wallet'}</button>
-    <button class="btn btn-ghost" id="back" type="button">${icon('arrow-left')}Change amount</button>`, () => {
-    const c = $('#confirm');
-    const upd = () => { c.disabled = !($('#ack1').checked && $('#ack2').checked); };
-    $('#ack1').addEventListener('change', upd); $('#ack2').addEventListener('change', upd);
-    c.addEventListener('click', buy);
-    $('#back').addEventListener('click', viewAmount);
-  });
-}
-
-async function buy() {
-  const n = S.amount, xrs = n * (S.px || 0);
-  show('sign', `<div class="sign"><div class="sign-ring"><img src="assets/img/coin-512.png" alt=""></div><h3 id="signH">${S.practice ? 'Signing with the practice wallet' : 'Approve the purchase in your wallet'}</h3><p id="signP">${S.practice ? 'This takes a moment, like a real wallet would.' : 'Check the amount in the wallet popup before you approve.'}</p></div>`);
-  world?.signing(true);
-  try {
-    const r = await S.wallet.buy({ xrs, minTwax: minOut(n) });
-    S.sig = r.signature;
-    $('#signH').textContent = 'Confirming on Xeris';
-    $('#signP').textContent = S.practice ? 'Waiting for the practice confirmation.' : 'Your transaction was sent. Waiting for the network to confirm it.';
-    world?.signing(true);
-    await S.wallet.confirm(S.sig);
-    S.used += n;
-    S.balance -= xrs;
-    world?.setUsed(S.used / CAP); world?.setPurchase(0); world?.celebrate();
-    viewDone(n);
-  } catch (e) { fail(e, review); }
-}
-
-function viewDone(n) {
-  const url = S.practice ? null : txUrl(S.sig);
-  const left = CAP - S.used;
-  show('done', `<div class="done">${SUCC}<b class="big-num" id="gotN">${fmt(n)}</b><h3>${S.practice ? 'Practice purchase complete' : 'TWAX on its way to your wallet'}</h3>
-    <p>${S.practice ? 'Nothing was bought and no XRS moved. This is how the real launch will feel.' : 'The purchase is confirmed on Xeris.'}</p>
-    ${url ? `<a class="tx" href="${esc(url)}" target="_blank" rel="noopener">View the transaction</a>` : ''}</div>
-    <div class="sum"><div><span>Cap used</span><b>${fmt(S.used)} of ${fmt(CAP)}</b></div></div>
-    ${left > 0 ? `<button class="btn btn-gold" id="more" type="button">${icon('plus')}Buy more</button>` : ''}
-    <button class="btn btn-ghost" id="dis" type="button">${icon('close')}Disconnect</button>`, () => {
-    const g = $('#gotN'); g.dataset.pop = fmt(n); popNumber(g);
-    const r = $('.done').getBoundingClientRect();
-    setTimeout(() => confetti(r.left + r.width / 2, r.top + 40, 110), 900);
-    toast(S.practice ? `Practice: ${fmt(n)} TWAX` : `Bought ${fmt(n)} TWAX`, 'confirm-circle');
-    $('#more')?.addEventListener('click', () => { S.amount = 0; viewAmount(); });
-    $('#dis').addEventListener('click', disconnect);
-  });
-}
-
-const ERR = {
-  NO_WALLET: ['No Xeris wallet found', 'Install or open a Xeris-compatible wallet, then try again.'],
-  REJECTED: ['Request declined', null],
-  FUNDS: ['Not enough XRS', null],
-  NOT_CONFIGURED: ['The sale isn’t set up yet', 'The sale contract hasn’t been published. Nothing was sent.'],
-  TIMEOUT: ['Still waiting for confirmation', null],
-  FAILED: ['The transaction failed', null],
-};
-function fail(e, retry) {
-  console.warn(e);
-  const [h, m] = ERR[e.code] || ['Something went wrong', null];
-  world?.pulse('bad');
+  bind();
   world?.setPurchase(0);
-  show('error', `<div class="err"><div class="eh">${icon('alert-circle')}<span>${esc(h)}</span></div><p>${esc(m || e.message || 'Please try again.')}</p></div>
-    <button class="btn btn-gold" id="retry" type="button">${icon('rotate-90')}Try again</button>
-    ${S.address ? `<button class="btn btn-ghost" id="dis" type="button">${icon('close')}Disconnect</button>` : ''}`, () => {
-    if (gsap && !RM) gsap.fromTo('#console', { x: 0 }, { keyframes: { x: [-10, 9, -6, 4, 0] }, duration: 0.45, ease: 'none' });
-    $('#retry').addEventListener('click', () => (e.code === 'NO_WALLET' || !S.address ? viewConnect() : retry()));
-    $('#dis')?.addEventListener('click', disconnect);
-  });
+  if (step === 4) { world?.celebrate(); const r = body.getBoundingClientRect(); setTimeout(() => confetti(r.left + r.width / 2, r.top + 60, 100), 500); }
+  if (step === 3) world?.signing(true);
 }
-
-async function disconnect() {
-  try { await S.wallet?.disconnect(); } catch (_) {}
-  S.address = null; S.used = 0; S.amount = 0; S.balance = 0;
-  setWalletChip(); world?.setUsed(0); world?.setPurchase(0);
-  toast('Wallet disconnected', 'close');
-  start();
+function bind() {
+  body.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => go(+b.dataset.go)));
+  // opening the DEX: a little spin in the world, and a reminder of the address to check
+  body.querySelectorAll('a[target=_blank]').forEach((a) => a.addEventListener('click', () => { world?.signing(true); world?.pulse('good'); if (a.href.startsWith('https://dex.xerisweb.com')) toast('Opening dex.xerisweb.com. Check the address bar before you sign.', 'security'); }));
+  if (step === 0) {
+    const boxes = [...body.querySelectorAll('.prep')], next = $('#next');
+    const upd = () => { next.disabled = !boxes.every((b) => b.checked); };
+    boxes.forEach((b) => b.addEventListener('change', upd));
+    next.addEventListener('click', () => go(1));
+  }
+  if (step === 2) refreshEst();
+  if (step === 3) {
+    const f = $('#estF'), inp = $('#est');
+    smartField(f);
+    inp.addEventListener('input', refreshEst);
+    new MutationObserver(() => { if (!inp.value) refreshEst(); }).observe(f, { attributes: true, attributeFilter: ['class'] });
+    refreshEst();
+  }
 }
-
-/* ---------------- start ---------------- */
-async function start() {
-  S.status = await saleStatus();
-  S.px = price(S.status);
-  setStatus(S.status.status);
-  const live = S.status.status === 'live' && LAUNCH.mode !== 'demo' && S.status.configured !== false;
-  if (live) { S.practice = false; S.wallet = makeWallet(); viewConnect(); }
-  else { S.wallet = null; viewClosed(); }
+let popT;
+function refreshEst() {
+  const px = $('#xrsPx');
+  if (px) px.textContent = market?.xrsUsd ? `XRS right now: about $${market.xrsUsd.toLocaleString('en-US', { maximumSignificantDigits: 4 })}, from the official XRS/xUSDC pool.` : '';
+  const inp = $('#est'), out = $('#estOut'), hint = $('#estHint');
+  if (!inp) return;
+  const raw = inp.value.replace(/[,\s_]/g, '');
+  const x = Number(raw);
+  hint.textContent = ''; hint.className = 'hint';
+  if (raw && !(x > 0)) { hint.textContent = 'Enter an amount of XRS above zero.'; hint.className = 'hint bad'; out.textContent = ''; world?.setPurchase(0); return; }
+  if (!x) { out.textContent = market?.priceXrs ? `Live price: ${market.priceXrs.toLocaleString('en-US', { maximumSignificantDigits: 4 })} XRS per TWAX.` : 'The live estimate shows on the published website. The DEX always shows the exact amount before you approve.'; world?.setPurchase(0); return; }
+  if (!market?.priceXrs) { out.textContent = 'No live price here. The DEX shows the exact amount before you approve.'; world?.setPurchase(0); return; }
+  const tw = x / market.priceXrs;
+  clearTimeout(popT);
+  popT = setTimeout(() => {
+    out.innerHTML = `About <b id="estN"></b> TWAX${market.priceUsd ? `, worth about $${fmt(tw * market.priceUsd, 2)}` : ''}. Bigger buys get a little less, because each purchase raises the curve price.`;
+    const n = $('#estN'); n.dataset.pop = fmt(tw); popNumber(n);
+  }, 120);
+  world?.setPurchase(Math.min(1, tw / (MAX_SUPPLY * 0.01)), tw / MAX_SUPPLY);
 }
-start();
-
-/* ---------------- below the world ---------------- */
-if (LAUNCH.saleContractId) {
-  $('#addrVal').textContent = LAUNCH.saleContractId;
-  const b = $('#addrCopy'); b.disabled = false;
-  b.addEventListener('click', async () => { try { await navigator.clipboard.writeText(LAUNCH.saleContractId); toast('Contract address copied'); } catch (_) { toast('Copy is blocked here. Select the address instead.', 'alert-circle'); } });
-}
+steps.addEventListener('click', (e) => { const li = e.target.closest('li'); if (li) go([...steps.children].indexOf(li)); });
+steps.addEventListener('keydown', (e) => { const li = e.target.closest('li'); if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go([...steps.children].indexOf(li)); } });
+go(0);

@@ -2,12 +2,12 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 export const PAGES = [
-  { id: 'index', name: 'Home', icon: 'x-coin', blurb: 'The whole protocol on one screen', title: 'TWAX — the community token for the Xeris economy', desc: 'TWAX is a proposed fixed-supply community token paired with XRS: 21,000,000 max supply, a 1% wallet launch cap, XRS-backed staking baskets, six-month halvings and verified burns.' },
-  { id: 'token', name: 'Token', icon: 'x-layers', blurb: 'Supply, allocation and the 1% cap', title: 'Token — TWAX', desc: 'The 21,000,000 TWAX fixed supply, how it is allocated, and the rules that stop extra minting.' },
+  { id: 'index', name: 'Home', icon: 'x-coin', blurb: 'The whole protocol on one screen', title: 'TWAX — the community token for the Xeris economy', desc: 'TWAX is a community coin on Xeris Mainnet Beta, traded against XRS: 1,000,000,000 max supply, a 1% wallet launch cap, XRS-backed staking baskets, six-month halvings and verified burns.' },
+  { id: 'token', name: 'Token', icon: 'x-layers', blurb: 'Supply, allocation and the 1% cap', title: 'Token — TWAX', desc: 'The 1,000,000,000 TWAX fixed supply, how it is allocated, and the rules that stop extra minting.' },
   { id: 'xeris', name: 'Xeris', icon: 'x-globe', blurb: 'How TWAX connects to XRS', title: 'Xeris and XRS — TWAX', desc: 'How TWAX connects to Xeris: the TWAX/XRS market, XRS native staking and what the Xeris chain provides.' },
   { id: 'staking', name: 'Staking', icon: 'x-basket', blurb: 'XRS-backed wallet baskets', title: 'Staking baskets — TWAX', desc: 'Wallet-level staking baskets backed by real XRS staking, how rewards are split, and the six-month halving schedule.' },
-  { id: 'launch', name: 'Launch', icon: 'x-rocket', blurb: 'Fair launch and the wallet cap', title: 'Launch — TWAX', desc: 'The TWAX fair launch, the capped presale alternative, and the 210,000 TWAX cumulative purchase cap per wallet.' },
-  { id: 'buy', name: 'Buy', icon: 'x-coin', blurb: 'Step into the Mint', title: 'Buy TWAX — the Mint', desc: 'Buy TWAX with XRS through the official launch, up to 210,000 TWAX per wallet. The sale is not open yet; try a practice run.' },
+  { id: 'launch', name: 'Launch', icon: 'x-rocket', blurb: 'Fair launch and the wallet cap', title: 'Launch — TWAX', desc: 'The TWAX fair launch, the capped presale alternative, and the 10,000,000 TWAX cumulative purchase cap per wallet.' },
+  { id: 'buy', name: 'Buy', icon: 'x-coin', blurb: 'How to buy, step by step', title: 'Buy TWAX — the Mint', desc: 'How to buy TWAX safely on the official Xeris DEX: bridge USDC, get XRS, swap for TWAX (ID lp_twax-0mjttf5aik). Live price and market cap.' },
   { id: 'burn', name: 'Burn', icon: 'x-flame', blurb: 'Buybacks, burns, Year 3', title: 'Buyback and burn — TWAX', desc: 'How TWAX buybacks become verified permanent burns, what funds them, and the post-Year-3 acceleration phase.' },
   { id: 'roadmap', name: 'Roadmap', icon: 'x-route', blurb: 'Five phases to launch and beyond', title: 'Roadmap — TWAX', desc: 'The five TWAX phases: specification, development, testing and security, community launch, ecosystem expansion.' },
   { id: 'whitepaper', name: 'Whitepaper', icon: 'document-list', blurb: 'Read Version 2.0 in full', title: 'Whitepaper — TWAX', desc: 'The TWAX Protocol white paper, Version 2.0 draft, to read online or download as a PDF.' },
@@ -103,14 +103,14 @@ function footer() {
     <div class="foot-top">
       <div>
         <a class="brand" href="index.html" data-pt="iris"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
-        <p class="muted small" style="margin-top:16px">A proposed fixed-supply community token and open economic protocol for the Xeris ecosystem.</p>
+        <p class="muted small" style="margin-top:16px">Together We Are Xeris. A community coin on Xeris Mainnet Beta, hard-capped at 1,000,000,000.</p>
         <div class="socials">${SOCIALS.map(([ic, n]) => `<a href="#" aria-label="TWAX on ${n} (link coming soon)" data-soon>${`<i data-i="${ic}"></i>`}</a>`).join('')}</div>
         <p class="ph-note">Social links are placeholders until the official accounts are live.</p>
       </div>
       ${cols.map(([h, ids]) => `<div><h4>${h}</h4><ul>${ids.map((id) => `<li><a href="${href(id)}"${id === 'buy' ? ' data-pt="mint"' : ''}>${PAGES.find((x) => x.id === id).name}</a></li>`).join('')}</ul></div>`).join('\n      ')}
     </div>
     <div class="foot-legal">
-      <p>TWAX is a proposed protocol described in a Version 2.0 draft white paper. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <p>TWAX trades on Xeris Mainnet Beta. Features in the Version 2.0 draft white paper, such as staking baskets, buybacks and burns, are plans until announced as live. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
       <span>&copy; <span data-year></span> TWAX community</span>
       <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
     </div>

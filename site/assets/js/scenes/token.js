@@ -3,13 +3,13 @@
 import { THREE, Stage, loadEnv, tex, clamp, smooth, lerp } from '../three-kit.js';
 
 export const ALLOC = [
-  { name: 'Public launch and liquidity', amt: '8,400,000', pct: 40, color: '#e2c736', metal: 1, rough: 0.25 },
-  { name: 'Community rewards', amt: '4,200,000', pct: 20, color: '#c6c8ca', metal: 1, rough: 0.22 },
-  { name: 'Ecosystem development', amt: '3,150,000', pct: 15, color: '#2a2a2a', metal: 0.6, rough: 0.35 },
-  { name: 'Treasury', amt: '2,100,000', pct: 10, color: '#a8931f', metal: 1, rough: 0.3 },
-  { name: 'Founder and team', amt: '1,050,000', pct: 5, color: '#8d9094', metal: 1, rough: 0.3 },
-  { name: 'Strategic partnerships', amt: '1,050,000', pct: 5, color: '#e9eaeb', metal: 1, rough: 0.18 },
-  { name: 'Reserve', amt: '1,050,000', pct: 5, color: '#151515', metal: 0.5, rough: 0.4 },
+  { name: 'Public launch and liquidity', amt: '400,000,000', pct: 40, color: '#e2c736', metal: 1, rough: 0.25 },
+  { name: 'Community rewards', amt: '200,000,000', pct: 20, color: '#c6c8ca', metal: 1, rough: 0.22 },
+  { name: 'Ecosystem development', amt: '150,000,000', pct: 15, color: '#2a2a2a', metal: 0.6, rough: 0.35 },
+  { name: 'Treasury', amt: '100,000,000', pct: 10, color: '#a8931f', metal: 1, rough: 0.3 },
+  { name: 'Founder and team', amt: '50,000,000', pct: 5, color: '#8d9094', metal: 1, rough: 0.3 },
+  { name: 'Strategic partnerships', amt: '50,000,000', pct: 5, color: '#e9eaeb', metal: 1, rough: 0.18 },
+  { name: 'Reserve', amt: '50,000,000', pct: 5, color: '#151515', metal: 0.5, rough: 0.4 },
 ];
 
 export async function mount(canvas, { reduced } = {}) {

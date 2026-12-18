@@ -1,5 +1,8 @@
 import { mountScene, gsap, ST, RM, icon } from '../site.js';
 import { PAGES } from '../pages-data.js';
+import { mountMarket } from '../market.js';
+
+mountMarket(document.querySelector('[data-market]'));
 
 const hero = document.querySelector('#hero');
 const copy = hero.querySelector('.copy');

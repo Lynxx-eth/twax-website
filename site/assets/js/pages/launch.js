@@ -7,7 +7,7 @@ const ba = document.querySelector('#ba'), rng = document.querySelector('#baRange
 rng.addEventListener('input', () => ba.style.setProperty('--p', rng.value + '%'));
 
 /* wallet cap simulator */
-const CAP = 210000;
+const CAP = 10000000;
 let used = 0;
 const f = document.querySelector('#amtField'), inp = document.querySelector('#amt'), hint = document.querySelector('#hint');
 const usedEl = document.querySelector('#used'), bar = document.querySelector('#usedBar'), log = document.querySelector('#log'), ack = document.querySelector('#ack');
@@ -31,10 +31,10 @@ function add() {
   inp.value = ''; f.classList.remove('has');
   if (used === CAP) {
     setHint('', 'ok');
-    hint.insertAdjacentHTML('beforeend', `<div class="done"><svg class="succ" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 16-17"/></svg>This wallet has reached the 210,000 TWAX cap.</div>`);
+    hint.insertAdjacentHTML('beforeend', `<div class="done"><svg class="succ" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28"/><path d="M20 33l8 8 16-17"/></svg>This wallet has reached the 10,000,000 TWAX cap.</div>`);
     const r = document.querySelector('#add').getBoundingClientRect();
     confetti(r.left + r.width / 2, r.top);
-    toast('Cap reached: 210,000 TWAX');
+    toast('Cap reached: 10,000,000 TWAX');
   } else {
     setHint(`${fmt(CAP - used)} TWAX left under the cap.`, 'ok');
     toast(`Purchase added: ${fmt(n)} TWAX`, 'plus');
