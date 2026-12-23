@@ -173,6 +173,29 @@ ${existsSync(`site/assets/js/pages/${p.id}.js`) ? `<script type="module" src="as
 const EXTRA = [
   { id: '404', file: '404.html', name: 'Page not found', icon: 'x-coin', blurb: '', title: 'Page not found — TWAX', desc: 'This page is not on the TWAX site. Pick another page or flip the coin for a random one.', base: '/', noNext: true },
 ];
+// The private operations dashboard: its own small shell, never linked from the public pages.
+function app(id, title) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>${title}</title>
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/${id}.css">
+</head>
+<body data-page="${id}">
+${readFileSync(`src/${id}.html`, 'utf8')}
+<script type="module" src="assets/js/pages/${id}.js"></script>
+</body>
+</html>
+`;
+}
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 for (const p of [...PAGES, ...EXTRA]) {
   if (only.length && !only.includes(p.id)) continue;
@@ -181,6 +204,7 @@ for (const p of [...PAGES, ...EXTRA]) {
   writeFileSync(`site/${href(p.id)}`, shell(p, readFileSync(src, 'utf8')));
   console.log('built', href(p.id));
 }
+if (!only.length || only.includes('ops')) { writeFileSync('site/ops.html', app('ops', 'TWAX Operations')); console.log('built ops.html'); }
 writeFileSync('site/assets/js/pages-data.js', 'export const PAGES=' + JSON.stringify(PAGES.map(({ id, name, icon, blurb }) => ({ id, name, icon, blurb }))) + ';\n');
 
 // ---- safety checks: fail the build rather than ship something unsafe ----

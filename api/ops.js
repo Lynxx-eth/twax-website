@@ -1,0 +1,359 @@
+// The operations dashboard API: /api/ops?do=<action>
+// Everything except sign-in and first-time setup needs a session, and every action checks the
+// role on the server. There is no action here that can sign, send or spend anything.
+const store = require('./_lib/store');
+const auth = require('./_lib/auth');
+const net = require('./_lib/net');
+const sim = require('./_lib/sim');
+const { randomUUID } = require('node:crypto');
+
+class Refuse extends Error { constructor(code, msg, extra) { super(msg); this.code = code; this.extra = extra; } }
+const need = (ok, code, msg) => { if (!ok) throw new Refuse(code, msg); };
+const DAY = 864e5;
+
+function reply(res, code, obj) {
+  res.statusCode = code;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, private');
+  res.setHeader('Vary', 'Cookie');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.end(JSON.stringify(obj, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
+}
+async function body(req) {
+  need(/^application\/json\b/i.test(req.headers['content-type'] || ''), 415, 'Send JSON.');
+  need(Number(req.headers['content-length'] || 0) <= 16384, 413, 'That request is too large.');
+  let b;
+  try {
+    b = req.body; // Vercel has already read it; reading throws if the JSON is broken
+    if (b === undefined) {
+      let s = '';
+      for await (const ch of req) { s += ch; if (s.length > 16384) throw new Refuse(413, 'That request is too large.'); }
+      b = JSON.parse(s || '{}');
+    }
+  } catch (e) { throw e instanceof Refuse ? e : new Refuse(400, 'That request could not be read.'); }
+  need(b && typeof b === 'object' && !Array.isArray(b), 400, 'That request could not be read.');
+  return b;
+}
+// Blocks requests started by other websites: a header other sites can't send, plus a same-site Origin.
+function sameSite(req) {
+  need(req.headers['x-twax-ops'] === '1', 403, 'This request didn\'t come from the dashboard.');
+  let host = ''; try { host = new URL(req.headers.origin).host; } catch (_) {}
+  need(host && host === req.headers.host, 403, 'This request didn\'t come from the dashboard.');
+}
+const ipOf = (req) => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
+
+/* ---- activity log: saved together with the change it describes ---- */
+const entry = (ctx, act, detail) => JSON.stringify({ id: ctx.rid, at: Date.now(), who: ctx.user?.id || ctx.who || 'system', role: ctx.user?.role || null, act, detail });
+const logCmds = (ctx, act, detail) => {
+  console.log(JSON.stringify({ ops: act, rid: ctx.rid, who: ctx.user?.id || ctx.who || 'system' }));
+  return [['LPUSH', 'activity', entry(ctx, act, detail)], ['LTRIM', 'activity', 0, 4999]];
+};
+const log = (ctx, act, detail) => store.tx(logCmds(ctx, act, detail));
+
+// Sensitive actions ask for a fresh authenticator code, even when already signed in.
+async function freshCode(ctx, code) {
+  need(await store.underLimit(`code:${ctx.user.id}`, 8, 900), 429, 'Too many codes tried. Wait 15 minutes.');
+  if (!(await auth.useCode(ctx.user, code))) { await log(ctx, 'code.wrong', 'A confirmation code was wrong or already used.'); throw new Refuse(400, 'That code is wrong or was already used. Wait for the next one.', { field: 'code' }); }
+}
+const allow = (ctx, what) => need(auth.can(ctx.user, what), 403, 'Your role can\'t do this.');
+
+/* ---- shared reads ---- */
+const getPause = () => store.getObj('pause');
+const getPolicy = () => store.getObj('policy');
+const proposals = async () => Object.values(await store.hashAll('proposals')).filter(Boolean).sort((a, b) => b.at - a.at);
+const withExpiry = (p) => (p.status === 'proposed' && Date.now() - p.at > DAY ? { ...p, status: 'expired' } : p);
+const approvedHistory = (ps) => ps.filter((p) => p.status === 'approved').map((p) => ({ amountXrs: p.sim.amountXrs, at: p.decidedAt }));
+
+async function monitor() {
+  const [chain, pool, treasury] = await Promise.all([net.readChain(), net.readPool(), net.readTreasury()]);
+  const state = net.networkState(chain);
+  let samples = [], open = {}, baseline = null;
+  samples = await store.list('samples', 288);
+  baseline = (await store.getObj('roster'))?.list || null;
+  if (!baseline && chain.roster?.length) { baseline = chain.roster.map((v) => v.address); await store.run('SET', 'roster', JSON.stringify({ list: baseline, at: Date.now() }), 'NX'); }
+  const old = [...samples].reverse().find((s) => s.pool && Date.now() - s.at <= DAY * 1.1);
+  const alerts = net.alertsFor({ chain, state, pool, treasury, baseline, oldPoolXrs: old?.pool });
+  // At most one saved reading every 5 minutes, whoever triggers it.
+  if (await store.run('SET', 'sampled', '1', 'NX', 'EX', 290)) {
+    open = await store.hashAll('alerts');
+    const cmds = [['LPUSH', 'samples', JSON.stringify({ at: Date.now(), state: state.state, height: chain.height, age: chain.blockAgeSec, ms: chain.rpc.ok ? chain.rpc.ms : null, pool: pool.ok ? Number(pool.rx) / 1e9 : null })], ['LTRIM', 'samples', 0, 2015]];
+    const ctx = { who: 'system', rid: randomUUID() };
+    for (const a of alerts) if (!open[a.id]) { open[a.id] = { since: Date.now(), title: a.title }; cmds.push(['HSET', 'alerts', a.id, JSON.stringify(open[a.id])], ...logCmds(ctx, 'alert.start', `${a.title}. ${a.text}`)); }
+    for (const id of Object.keys(open)) if (!alerts.some((a) => a.id === id)) cmds.push(['HDEL', 'alerts', id], ...logCmds(ctx, 'alert.end', `${open[id]?.title || id}: back to normal.`));
+    await store.tx(cmds);
+  } else open = await store.hashAll('alerts');
+  return { chain, pool, treasury, state, samples, alerts: alerts.map((a) => ({ ...a, since: open[a.id]?.since || Date.now() })) };
+}
+const poolView = (p) => ({ ok: p.ok, id: p.id, tokenId: p.tokenId, xrs: p.ok ? Number(p.rx) / 1e9 : null, twax: p.ok ? Number(p.rt) / 1e9 : null, feePct: p.ok ? p.feeBps / 100 : null, priceXrs: p.priceXrs, xrsUsd: p.xrsUsd, at: p.at });
+const treasuryView = (t) => ({ set: t.set, address: t.address || null, xrs: t.xrs == null ? null : Number(t.xrs) / 1e9, twax: t.twax == null ? null : Number(t.twax) / 1e9 });
+
+async function runSim(input) {
+  const amount = sim.parseUnits(input.amountXrs);
+  const [pool, treasury, policy, pause, ps, official] = await Promise.all([net.readPool(), net.readTreasury(), getPolicy(), getPause(), proposals(), amount ? net.officialQuote(amount) : null]);
+  const r = sim.simulate({ amountXrs: input.amountXrs, slippagePct: input.slippagePct, pool, treasury, policy: policy?.rules, paused: !!pause, history: approvedHistory(ps), official });
+  need(!r.error, 400, r.error);
+  return { ...r.result, policyVersion: policy?.version || 0 };
+}
+
+/* ---- creating an account: used by first-time setup and by invites ---- */
+function begin(kind, extra = {}) {
+  const secret = auth.newTotp();
+  return { secret, ticket: auth.seal({ kind, secret, exp: Date.now() + 15 * 60e3, ...extra }, 'enroll') };
+}
+async function finish(b, kind) {
+  const t = auth.open(b.ticket, 'enroll');
+  need(t && t.kind === kind && t.exp > Date.now(), 400, 'This page timed out. Start again.');
+  const id = auth.cleanName(b.username);
+  if (!auth.NAME.test(id)) throw new Refuse(400, 'Use 3 to 32 letters, numbers, dots or dashes for the username.', { field: 'username' });
+  const bad = auth.passwordProblem(b.password, id);
+  if (bad) throw new Refuse(400, bad, { field: 'password' });
+  const step = auth.matchStep(t.secret, b.code);
+  if (!step) throw new Refuse(400, 'That code doesn\'t match. Check that your phone sets its time automatically.', { field: 'code' });
+  return { t, step, make: async (role) => ({ id, role, hash: await auth.hashPassword(b.password), totp: auth.seal(t.secret, 'totp:' + id), ver: 1, createdAt: Date.now() }) };
+}
+
+const GET = {
+  async session(ctx) {
+    const missing = [];
+    if (!store.ready()) missing.push('storage');
+    if (!auth.secretOk()) missing.push('OPS_SECRET');
+    if (missing.length) return { ready: false, missing };
+    const claimed = !!(await store.run('GET', 'claimed'));
+    return { ready: true, needsSetup: !claimed, setupCode: claimed ? undefined : auth.setupOk(), user: ctx.user ? auth.publicUser(ctx.user) : null, env: process.env.VERCEL_ENV || 'local' };
+  },
+  async overview() {
+    const m = await monitor();
+    const prices = await net.readPrices();
+    const { roster, blocks, ...c } = m.chain;
+    return { at: m.chain.at, state: m.state, alerts: m.alerts, chain: { ...c, producers: roster ? { total: roster.length, active: roster.filter((v) => v.recent).length } : null },
+      blocks: blocks.slice(0, 48).map((b) => ({ slot: b.slot, at: b.at, by: roster ? roster.findIndex((v) => v.address === b.by) : -1, tx: b.tx })),
+      pool: poolView(m.pool), prices, history: m.samples.map(({ at, state, ms }) => ({ at, state, ms })), node: { connected: false } };
+  },
+  async validator() {
+    const chain = await net.readChain();
+    return { at: chain.at, twax: await net.twaxValidator(chain), roster: chain.roster, window: chain.blocks.length };
+  },
+  async buybacks() {
+    const [pool, treasury, policy, pause, ps] = await Promise.all([net.readPool(), net.readTreasury(), getPolicy(), getPause(), proposals()]);
+    return { at: Date.now(), pool: poolView(pool), treasury: treasuryView(treasury), policy, pause, fields: sim.POLICY, proposals: ps.slice(0, 50).map(withExpiry), live: false,
+      gate: [
+        { label: 'Token and pool confirmed on Xeris mainnet', done: pool.ok, note: pool.ok ? 'Checked live just now.' : 'The pool can\'t be read right now.' },
+        { label: 'Spending rules saved', done: !!policy, note: policy ? `Version ${policy.version}, saved by ${policy.by}.` : 'Set them below.' },
+        { label: 'Treasury wallet chosen', done: treasury.set, note: treasury.set ? 'Address is set. Ownership still needs proof.' : 'The owner decides which wallet pays.' },
+        { label: 'Two people named: one proposes, one approves', done: Object.values(await store.hashAll('users')).filter((u) => auth.can(u, 'approve')).length >= 2, note: 'Nobody can approve their own buyback.' },
+        { label: 'What happens to bought TWAX', done: false, note: 'Hold, burn or something else. Not decided yet.' },
+        { label: 'Secure signing wallet', done: false, note: 'Not built. The dashboard can\'t spend anything.' },
+      ] };
+  },
+  async activity(ctx) { allow(ctx, 'activity'); return { items: await store.list('activity', 100, Math.min(4900, Math.max(0, Number(ctx.url.searchParams.get('from')) || 0))) }; },
+  async team(ctx) {
+    allow(ctx, 'team');
+    const inv = Object.values(await store.hashAll('invites')).filter((i) => i && i.exp > Date.now());
+    const seen = await store.hashAll('seen');
+    return { users: Object.values(await store.hashAll('users')).filter(Boolean).map((u) => ({ ...auth.publicUser(u), lastSeen: seen[u.id] || null })).sort((a, b) => a.createdAt - b.createdAt), invites: inv.map(({ id, role, exp, by }) => ({ id, role, roleName: auth.ROLES[role].name, exp, by })), roles: Object.entries(auth.ROLES).map(([id, r]) => ({ id, name: r.name })) };
+  },
+};
+
+const OPEN_POST = {
+  async 'setup-start'(ctx, b) {
+    need(await store.underLimit('setup:' + ctx.ip, 6, 900), 429, 'Too many tries. Wait 15 minutes.');
+    need(await store.underLimit('setup:all', 30, 3600), 429, 'Too many tries. Wait an hour.');
+    need(!(await store.run('GET', 'claimed')), 409, 'The dashboard is already set up. Sign in instead.');
+    if (!auth.setupMatches(b.setupCode)) throw new Refuse(400, 'That setup code doesn\'t match the one saved in Vercel.', { field: 'setupCode' });
+    return begin('setup');
+  },
+  async 'setup-finish'(ctx, b, res) {
+    const f = await finish(b, 'setup');
+    const user = await f.make('admin');
+    need(await store.run('SET', 'claimed', user.id, 'NX'), 409, 'The dashboard is already set up. Sign in instead.');
+    ctx.user = user;
+    try { await store.tx([['HSET', 'users', user.id, JSON.stringify(user)], ['SET', `totp:${user.id}:${f.step}`, '1', 'EX', 180], ...logCmds(ctx, 'setup', 'Dashboard set up. First administrator created.')]); } catch (e) { await store.run('DEL', 'claimed').catch(() => {}); throw e; }
+    await auth.startSession(res, user);
+    return { user: auth.publicUser(user) };
+  },
+  async 'invite-start'(ctx, b) {
+    need(await store.underLimit('inv:' + ctx.ip, 20, 900), 429, 'Too many tries. Wait 15 minutes.');
+    const id = auth.sha(String(b.token || '')).slice(0, 24);
+    const inv = JSON.parse((await store.run('HGET', 'invites', id)) || 'null');
+    need(inv && inv.exp > Date.now(), 400, 'This invite has expired or was already used. Ask for a new one.');
+    return { ...begin('invite', { inv: id }), role: auth.ROLES[inv.role].name };
+  },
+  async 'invite-finish'(ctx, b, res) {
+    const f = await finish(b, 'invite');
+    const made = await store.withLock('users', async () => {
+      const inv = JSON.parse((await store.run('HGET', 'invites', f.t.inv)) || 'null');
+      need(inv && inv.exp > Date.now(), 400, 'This invite has expired or was already used. Ask for a new one.');
+      const id = auth.cleanName(b.username);
+      if (await auth.getUser(id)) throw new Refuse(409, 'That username is taken.', { field: 'username' });
+      const user = await f.make(inv.role);
+      ctx.user = user;
+      await store.tx([['HDEL', 'invites', f.t.inv], ['HSET', 'users', id, JSON.stringify(user)], ['SET', `totp:${id}:${f.step}`, '1', 'EX', 180], ...logCmds(ctx, 'team.joined', `${id} joined as ${auth.ROLES[inv.role].name}.`)]);
+      return user;
+    });
+    need(made, 409, 'Someone else is changing the team. Try again.');
+    await auth.startSession(res, made);
+    return { user: auth.publicUser(made) };
+  },
+  async login(ctx, b, res) {
+    const id = auth.cleanName(b.username).slice(0, 64);
+    const okIp = await store.underLimit('login:ip:' + ctx.ip, 20, 900), okPair = await store.underLimit(`login:${id}:${ctx.ip}`, 8, 900), okUser = await store.underLimit('login:u:' + id, 40, 900);
+    need(okIp && okPair && okUser, 429, 'Too many tries. Wait 15 minutes, then try again.');
+    const user = auth.NAME.test(id) ? await auth.getUser(id) : null;
+    const pass = await auth.checkPassword(typeof b.password === 'string' ? b.password.slice(0, 200) : '', user?.hash); // takes the same time for unknown names
+    const good = pass && (await auth.useCode(user, b.code));
+    ctx.who = user ? id : 'unknown';
+    if (!good) { await log(ctx, 'signin.failed', `Failed sign-in${user ? ` for ${id}` : ' with an unknown username'}.`); throw new Refuse(401, 'The username, password or code is wrong. Codes work once, so wait for a new one.'); }
+    ctx.user = user;
+    await auth.endSession(ctx.req, res);
+    await auth.startSession(res, user);
+    await store.tx([['HSET', 'seen', id, String(Date.now())], ...logCmds(ctx, 'signin', 'Signed in.')]);
+    return { user: auth.publicUser(user) };
+  },
+};
+
+// changes one user under a lock, and signs them out everywhere
+const changeUser = async (ctx, id, act, detail, fn) => {
+  const r = await store.withLock('users', async () => {
+    const all = await store.hashAll('users');
+    const u = all[id];
+    need(u, 404, 'That person isn\'t on the team.');
+    const next = fn(u);
+    const admins = Object.values({ ...all, [id]: next }).filter((x) => x?.role === 'admin').length;
+    need(admins >= 1, 409, 'Keep at least one administrator.');
+    await store.tx([next ? ['HSET', 'users', id, JSON.stringify({ ...next, ver: u.ver + 1 })] : ['HDEL', 'users', id], ...logCmds(ctx, act, detail)]);
+    return true;
+  });
+  need(r, 409, 'Someone else is changing the team. Try again.');
+};
+
+const POST = {
+  async logout(ctx, b, res) { await auth.endSession(ctx.req, res); await log(ctx, 'signout', 'Signed out.'); return {}; },
+  async 'logout-all'(ctx, b, res) { await changeUser(ctx, ctx.user.id, 'signout.all', 'Signed out on every device.', (u) => u); await auth.endSession(ctx.req, res); return {}; },
+  async simulate(ctx, b) { return { sim: await runSim(b) }; },
+  async propose(ctx, b) {
+    allow(ctx, 'propose');
+    need(!(await getPause()), 409, 'Buybacks are paused.');
+    need(/^[A-Za-z0-9_-]{8,64}$/.test(b.key || ''), 400, 'That request could not be read.');
+    const note = String(b.note || '').trim().slice(0, 280);
+    // the same tap sent twice makes one proposal
+    const id = auth.newId(6);
+    if (!(await store.run('SET', `idem:${ctx.user.id}:${b.key}`, id, 'NX', 'EX', 86400))) return { id: await store.run('GET', `idem:${ctx.user.id}:${b.key}`), repeated: true };
+    try {
+      const s = await runSim(b); // worked out again here, never taken from the browser
+      need(s.verdict !== 'blocked', 409, 'A rule blocks this buyback. Change the amount or slippage.');
+      need(s.policyVersion > 0, 409, 'Save the spending rules before asking for approval.');
+      const p = { id, at: Date.now(), by: ctx.user.id, status: 'proposed', live: false, note, sim: s, txHash: null };
+      await store.tx([['HSET', 'proposals', id, JSON.stringify(p)], ...logCmds(ctx, 'buyback.proposed', `Simulation ${id}: spend ${s.amountXrs} XRS.`)]);
+      return { id };
+    } catch (e) { await store.run('DEL', `idem:${ctx.user.id}:${b.key}`).catch(() => {}); throw e; }
+  },
+  async decide(ctx, b) {
+    const id = String(b.id || ''), d = b.decision;
+    need(['approve', 'reject', 'cancel'].includes(d), 400, 'That request could not be read.');
+    if (d === 'cancel') allow(ctx, 'propose'); else allow(ctx, 'approve');
+    const read = async () => { const p = JSON.parse((await store.run('HGET', 'proposals', id)) || 'null'); need(p, 404, 'That simulation no longer exists.'); return withExpiry(p); };
+    const p0 = await read();
+    need(p0.status === 'proposed', 409, `This one is already ${p0.status}.`);
+    if (d === 'cancel') need(p0.by === ctx.user.id, 403, 'Only the person who proposed it can cancel it.');
+    else need(p0.by !== ctx.user.id, 403, 'You proposed this, so someone else has to decide.');
+    if (d === 'approve') { need(!(await getPause()), 409, 'Buybacks are paused.'); await freshCode(ctx, b.code); }
+    const ok = await store.withLock('proposals', async () => {
+      const p = await read();
+      need(p.status === 'proposed', 409, `This one is already ${p.status}.`);
+      const next = { ...p, status: { approve: 'approved', reject: 'rejected', cancel: 'cancelled' }[d], decidedBy: ctx.user.id, decidedAt: Date.now() };
+      if (d === 'approve') {
+        const s = await runSim(p.sim); // prices and limits may have changed since it was proposed
+        need(s.verdict !== 'blocked', 409, 'The market or the limits changed, and a rule now blocks this. Ask for a new simulation.');
+        need(Number(s.twaxOut) >= Number(p.sim.minTwaxOut), 409, 'The price moved past the slippage limit. Ask for a new simulation.');
+        next.simAtApproval = s;
+      }
+      await store.tx([['HSET', 'proposals', id, JSON.stringify(next)], ...logCmds(ctx, `buyback.${next.status}`, `Simulation ${id}: ${next.status}. No money moved.`)]);
+      return true;
+    });
+    need(ok, 409, 'Someone else is deciding right now. Try again.');
+    return {};
+  },
+  async policy(ctx, b) {
+    allow(ctx, 'policy');
+    const r = sim.cleanPolicy(b.rules);
+    need(!r.error, 400, r.error);
+    await freshCode(ctx, b.code);
+    const ok = await store.withLock('policy', async () => {
+      const old = await getPolicy();
+      const changed = Object.keys(r.policy).filter((k) => String(old?.rules?.[k]) !== String(r.policy[k])).map((k) => `${sim.POLICY[k].label}: ${r.policy[k]} ${sim.POLICY[k].unit}`);
+      need(changed.length, 400, 'Nothing changed.');
+      const next = { version: (old?.version || 0) + 1, rules: r.policy, by: ctx.user.id, at: Date.now() };
+      await store.tx([['SET', 'policy', JSON.stringify(next)], ...logCmds(ctx, 'policy.saved', `Rules version ${next.version}. ${changed.join('; ')}.`)]);
+      return true;
+    });
+    need(ok, 409, 'Someone else is changing the rules. Try again.');
+    return {};
+  },
+  async pause(ctx, b) {
+    allow(ctx, 'pause'); // pausing is instant: no code, so nobody loses time in an emergency
+    const why = String(b.why || '').trim().slice(0, 200);
+    await store.tx([['SET', 'pause', JSON.stringify({ by: ctx.user.id, at: Date.now(), why })], ...logCmds(ctx, 'pause', `Buybacks paused.${why ? ` Reason: ${why}` : ''}`)]);
+    return {};
+  },
+  async resume(ctx, b) { allow(ctx, 'resume'); await freshCode(ctx, b.code); await store.tx([['DEL', 'pause'], ...logCmds(ctx, 'resume', 'Buybacks no longer paused.')]); return {}; },
+  async invite(ctx, b) {
+    allow(ctx, 'team');
+    need(Object.hasOwn(auth.ROLES, String(b.role)), 400, 'Pick a role.');
+    await freshCode(ctx, b.code);
+    const token = auth.newId(24), id = auth.sha(token).slice(0, 24);
+    await store.tx([['HSET', 'invites', id, JSON.stringify({ id, role: b.role, by: ctx.user.id, exp: Date.now() + 2 * DAY })], ...logCmds(ctx, 'team.invited', `Invite made for a ${auth.ROLES[b.role].name}.`)]);
+    return { token };
+  },
+  async uninvite(ctx, b) { allow(ctx, 'team'); await store.tx([['HDEL', 'invites', String(b.id || '')], ...logCmds(ctx, 'team.uninvited', 'An invite was cancelled.')]); return {}; },
+  async role(ctx, b) {
+    allow(ctx, 'team');
+    need(Object.hasOwn(auth.ROLES, String(b.role)), 400, 'Pick a role.');
+    need(b.id !== ctx.user.id, 409, 'You can\'t change your own role.');
+    await freshCode(ctx, b.code);
+    await changeUser(ctx, String(b.id), 'team.role', `${b.id} is now ${auth.ROLES[b.role].name}.`, (u) => ({ ...u, role: b.role }));
+    return {};
+  },
+  async remove(ctx, b) {
+    allow(ctx, 'team');
+    need(b.id !== ctx.user.id, 409, 'You can\'t remove yourself.');
+    await freshCode(ctx, b.code);
+    await changeUser(ctx, String(b.id), 'team.removed', `${b.id} was removed.`, () => null);
+    return {};
+  },
+};
+
+module.exports = async (req, res) => {
+  const ctx = { req, rid: randomUUID(), ip: ipOf(req), url: new URL(req.url, 'http://x'), user: null };
+  res.setHeader('X-Request-Id', ctx.rid);
+  const act = ctx.url.searchParams.get('do') || '';
+  try {
+    // An outside scheduler can trigger a check with the CRON_SECRET. It gets no data back.
+    if (act === 'tick' && req.method === 'GET') {
+      const s = process.env.CRON_SECRET || '';
+      need(s.length >= 16 && auth.same(req.headers.authorization || '', `Bearer ${s}`), 401, 'Not allowed.');
+      const m = await monitor();
+      return reply(res, 200, { ok: true, state: m.state.state, alerts: m.alerts.length });
+    }
+    if (req.method === 'GET') {
+      need(Object.hasOwn(GET, act), 404, 'No such page.');
+      const live = store.ready() && auth.secretOk();
+      if (live) ctx.user = await auth.currentUser(req, ctx.url.searchParams.get('auto') !== '1'); // automatic refreshes don't count as activity
+      if (act !== 'session') { need(live, 503, 'The dashboard isn\'t set up yet.'); need(ctx.user, 401, 'Sign in to continue.'); need(await store.underLimit('get:' + ctx.user.id, 240, 60), 429, 'Too many requests. Wait a minute.'); }
+      return reply(res, 200, { ok: true, ...(await GET[act](ctx)) });
+    }
+    need(req.method === 'POST', 405, 'Use GET or POST.');
+    need(Object.hasOwn(POST, act) || Object.hasOwn(OPEN_POST, act), 404, 'No such action.');
+    sameSite(req);
+    need(store.ready() && auth.secretOk(), 503, 'The dashboard isn\'t set up yet.');
+    const b = await body(req);
+    if (Object.hasOwn(OPEN_POST, act)) return reply(res, 200, { ok: true, ...(await OPEN_POST[act](ctx, b, res)) });
+    ctx.user = await auth.currentUser(req);
+    need(ctx.user, 401, 'Sign in to continue.');
+    need(await store.underLimit('post:' + ctx.user.id, 60, 60), 429, 'Too many requests. Wait a minute.');
+    return reply(res, 200, { ok: true, ...(await POST[act](ctx, b, res)) });
+  } catch (e) {
+    if (e instanceof Refuse) return reply(res, e.code, { ok: false, error: e.message, ...(e.extra || {}) });
+    console.error(JSON.stringify({ ops: 'error', do: act.slice(0, 20), rid: ctx.rid, kind: e.name, msg: e instanceof store.StoreError ? e.message : String(e.stack || e).slice(0, 400) }));
+    return reply(res, e instanceof store.StoreError ? 503 : 500, { ok: false, error: e instanceof store.StoreError ? 'The dashboard\'s storage isn\'t answering. Nothing was changed. Try again shortly.' : 'Something went wrong. Nothing was confirmed.', rid: ctx.rid });
+  }
+};

@@ -35,7 +35,8 @@ Files in `site/*.html` are generated. Change `src/` or `build.mjs` and run `node
 | Launchpad coin | `twax-0mjttf5aik` |
 | Name / symbol | Together We Are ※eris / TWAX |
 | Max supply | 1,000,000,000 (9 decimals), minting managed by the Xeris Launchpad |
-| Minted | about 504.6 million on 18 Dec 2026 (the site shows the live figure) |
+| Minted | all 1,000,000,000 (launchpad sale finished, checked 23 Dec 2026) |
+| Trading pool | `lp_twax-0mjttf5aik_xrs_pool` (TWAX/XRS) |
 | Look-alike to warn about | `lp_twax-15xqcbru2s` (also uses the symbol TWAX) |
 
 ## Live market data
@@ -43,7 +44,7 @@ Files in `site/*.html` are generated. Change `src/` or `build.mjs` and run `node
 `api/market.js` (a Vercel function) reads the official node at `https://mainnetrpc.xerisweb.com`:
 - TWAX supply from `/tokens`, matched by token ID, symbol and name
 - XRS in US dollars from the `xrs-xusdc-mainnet-v1` pool reserves
-- the TWAX price from the launchpad quote, or from the launchpad curve reserves
+- the TWAX price from its TWAX/XRS pool reserves (the launchpad routes are only a fallback)
 
 If a value can't be read it is returned as `null` and the page says so. Nothing is estimated or invented. `site/assets/js/market.js` shows the panel on the home and buy pages, refreshes every 30 seconds and draws the live chart from prices this browser has seen. Settings can be overridden with the variables in `.env.example`.
 
@@ -67,6 +68,10 @@ TWAX_ALLOW_LOCAL_NODE=1 XERIS_MAINNET_RPC=http://127.0.0.1:8799 npm run dev
 ```
 
 Never set `TWAX_ALLOW_LOCAL_NODE` on Vercel.
+
+## Operations dashboard
+
+The private dashboard at `/ops` is described in [docs/OPERATIONS.md](docs/OPERATIONS.md). Run `npm test` before every push.
 
 ## White paper
 

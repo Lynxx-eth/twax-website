@@ -1,20 +1,21 @@
 // Server helpers for reading the official Xeris mainnet node (read-only).
 const DEFAULT_RPC = 'https://mainnetrpc.xerisweb.com';
 // only an https address on xerisweb.com is accepted, so a bad setting can't point the site at a fake node
-function rpcFromEnv(v) {
+function guardHost(v, fallback, name) {
+  if (!v) return fallback;
   try {
     const u = new URL(v);
     if (u.protocol === 'https:' && (u.hostname === 'xerisweb.com' || u.hostname.endsWith('.xerisweb.com'))) return u.origin;
     // a local test node, only when explicitly allowed (never set TWAX_ALLOW_LOCAL_NODE on Vercel)
-    if (process.env.TWAX_ALLOW_LOCAL_NODE === '1' && ['localhost', '127.0.0.1'].includes(u.hostname)) return u.origin;
+    if (process.env.TWAX_ALLOW_LOCAL_NODE === '1' && !process.env.VERCEL && ['localhost', '127.0.0.1'].includes(u.hostname)) return u.origin;
   } catch (_) {}
-  if (v) console.warn('XERIS_MAINNET_RPC ignored: it must be an https address on xerisweb.com');
-  return DEFAULT_RPC;
+  console.warn(`${name} ignored: it must be an https address on xerisweb.com`);
+  return fallback;
 }
 const ID = /^[a-z0-9_-]{3,64}$/i;
 const safeId = (v, d) => (v && ID.test(v) ? v : d);
 const ENV = {
-  rpc: process.env.XERIS_MAINNET_RPC ? rpcFromEnv(process.env.XERIS_MAINNET_RPC) : DEFAULT_RPC,
+  rpc: guardHost(process.env.XERIS_MAINNET_RPC, DEFAULT_RPC, 'XERIS_MAINNET_RPC'),
   tokenId: safeId(process.env.TWAX_TOKEN_ID, 'lp_twax-0mjttf5aik'),
   launchpadId: safeId(process.env.TWAX_LAUNCHPAD_ID, 'twax-0mjttf5aik'),
   xrsPool: safeId(process.env.XRS_USD_POOL, 'xrs-xusdc-mainnet-v1'),
@@ -96,4 +97,4 @@ async function probe(path) {
   } catch (e) { return { path, status: 0, error: e.name }; } finally { clearTimeout(t); }
 }
 
-module.exports = { ENV, getJSON, getTokens, probe, send, list, unwrap, num, pick, findNum };
+module.exports = { ENV, guardHost, getJSON, getTokens, probe, send, list, unwrap, num, pick, findNum };
