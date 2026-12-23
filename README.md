@@ -71,11 +71,11 @@ Never set `TWAX_ALLOW_LOCAL_NODE` on Vercel.
 
 ## Operations dashboard
 
-The private dashboard at `/ops` is described in [docs/OPERATIONS.md](docs/OPERATIONS.md). Run `npm test` before every push.
+The private dashboard at `/ops` is described in [docs/OPERATIONS.md](docs/OPERATIONS.md). See also [where the project stands](docs/STATUS.md), [security](docs/SECURITY.md) and [running a node](docs/NODE.md). Run `npm test` before every push.
 
 ## White paper
 
-The web edition in `src/whitepaper.html` is the source of truth. After editing it, run `npm run pdf` (needs `pip install reportlab`) to rebuild `site/assets/docs/TWAX-Protocol-White-Paper-v2.1.pdf`, so the PDF always matches. Version 2.1 labels every feature Live, Planned or Retired. When a planned feature goes live, update its label in the paper, remove the `notice` for that page in `build.mjs`, and rebuild.
+The web edition in `src/whitepaper.html` is the source of truth. After editing it, run `npm run pdf` (needs `pip install reportlab`) to rebuild `site/assets/docs/TWAX-Protocol-White-Paper-v2.2.pdf`, so the PDF always matches. Version 2.2 labels every feature Live, Planned or Retired. When a planned feature goes live, update its label in the paper, remove the `notice` for that page in `build.mjs`, and rebuild.
 
 ## Security
 

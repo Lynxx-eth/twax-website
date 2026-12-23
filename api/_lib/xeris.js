@@ -19,6 +19,8 @@ const ENV = {
   tokenId: safeId(process.env.TWAX_TOKEN_ID, 'lp_twax-0mjttf5aik'),
   launchpadId: safeId(process.env.TWAX_LAUNCHPAD_ID, 'twax-0mjttf5aik'),
   xrsPool: safeId(process.env.XRS_USD_POOL, 'xrs-xusdc-mainnet-v1'),
+  // the wallet that launched TWAX, left out of giveaways
+  creator: '7DxiQGJWerDKtvzAuqtdCvrVXU6UhhNuoBmba96EBnTC',
   // the TWAX/XRS DEX pool the chain opened when the launchpad sale finished
   twaxPool: safeId(process.env.TWAX_XRS_POOL, 'lp_twax-0mjttf5aik_xrs_pool'),
 };

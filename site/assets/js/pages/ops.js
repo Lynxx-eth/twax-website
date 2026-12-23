@@ -15,8 +15,12 @@ function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v, c = '']) => `<div><dt>${k}</dt><dd class="${v == null ? 'na' : c}">${v ?? 'Not available'}</dd></div>`).join('')}</dl>`;
 function toast(msg, i = 'confirm-circle') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${ic(i)}<span>${esc(msg)}</span>`; $('#toasts').append(t); setTimeout(() => t.remove(), 3600); }
 
-let user = null, timer = null, lastTop = 0, simState = { amountXrs: '', slippagePct: '1' }, simResult = null, data = null, run = 0;
+let user = null, timer = null, lastTop = 0, simState = { kind: 'buyback', amountXrs: '', slippagePct: '1', after: 'later', amountTwax: '', mode: 'share', minHold: '' }, simResult = null, data = null, run = 0;
 const can = (w) => !!user?.can.includes(w);
+const EXP = 'https://explorer.xerisweb.com';
+const out = (path, text) => `<a class="xl" href="${EXP}${path}?network=mainnet" target="_blank" rel="noopener noreferrer">${text}${ic('external-link')}</a>`;
+const AFTER = { later: 'Decide later', hold: 'Hold', burn: 'Burn', give: 'Give away' };
+const chips = (name, opts, cur) => `<div class="chips" role="group" aria-label="${name}">${(Array.isArray(opts) ? opts : Object.entries(opts)).map(([v, t]) => `<button type="button" data-set="${name}" data-v="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
 
 /* ---------------- talking to the server ---------------- */
 class ApiError extends Error { constructor(m, j, s) { super(m); this.field = j?.field; this.status = s; } }
@@ -100,7 +104,7 @@ function account(s, act, role) {
 }
 
 /* ---------------- frame ---------------- */
-const PAGES = { overview: ['Overview', 'speedometer-loop'], validator: ['Validator', 'x-cube'], buybacks: ['Buybacks', 'x-coin'], activity: ['Activity', 'document-list', 'activity'], team: ['Team', 'account', 'team'] };
+const PAGES = { overview: ['Overview', 'speedometer-loop'], validator: ['Validator', 'x-cube'], buybacks: ['Treasury', 'x-coin'], activity: ['Activity', 'document-list', 'activity'], team: ['Team', 'account', 'team'] };
 const page = () => { const p = location.hash.slice(1); return PAGES[p] && (!PAGES[p][2] || can(PAGES[p][2])) ? p : 'overview'; };
 function enter() {
   document.body.classList.remove('gated'); bar.hidden = false; tabs.hidden = false;
@@ -143,50 +147,72 @@ function line(pts) {
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="TWAX price from ${sig(v[0])} to ${sig(v[v.length - 1])} XRS. Low ${sig(Math.min(...v))}, high ${sig(Math.max(...v))}."><path d="${d}L${w},${h}L0,${h}Z" fill="rgba(226,199,54,.12)"/><path d="${d}" fill="none" stroke="#e2c736" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg><div class="chart-x"><span>${time(t0)}</span><span>Low ${sig(Math.min(...v))}, high ${sig(Math.max(...v))}</span></div>`;
 }
+let tradesHtml = '', tradesAt = 0;
+async function loadTrades() {
+  tradesAt = Date.now();
+  try {
+    const d = await api('trades', undefined, '&auto=1');
+    tradesHtml = !d.known ? '<p class="empty">The trade list can\'t be read right now.</p>' : `<ul class="trd">${d.trades.map((t) => `<li class="${t.side || 'na'}"><div><b>${t.side === 'buy' ? 'Buy' : t.side === 'sell' ? 'Sell' : 'Pool activity'}</b><p>${t.side === 'buy' ? `Paid ${nf(t.paid, 2)} XRS for at least ${nf(t.atLeast)} TWAX` : t.side === 'sell' ? `Sold ${nf(t.paid)} TWAX for at least ${nf(t.atLeast, 2)} XRS` : 'Details not available'}</p><small>${esc(short(t.who))}, ${t.at ? time(t.at) : `block ${nf(t.slot)}`}</small></div>${out(`/tx/${encodeURIComponent(t.sig)}`, 'View')}</li>`).join('')}</ul>${d.total ? `<p class="when">${nf(d.total)} pool transactions in total, from the Xeris explorer.</p>` : ''}`;
+  } catch (e) { tradesHtml = `<p class="empty">${esc(e.message)}</p>`; }
+  const el = $('#tr'); if (el) el.innerHTML = tradesHtml;
+}
 const DRAW = {
   overview(d) {
     const c = d.chain, top = d.blocks[0]?.slot || 0, prev = lastTop; lastTop = top;
     view.innerHTML = `<p class="muted">Xeris mainnet</p><h1 class="stw st-${esc(d.state.state)}">${d.state.state[0] + d.state.state.slice(1).toLowerCase()}</h1><p class="why">${esc(d.state.why)}</p><p class="when">Checked at ${clock(d.at)}. Updates every 10 seconds.</p>
     ${d.blocks.length ? `<div class="strip" role="img" aria-label="The last ${d.blocks.length} blocks, coloured by producer">${[...d.blocks].reverse().map((b) => `<i class="p${b.by}${b.tx ? ' tx' : ''}${prev && b.slot > prev ? ' new' : ''}"></i>`).join('')}</div>
     <div class="strip-k"><span><b class="p0"></b>Producer 1</span><span><b class="p1"></b>Producer 2</span><span><b class="p2"></b>Producer 3</span><span>Tall bars hold transactions</span></div>` : ''}
-    <section class="os"><h2>${d.alerts.length ? 'Needs attention' : 'Alerts'}</h2><ul class="al">${d.alerts.map((a) => `<li class="${a.level}">${ic('alert-circle')}<div><b>${esc(a.title)}</b><p>${esc(a.text)} Since ${time(a.since)}.</p></div></li>`).join('') || `<li class="none">${ic('confirm-circle')}<div><b>Nothing to report</b><p>Every check passed.</p></div></li>`}</ul></section>
+    <section class="os"><h2>${d.alerts.length ? 'Needs attention' : 'Alerts'}</h2><ul class="al">${d.alerts.map((a) => `<li class="${a.level}">${ic('alert-circle')}<div><b>${esc(a.title)}</b><p>${esc(a.text)} Since ${time(a.since)}.</p></div></li>`).join('') || `<li class="none">${ic('confirm-circle')}<div><b>Nothing to report</b><p>Every check passed.</p></div></li>`}</ul>
+      ${kv([['Automatic checks', d.watch.lastTick ? ago(d.watch.lastTick) : 'Only while this page is open', 't'], ['Alerts to Telegram', d.watch.telegram ? 'On' : 'Not set up', 't']])}${can('team') && d.watch.telegram ? '<div class="acts"><button class="btn btn-ghost" id="tg">Send a test alert</button></div>' : ''}</section>
     <section class="os cols"><div><h2>Network</h2>${kv([['Block height', nf(c.height), 'big'], ['Last block', c.blockAgeSec == null ? null : `${nf(c.blockAgeSec)} s ago`], ['Time per block', c.blockTimeSec ? `${c.blockTimeSec.toFixed(1)} s` : null], ['Producers active', c.producers ? `${c.producers.active} of ${c.producers.total}` : null], ['Server response', c.rpc.ok ? `${nf(c.rpc.ms)} ms` : null], ['XRS staked', nf(c.stakedXrs)], ['Transactions so far', nf(c.totalTx)]])}</div>
     <div><h2>TWAX market</h2>${line(d.prices)}${kv(poolRows(d.pool))}</div></section>
+    <section class="os"><h2>Latest TWAX trades</h2><div id="tr">${tradesHtml || '<p class="empty">Loading trades</p>'}</div></section>
     <section class="os"><h2>TWAX node server</h2><p class="empty">No server is connected, so processor, memory, disk and uptime are not available. They appear here once Xeris approves a TWAX validator and its server is running.</p><div class="acts"><a class="btn btn-ghost" href="#validator">See validator status</a></div></section>`;
+    $('#tg')?.addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; try { await api('test-alert', {}); toast('Sent. Check Telegram.'); } catch (x) { toast(x.message, 'alert-circle'); } b.disabled = false; });
+    if (Date.now() - tradesAt > 30000) loadTrades();
   },
   validator(d) {
     const word = { yes: 'Yes', no: 'No', unknown: 'Unknown', none: 'Not set up' };
-    const ask = 'Hi, I run TWAX (lp_twax-0mjttf5aik) on Xeris mainnet. Can TWAX be added to the mainnet producer list? If yes:\n1. When, and what is the process?\n2. How much XRS must we stake?\n3. Which node version should we run?\n4. What server do you need (CPU, RAM, disk, bandwidth)?\n5. Can we first run a testnet validator, and can you send us the 1,000 testnet XRS for it?';
+    const ask = 'Hi, I run TWAX (lp_twax-0mjttf5aik) on Xeris mainnet. Can TWAX be added to the mainnet producer list? If yes:\n1. When, and what is the process?\n2. How much XRS must we stake?\n3. Which node version should we run?\n4. What server do you need (CPU, RAM, disk, bandwidth)?\n5. Can we first run a testnet validator, and can you send us the 1,000 testnet XRS for it?\n6. Your docs link the node source at github.com/ZZachWWins/xeriscointestnet, but it isn\'t public. Can you give us access, or tell us which release to use?\n7. What did "52 GB" refer to: disk, RAM or something else?';
     view.innerHTML = `<p class="muted">TWAX validator</p><h1>${esc(d.twax.headline)}</h1><p class="why">${d.twax.address ? `<code>${esc(d.twax.address)}</code>` : 'Xeris mainnet is limited to a fixed list of producers for now. TWAX needs to be added by Xeris.'}</p><p class="when">Checked at ${clock(d.at)}.</p>
     <ol class="lad">${d.twax.steps.map((s, i) => `<li class="${s.state}"><span class="pin">${s.state === 'yes' ? ic('confirm') : i + 1}</span><div><b>${esc(s.label)}</b><p>${esc(s.evidence)}</p></div><span class="v">${word[s.state]}</span></li>`).join('')}</ol>
-    <section class="os cols"><div><h2>Who makes blocks now</h2>${d.roster ? `<div class="pr">${d.roster.map((v, i) => `<div><div class="a"><code>${esc(short(v.address))}</code><span class="n">${nf(v.stakeXrs)} XRS</span></div><div class="m"><i class="p${i % 3}" style="width:${Math.min(100, d.window ? (v.recent / d.window) * 100 : 0)}%"></i></div><small>${v.recent} of the last ${d.window} blocks. ${nf(v.blocks)} in total.</small></div>`).join('')}</div>` : '<p class="empty">The producer list can\'t be read right now.</p>'}</div>
+    <section class="os cols"><div><h2>Who makes blocks now</h2>${d.roster ? `<div class="pr">${d.roster.map((v, i) => `<div><div class="a"><code>${esc(short(v.address))}</code><span class="n">${nf(v.stakeXrs)} XRS</span></div><div class="m"><i class="p${i % 3}" style="width:${Math.min(100, d.window ? (v.recent / d.window) * 100 : 0)}%"></i></div><small>${v.recent} of the last ${d.window} blocks. ${nf(v.blocks)} in total.</small></div>`).join('')}</div>` : '<p class="empty">The producer list can\'t be read right now.</p>'}<div class="acts">${out('/validators', 'See them on the Xeris explorer')}</div></div>
     <div><h2>Message for Xeris</h2><div class="say">${esc(ask)}</div><div class="acts"><button class="btn btn-gold" data-copy="${esc(ask)}">Copy message</button></div></div></section>`;
   },
   buybacks(d) {
     const p = d.policy, t = d.treasury;
-    view.innerHTML = `<p class="muted">Buybacks</p><h1>Try a buyback</h1><p class="why">See what a buyback would cost and get, using the live pool.</p>
-    ${d.pause ? `<div class="only stop">${ic('x-lock')}<div><b>Buybacks are paused</b><p>By ${esc(d.pause.by)}, ${time(d.pause.at)}.${d.pause.why ? ` ${esc(d.pause.why)}` : ''}</p></div></div>` : ''}
-    <div class="only">${ic('security')}<div><b>Simulation only</b><p>Nothing on this page can spend money or sign a transaction.</p></div></div>
-    <section class="os cols"><form class="f" id="sim">${field('XRS to spend', 'amountXrs', { cls: 'n', value: simState.amountXrs, attrs: 'inputmode="decimal" autocomplete="off" placeholder="1,000"', after: '<span>XRS</span>' })}
-      <div><span class="lab">Slippage you\'d accept</span><div class="chips" role="group" aria-label="Slippage">${['0.5', '1', '2', '3'].map((x) => `<button type="button" data-s="${x}" aria-pressed="${simState.slippagePct === x}">${x}%</button>`).join('')}</div><p class="help">If the price moves more than this, the buyback would be cancelled.</p></div>
-      <button class="btn btn-gold wide" type="submit">Run simulation</button></form><div id="out">${simResult ? result(simResult) : '<p class="empty">Enter an amount to see the TWAX you\'d get, the price impact and which rules pass.</p>'}</div></section>
+    const k = simState.kind, H = { buyback: ['Try a buyback', 'See what a buyback would cost and get, using the live pool.'], burn: ['Try a burn', 'See what destroying TWAX would do to the supply. A real burn can never be undone.'], give: ['Try a giveaway', 'See who would get TWAX and how much, using the live holder list.'] }[k];
+    const twax = field(k === 'burn' ? 'TWAX to burn' : 'TWAX to give away', 'amountTwax', { cls: 'n', value: simState.amountTwax, attrs: 'inputmode="decimal" autocomplete="off" placeholder="100,000"', after: '<span>TWAX</span>' });
+    const F = {
+      buyback: () => `${field('XRS to spend', 'amountXrs', { cls: 'n', value: simState.amountXrs, attrs: 'inputmode="decimal" autocomplete="off" placeholder="1,000"', after: '<span>XRS</span>' })}
+      <div><span class="lab">Slippage you'd accept</span>${chips('slippagePct', ['0.5', '1', '2', '3'].map((x) => [x, `${x}%`]), simState.slippagePct)}<p class="help">If the price moves more than this, the buyback would be cancelled.</p></div>
+      <div><span class="lab">Then do this with the TWAX</span>${chips('after', AFTER, simState.after)}</div>`,
+      burn: () => twax,
+      give: () => `${twax}<div><span class="lab">How to split it</span>${chips('mode', { share: 'By how much they hold', equal: 'Same for everyone' }, simState.mode)}</div>
+      ${field('Smallest holding that counts (optional)', 'minHold', { cls: 'n', optional: true, value: simState.minHold, attrs: 'inputmode="decimal" autocomplete="off" placeholder="0"', after: '<span>TWAX</span>', help: 'Leaves out wallets holding less than this.' })}`,
+    }[k]();
+    view.innerHTML = `<div class="seg" role="group" aria-label="What to practise">${Object.entries({ buyback: 'Buy back', burn: 'Burn', give: 'Give away' }).map(([v, t]) => `<button type="button" data-kind="${v}" aria-pressed="${k === v}">${t}</button>`).join('')}</div><h1>${H[0]}</h1><p class="why">${H[1]}</p>
+    ${d.pause ? `<div class="only stop">${ic('x-lock')}<div><b>Everything is paused</b><p>By ${esc(d.pause.by)}, ${time(d.pause.at)}.${d.pause.why ? ` ${esc(d.pause.why)}` : ''}</p></div></div>` : ''}
+    <div class="only">${ic('security')}<div><b>Practice only</b><p>Nothing on this page can spend, burn or send anything.</p></div></div>
+    <section class="os cols"><form class="f" id="sim">${F}<button class="btn btn-gold wide" type="submit">Run simulation</button></form><div id="out">${simResult ? result(simResult) : '<p class="empty">Enter an amount to see the result and which rules pass.</p>'}</div></section>
     <section class="os"><h2>Approvals</h2><div class="q">${d.proposals.map(proposal).join('') || '<p class="empty">No simulations sent for approval yet.</p>'}</div></section>
-    <section class="os cols"><div><h2>Spending rules</h2>${p ? kv(Object.entries(d.fields).map(([k, f]) => [esc(f.label), `${f.unit === 'XRS' ? nf(p.rules[k], 9) : esc(p.rules[k])}${f.unit === '%' ? '%' : ' ' + f.unit}`])) + `<p class="when">Version ${p.version}, saved by ${esc(p.by)}, ${time(p.at)}.</p>` : '<p class="empty">No rules saved yet. Agree the limits with the owner, then save them here. Approvals stay locked until then.</p>'}${can('policy') ? `<div class="acts"><button class="btn btn-ghost" id="rules">${p ? 'Change rules' : 'Set rules'}</button></div>` : ''}</div>
+    <section class="os cols"><div><h2>Spending rules</h2>${p ? kv(Object.entries(d.fields).map(([k, f]) => [esc(f.label), p.rules[k] == null ? null : `${/XRS|TWAX/.test(f.unit) ? nf(p.rules[k], 9) : esc(p.rules[k])}${f.unit === '%' ? '%' : ' ' + f.unit}`])) + `<p class="when">Version ${p.version}, saved by ${esc(p.by)}, ${time(p.at)}.</p>` : '<p class="empty">No rules saved yet. Load the starter limits to practise now. The owner can change them later. Approvals stay locked until rules are saved.</p>'}${can('policy') ? `<div class="acts"><button class="btn btn-ghost" id="rules">${p ? 'Change rules' : 'Set rules'}</button></div>` : ''}</div>
       <div><h2>Treasury and pool</h2>${kv([['Treasury wallet', t.set ? `<code>${esc(short(t.address))}</code>` : 'Not set', t.set ? '' : 't'], ['Treasury XRS', t.set ? nf(t.xrs, 2) : null], ['Treasury TWAX', t.set ? nf(t.twax) : null], ...poolRows(d.pool)])}</div></section>
     <section class="os"><h2>Before real buybacks can start</h2><ul class="ck">${d.gate.map((g) => `<li class="${g.done ? 'pass' : 'unknown'}">${ic(g.done ? 'confirm-circle' : 'minus')}<div><b>${esc(g.label)}</b><p>${esc(g.note)}</p></div></li>`).join('')}</ul></section>
-    ${can('pause') || can('resume') ? `<section class="os"><h2>Emergency pause</h2><p class="empty">${d.pause ? 'Nobody can propose or approve while this is on.' : 'Stops all proposals and approvals straight away.'}</p><div class="acts">${d.pause ? (can('resume') ? '<button class="btn btn-gold" id="resume">Resume buybacks</button>' : '') : can('pause') ? '<button class="btn btn-red" id="pause">Pause buybacks</button>' : ''}</div></section>` : ''}`;
+    ${can('pause') || can('resume') ? `<section class="os"><h2>Emergency pause</h2><p class="empty">${d.pause ? 'Nobody can propose or approve while this is on.' : 'Stops all proposals and approvals straight away.'}</p><div class="acts">${d.pause ? (can('resume') ? '<button class="btn btn-gold" id="resume">Resume</button>' : '') : can('pause') ? '<button class="btn btn-red" id="pause">Pause everything</button>' : ''}</div></section>` : ''}`;
+    view.querySelectorAll('[data-kind]').forEach((x) => x.addEventListener('click', () => { simState.kind = x.dataset.kind; simResult = null; DRAW.buybacks(d); $(`[data-kind="${simState.kind}"]`).focus({ preventScroll: true }); }));
     const f = $('#sim');
-    f.elements.amountXrs.addEventListener('input', (e) => { simState.amountXrs = e.target.value; stale(); });
-    f.querySelectorAll('[data-s]').forEach((b) => b.addEventListener('click', () => { simState.slippagePct = b.dataset.s; f.querySelectorAll('[data-s]').forEach((x) => x.setAttribute('aria-pressed', x === b)); stale(); }));
+    f.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => { simState[i.name] = i.value; stale(); }));
+    f.querySelectorAll('[data-set]').forEach((x) => x.addEventListener('click', () => { simState[x.dataset.set] = x.dataset.v; f.querySelectorAll(`[data-set="${x.dataset.set}"]`).forEach((y) => y.setAttribute('aria-pressed', y === x)); stale(); }));
     onForm(f, async () => { simResult = (await api('simulate', simState)).sim; simState.key = crypto.randomUUID(); $('#out').innerHTML = result(simResult); bindOut(); if (innerWidth < 900) $('#out').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
     bindOut();
-    $('#rules')?.addEventListener('click', () => confirmCode({ title: 'Spending rules', text: 'Agree these with the owner first. Every change is logged.', button: 'Save rules', extra: Object.entries(d.fields).map(([k, x]) => field(esc(x.label), k, { cls: 'n', value: p?.rules[k] ?? '', attrs: 'inputmode="decimal" autocomplete="off"', after: `<span>${x.unit}</span>` })).join('') }, async (v) => { const { code, ...rules } = v; await api('policy', { rules, code }); toast('Rules saved'); simResult = null; load('buybacks'); }));
-    $('#pause')?.addEventListener('click', () => { sheet(`<form class="f"><h2 id="dlg-t">Pause buybacks?</h2><p>This takes effect straight away for everyone.</p>${field('Reason (optional)', 'why', { optional: true, attrs: 'maxlength="200"' })}<button class="btn btn-red wide" type="submit">Pause now</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`); onForm($('form', dlg), async (v) => { await api('pause', v); dlg.close(); toast('Buybacks paused', 'x-lock'); simResult = null; load('buybacks'); }); });
-    $('#resume')?.addEventListener('click', () => confirmCode({ title: 'Resume buybacks?', text: 'Check that the reason for the pause is fixed.', button: 'Resume' }, async (v) => { await api('resume', v); toast('Buybacks resumed'); load('buybacks'); }));
+    $('#rules')?.addEventListener('click', () => { confirmCode({ title: 'Spending rules', text: 'These are safety limits. Every change is logged.', button: 'Save rules', extra: '<div><button class="btn btn-ghost wide" type="button" id="starter">Fill in the starter limits</button><p class="help">Small, careful numbers for practice. Agree the real ones with the owner.</p></div>' + Object.entries(d.fields).map(([k, x]) => field(esc(x.label), k, { cls: 'n', value: p?.rules[k] ?? '', attrs: 'inputmode="decimal" autocomplete="off"', after: `<span>${x.unit}</span>` })).join('') }, async (v) => { const { code, ...rules } = v; await api('policy', { rules, code }); toast('Rules saved'); simResult = null; load('buybacks'); }); $('#starter').addEventListener('click', () => { for (const [n, v] of Object.entries(d.starter)) $(`dialog [name="${n}"]`).value = Number(v).toLocaleString('en-US', { maximumFractionDigits: 9 }); toast('Filled in. Check them, then save.'); }); });
+    $('#pause')?.addEventListener('click', () => { sheet(`<form class="f"><h2 id="dlg-t">Pause everything?</h2><p>This takes effect straight away for everyone.</p>${field('Reason (optional)', 'why', { optional: true, attrs: 'maxlength="200"' })}<button class="btn btn-red wide" type="submit">Pause now</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`); onForm($('form', dlg), async (v) => { await api('pause', v); dlg.close(); toast('Everything is paused', 'x-lock'); simResult = null; load('buybacks'); }); });
+    $('#resume')?.addEventListener('click', () => confirmCode({ title: 'Resume?', text: 'Check that the reason for the pause is fixed.', button: 'Resume' }, async (v) => { await api('resume', v); toast('Resumed'); load('buybacks'); }));
     view.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
       const id = b.closest('article').dataset.id, dec = b.dataset.d, pr = d.proposals.find((x) => x.id === id);
-      const done = async (v) => { await api('decide', { id, decision: dec, code: v?.code }); toast({ approve: 'Approved. No money moved.', reject: 'Rejected', cancel: 'Cancelled' }[dec]); load('buybacks'); };
-      if (dec === 'approve') confirmCode({ title: 'Approve this simulation?', text: `Spend ${nf(pr.sim.amountXrs, 4)} XRS for at least ${nf(pr.sim.minTwaxOut)} TWAX. The price is checked again now. No money moves.`, button: 'Approve' }, done);
+      const done = async (v) => { await api('decide', { id, decision: dec, code: v?.code }); toast({ approve: 'Approved. Nothing moved.', reject: 'Rejected', cancel: 'Cancelled' }[dec]); load('buybacks'); };
+      if (dec === 'approve') confirmCode({ title: 'Approve this simulation?', text: { buyback: () => `Spend ${nf(pr.sim.amountXrs, 4)} XRS for at least ${nf(pr.sim.minTwaxOut)} TWAX. The price is checked again now. No money moves.`, burn: () => `Burn ${nf(pr.sim.amountTwax, 2)} TWAX. This is practice, so nothing is destroyed.`, give: () => `Give ${nf(pr.sim.amountTwax, 2)} TWAX to ${nf(pr.sim.people)} holders. The holder list is read again now. Nothing is sent.` }[pr.kind || 'buyback'](), button: 'Approve' }, done);
       else { b.disabled = true; done().catch((e) => { toast(e.message, 'alert-circle'); b.disabled = false; }); }
     }));
   },
@@ -198,7 +224,7 @@ const DRAW = {
   },
   team(d) {
     const roles = (cur) => `<div><label for="f-role">Role</label><div class="in"><select id="f-role" name="role">${d.roles.map((r) => `<option value="${r.id}"${r.id === cur ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>`;
-    view.innerHTML = `<h1>Team</h1><p class="why">Buybacks need two people: one proposes, another approves.</p>
+    view.innerHTML = `<h1>Team</h1><p class="why">Treasury actions need two people: one proposes, another approves.</p>
     <div class="tm">${d.users.map((u) => `<div><div><b>${esc(u.id)}${u.id === user.id ? ' (you)' : ''}</b><small>${esc(u.roleName)}. ${u.lastSeen ? `Signed in ${ago(u.lastSeen)}.` : `Joined ${ago(u.createdAt)}.`}</small></div>${u.id === user.id ? '' : `<button class="lk" data-u="${esc(u.id)}">Change</button>`}</div>`).join('')}
     ${d.invites.map((i) => `<div><div><b>Open invite</b><small>${esc(i.roleName)}. Ends ${time(i.exp)}.</small></div><button class="lk" data-x="${esc(i.id)}">Cancel</button></div>`).join('')}</div>
     <div class="acts"><button class="btn btn-gold" id="inv">Invite someone</button></div>
@@ -217,25 +243,31 @@ const DRAW = {
     }));
   },
 };
-function stale() { if (simResult) { simResult = null; $('#out').innerHTML = '<p class="empty">The amount or slippage changed. Run the simulation again.</p>'; } }
+function stale() { if (simResult) { simResult = null; $('#out').innerHTML = '<p class="empty">Something changed. Run the simulation again.</p>'; } }
+const checksHtml = (s) => `<h2 style="margin:26px 0 4px">${{ clear: 'Every rule passes', incomplete: 'Some checks can\'t be done yet', blocked: 'A rule blocks this' }[s.verdict]}</h2><ul class="ck">${s.checks.map((c) => `<li class="${c.state}">${ic({ pass: 'confirm-circle', fail: 'close', unknown: 'question-circle' }[c.state])}<div><b>${esc(c.label)}</b><p>${esc(c.detail)}</p></div></li>`).join('')}</ul>
+  ${can('propose') && s.verdict !== 'blocked' && s.policyVersion ? '<div class="acts"><button class="btn btn-gold wide" id="send">Send for approval</button></div>' : ''}`;
 function result(s) {
-  const word = { clear: 'Every rule passes', incomplete: 'Some checks can\'t be done yet', blocked: 'A rule blocks this' }[s.verdict];
+  if (s.kind === 'burn') return `<div class="get"><p class="muted">TWAX left after the burn</p><div class="o">${nf(s.supplyAfter)}</div><p>${sig(s.supplyPct, 3)}% of all TWAX would be gone for good</p></div>
+  ${kv([['Burned', `${nf(s.amountTwax, 2)} TWAX`], ['TWAX today', nf(s.supplyBefore)], ['Network fee', `${s.networkFeeXrs} XRS`]])}<p class="when">Burning makes TWAX scarcer. It doesn't promise a higher price.</p>${checksHtml(s)}`;
+  if (s.kind === 'give') return `<div class="get"><p class="muted">Holders who'd get TWAX</p><div class="o">${nf(s.people)}</div><p>${s.mode === 'equal' ? `${nf(s.biggest, 2)} TWAX each` : `From ${sig(s.smallest, 3)} to ${nf(s.biggest)} TWAX each`}</p></div>
+  ${kv([['Sent in total', `${nf(s.sentTwax)} TWAX`], ['Wallets left out', nf(s.skipped)], ['Going to the top 5', `${s.top5Pct}%`], ['Transactions needed', nf(s.transactions)], ['Network fees', `${s.networkFeeXrs} XRS`]])}
+  <p class="lab" style="margin:22px 0 0">Who gets the most</p>${kv(s.sample.map((h) => [`<code>${esc(short(h.address))}</code>`, `${Number(h.amount) < 1 ? sig(h.amount, 3) : nf(h.amount)} TWAX`]))}
+  <p class="when">The treasury and the wallet that launched TWAX are left out. ${s.top5Pct > 40 ? 'Splitting by holdings sends most of it to a few big wallets.' : ''}</p>${checksHtml(s)}`;
   return `<div class="get"><p class="muted">You'd get about</p><div class="o">${nf(s.twaxOut)}</div><p>TWAX, and never less than ${nf(s.minTwaxOut)}</p></div>
   ${kv([['Total cost', `${nf(s.totalXrs, 4)} XRS`], ['In dollars', s.usd == null ? null : `$${nf(s.usd, 2)}`], ['Pool fee', `${nf(s.poolFeeXrs, 4)} XRS`], ['Network fee', `${s.networkFeeXrs} XRS`], ['Price you\'d pay', `${sig(s.effectivePriceXrs)} XRS`], ['Price impact', `${s.impactPct.toFixed(2)}%`], ['Price would rise', `${s.priceMovePct.toFixed(2)}%`], ['Share of all TWAX', `${sig(s.supplyPct, 2)}%`]])}
   <p class="when">Quote from ${clock(s.quotedAt)}. Prices move, so run it again before deciding.</p>
-  <h2 style="margin:26px 0 4px">${word}</h2><ul class="ck">${s.checks.map((c) => `<li class="${c.state}">${ic({ pass: 'confirm-circle', fail: 'close', unknown: 'question-circle' }[c.state])}<div><b>${esc(c.label)}</b><p>${esc(c.detail)}</p></div></li>`).join('')}</ul>
-  ${can('propose') && s.verdict !== 'blocked' && s.policyVersion ? '<div class="acts"><button class="btn btn-gold wide" id="send">Send for approval</button></div>' : ''}`;
+  ${s.after && s.after !== 'later' ? `<p class="when">Afterwards: ${AFTER[s.after].toLowerCase()}.</p>` : ''}${checksHtml(s)}`;
 }
 function bindOut() {
   $('#send')?.addEventListener('click', () => {
-    sheet(`<form class="f"><h2 id="dlg-t">Send for approval</h2><p>Someone else has to approve it within 24 hours. It's still a simulation.</p>${field('Note (optional)', 'note', { optional: true, attrs: 'maxlength="280"' })}<button class="btn btn-gold wide" type="submit">Send</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`);
+    sheet(`<form class="f"><h2 id="dlg-t">Send for approval</h2><p>Someone else has to approve it within 24 hours. It's still practice.</p>${field('Note (optional)', 'note', { optional: true, attrs: 'maxlength="280"' })}<button class="btn btn-gold wide" type="submit">Send</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`);
     onForm($('form', dlg), async (v) => { await api('propose', { ...simState, ...v }); dlg.close(); simResult = null; toast('Sent for approval'); load('buybacks'); });
   });
 }
 function proposal(p) {
   const s = p.sim, word = { proposed: 'Waiting', approved: 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', expired: 'Expired' }[p.status];
   const mine = p.by === user.id;
-  return `<article data-id="${esc(p.id)}"><div class="h"><b>${nf(s.amountXrs, 4)} XRS</b><span class="s-${p.status}">${word}</span></div><p>About ${nf(s.twaxOut)} TWAX, ${s.impactPct.toFixed(2)}% price impact. Simulation, no money moved.</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<p>From ${esc(p.by)}, ${time(p.at)}.${p.decidedBy ? ` ${word} by ${esc(p.decidedBy)}.` : ''}</p>
+  return `<article data-id="${esc(p.id)}"><div class="h"><b>${{ buyback: () => `Buy back with ${nf(s.amountXrs, 4)} XRS`, burn: () => `Burn ${nf(s.amountTwax, 2)} TWAX`, give: () => `Give away ${nf(s.amountTwax, 2)} TWAX` }[p.kind || 'buyback']()}</b><span class="s-${p.status}">${word}</span></div><p>${{ buyback: () => `About ${nf(s.twaxOut)} TWAX, ${s.impactPct.toFixed(2)}% price impact.${s.after && s.after !== 'later' ? ` Then: ${AFTER[s.after].toLowerCase()}.` : ''}`, burn: () => `Leaves ${nf(s.supplyAfter)} TWAX.`, give: () => `${nf(s.people)} holders, ${s.mode === 'equal' ? 'the same each' : 'by how much they hold'}.` }[p.kind || 'buyback']()} Practice, nothing moved.</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<p>From ${esc(p.by)}, ${time(p.at)}.${p.decidedBy ? ` ${word} by ${esc(p.decidedBy)}.` : ''}</p>
   ${p.status === 'proposed' ? `<div class="acts">${mine ? '<button class="btn btn-ghost" data-d="cancel">Cancel</button>' : can('approve') ? '<button class="btn btn-gold" data-d="approve">Approve</button><button class="btn btn-ghost" data-d="reject">Reject</button>' : ''}</div>${mine ? '<p>You can\'t approve your own.</p>' : ''}` : ''}</article>`;
 }
 

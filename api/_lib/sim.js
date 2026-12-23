@@ -38,12 +38,15 @@ const POLICY = {
   maxImpactPct: { label: 'Highest price impact allowed', unit: '%' },
   minPoolXrs: { label: 'Pool must hold at least', unit: 'XRS' },
   cooldownHours: { label: 'Wait between buybacks', unit: 'hours' },
+  maxTwaxMove: { label: 'Most to burn or give away at once', unit: 'TWAX' },
 };
+// Careful starting values for practice. The owner decides the real ones.
+const STARTER = { perTradeXrs: '5000', dailyXrs: '10000', weeklyXrs: '30000', maxSlippagePct: 1, maxImpactPct: 0.5, minPoolXrs: '1000000', cooldownHours: 12, maxTwaxMove: '5000000' };
 function cleanPolicy(p) {
   const out = {};
   for (const [k, d] of Object.entries(POLICY)) {
     const raw = String(p?.[k] ?? '').replace(/[,\s]/g, '');
-    if (d.unit === 'XRS') { const v = parseUnits(raw); if (v === null || (v === 0n && k !== 'minPoolXrs')) return { error: `${d.label}: enter an amount of XRS above zero.` }; out[k] = fmt(v); }
+    if (d.unit === 'XRS' || d.unit === 'TWAX') { const v = parseUnits(raw); if (v === null || (v === 0n && k !== 'minPoolXrs')) return { error: `${d.label}: enter an amount of ${d.unit} above zero.` }; out[k] = fmt(v); }
     else { const n = Number(raw); const max = d.unit === '%' ? 50 : 720; if (raw === '' || !Number.isFinite(n) || n < 0 || n > max) return { error: `${d.label}: enter a number from 0 to ${max}.` }; out[k] = n; }
   }
   const [t, d, w] = ['perTradeXrs', 'dailyXrs', 'weeklyXrs'].map((k) => parseUnits(out[k]));
@@ -103,4 +106,47 @@ function simulate({ amountXrs, slippagePct, pool, official, policy, history = []
     },
   };
 }
-module.exports = { parseUnits, fmt, quote, simulate, cleanPolicy, POLICY };
+
+const verdictOf = (checks) => (checks.some((k) => k.state === 'fail') ? 'blocked' : checks.some((k) => k.state === 'unknown') ? 'incomplete' : 'clear');
+const T = (v) => `${Number(fmt(v)).toLocaleString('en-US', { maximumFractionDigits: 0 })} TWAX`;
+// checks shared by burning and giving away
+function moveChecks({ amount, policy, treasury, paused, word }) {
+  const c = [{ id: 'pause', label: 'Nothing is paused', state: paused ? 'fail' : 'pass', detail: paused ? 'Someone pressed pause.' : 'No pause is active.' }];
+  const cap = policy?.maxTwaxMove == null ? null : parseUnits(policy.maxTwaxMove);
+  c.push(cap === null ? { id: 'cap', label: `Limit for one ${word}`, state: 'unknown', detail: 'No limit has been saved yet.' }
+    : { id: 'cap', label: `Limit for one ${word}`, state: amount <= cap ? 'pass' : 'fail', detail: `${T(amount)} of ${T(cap)} allowed` });
+  if (!treasury?.set) c.push({ id: 'treasury', label: 'Treasury holds enough TWAX', state: 'unknown', detail: 'No treasury wallet has been set.' });
+  else if (treasury.twax == null) c.push({ id: 'treasury', label: 'Treasury holds enough TWAX', state: 'unknown', detail: 'The treasury balance can\'t be read right now.' });
+  else c.push({ id: 'treasury', label: 'Treasury holds enough TWAX', state: treasury.twax >= amount ? 'pass' : 'fail', detail: `Treasury holds ${T(treasury.twax)}` });
+  return c;
+}
+function burn({ amountTwax, supply, now = Date.now(), ...x }) {
+  const amount = parseUnits(amountTwax);
+  if (amount === null || amount === 0n) return { error: 'Enter how much TWAX to burn, like 100,000.' };
+  if (supply == null) return { error: 'The TWAX supply can\'t be read right now. Try again in a minute.' };
+  if (amount >= supply) return { error: 'That is more TWAX than exists.' };
+  const checks = moveChecks({ amount, word: 'burn', ...x });
+  return { result: { kind: 'burn', amountTwax: fmt(amount), supplyBefore: fmt(supply), supplyAfter: fmt(supply - amount), supplyPct: (Number(amount) / Number(supply)) * 100, networkFeeXrs: fmt(NET_FEE), checks, verdict: verdictOf(checks), quotedAt: now, live: false } };
+}
+const PER_TX = 16n; // Xeris allows 16 instructions in one transaction
+function giveaway({ amountTwax, mode, minHold, holders, exclude = [], now = Date.now(), ...x }) {
+  const amount = parseUnits(amountTwax), min = parseUnits(String(minHold ?? '').trim() || '0');
+  if (amount === null || amount === 0n) return { error: 'Enter how much TWAX to give away, like 100,000.' };
+  if (min === null) return { error: 'Enter the smallest holding that counts, or leave it empty.' };
+  if (!['equal', 'share'].includes(mode)) return { error: 'Choose how to split it.' };
+  if (!holders?.ok) return { error: 'The full holder list can\'t be read right now. Try again in a minute.' };
+  const skip = new Set(exclude.filter(Boolean));
+  const list = holders.list.filter((h) => !skip.has(h.address) && h.balance > 0n && h.balance >= min);
+  if (!list.length) return { error: 'No holder has that much TWAX. Lower the smallest holding.' };
+  const total = list.reduce((s, h) => s + h.balance, 0n), n = BigInt(list.length);
+  const out = list.map((h) => ({ address: h.address, amount: mode === 'equal' ? amount / n : (amount * h.balance) / total })).filter((h) => h.amount > 0n);
+  if (!out.length) return { error: 'That amount is too small to split between everyone.' };
+  const sent = out.reduce((s, h) => s + h.amount, 0n), txs = (BigInt(out.length) + PER_TX - 1n) / PER_TX;
+  const sorted = [...out].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.address < b.address ? -1 : 1));
+  const checks = moveChecks({ amount, word: 'giveaway', ...x });
+  const top = Number((sorted.slice(0, 5).reduce((s, h) => s + h.amount, 0n) * 10000n) / sent) / 100;
+  return { result: { kind: 'give', amountTwax: fmt(amount), mode, minHold: fmt(min), holders: holders.list.length, people: out.length, skipped: holders.list.length - out.length, sentTwax: fmt(sent), leftTwax: fmt(amount - sent), biggest: fmt(sorted[0].amount), smallest: fmt(sorted[sorted.length - 1].amount), top5Pct: top,
+    sample: sorted.slice(0, 5).map((h) => ({ address: h.address, amount: fmt(h.amount) })), listHash: require('node:crypto').createHash('sha256').update(out.map((h) => `${h.address}:${h.amount}`).sort().join('\n')).digest('hex'),
+    transactions: Number(txs), networkFeeXrs: fmt(txs * NET_FEE), checks, verdict: verdictOf(checks), quotedAt: now, live: false } };
+}
+module.exports = { parseUnits, fmt, quote, simulate, burn, giveaway, cleanPolicy, POLICY, STARTER };

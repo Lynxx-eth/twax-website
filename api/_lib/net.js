@@ -1,6 +1,6 @@
 // Read-only monitoring of Xeris mainnet, plus TWAX's own validator status.
 // Every value carries where it came from. Anything that can't be read is null, never guessed.
-const { ENV, guardHost } = require('./xeris');
+const { ENV, guardHost, getTokens } = require('./xeris');
 const EXPLORER = guardHost(process.env.XERIS_EXPLORER_API, 'https://explorer-api.xerisweb.com', 'XERIS_EXPLORER_API');
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const addr = (v) => (v && ADDR.test(v.trim()) ? v.trim() : null);
@@ -41,7 +41,7 @@ const readPool = () => shared('pool', 5000, async () => {
   const xOk = x?.token_a === 'xrs_native' && x?.token_b === 'xeris_usdc' && Number(x.reserve_a) > 0;
   const xrsUsd = xOk ? (Number(x.reserve_b) / 1e6) / (Number(x.reserve_a) / 1e9) : null;
   const ok = !!(p.ok && c.contract_id === ENV.twaxPool && c.is_active === true && rt > 0n && rx > 0n && Number.isInteger(s.fee_bps) && s.fee_bps >= 0 && s.fee_bps < 1000);
-  return { ok, at: Date.now(), id: ENV.twaxPool, tokenId: ENV.tokenId, active: c?.is_active ?? null, rx: ok ? rx : null, rt: ok ? rt : null, feeBps: ok ? s.fee_bps : null, priceXrs: ok ? Number(rx) / Number(rt) : null, xrsUsd };
+  return { ok, twaxIsA: aT, at: Date.now(), id: ENV.twaxPool, tokenId: ENV.tokenId, active: c?.is_active ?? null, rx: ok ? rx : null, rt: ok ? rt : null, feeBps: ok ? s.fee_bps : null, priceXrs: ok ? Number(rx) / Number(rt) : null, xrsUsd };
 });
 async function officialQuote(amount) {
   const r = await read(ENV.rpc, `/contract/${ENV.twaxPool}/quote?input_token=xrs_native&amount=${amount}`, 5000);
@@ -72,6 +72,48 @@ const readChain = () => shared('chain', 5000, async () => {
   };
 });
 
+// Every TWAX holder, read page by page. ok only when the list is complete.
+const readHolders = () => shared('holders', 60000, async () => {
+  const found = new Map(), seen = new Set();
+  let after = null, done = false, count = null;
+  for (let i = 0; i < 100 && !done; i++) {
+    const r = await read(EXPLORER, `/v2/token/${ENV.tokenId}/holders${after ? `?after=${encodeURIComponent(after)}` : ''}`, 5000);
+    if (!r.ok || r.j?.token_id !== ENV.tokenId || !Array.isArray(r.j.holders)) break;
+    count = Number(r.j.holder_count);
+    for (const h of r.j.holders) if (ADDR.test(h.address) && big(h.balance) !== null) found.set(h.address, big(h.balance));
+    after = r.j.next_after || null;
+    done = !after;
+    if (after && seen.has(after)) break;
+    seen.add(after);
+  }
+  return { ok: done && found.size > 0, count, list: [...found].map(([address, balance]) => ({ address, balance })), at: Date.now() };
+});
+async function readSupply() {
+  const t = (await getTokens([ENV.tokenId], 5000)).get(ENV.tokenId);
+  return t && t.current_supply != null ? big(t.current_supply) : null;
+}
+// Latest trades in the TWAX pool. The list says who and when; the block record says how much.
+const blockCache = new Map();
+async function readBlock(slot) {
+  if (blockCache.has(slot)) return blockCache.get(slot);
+  const r = await read(EXPLORER, `/v2/block/slot/${slot}`, 5000);
+  const d = r.ok && Number(r.j?.data?.slot) === slot ? r.j.data : null;
+  if (d) { if (blockCache.size > 300) blockCache.clear(); blockCache.set(slot, d); }
+  return d;
+}
+const readTrades = () => shared('trades', 30000, async () => {
+  const [r, pool] = await Promise.all([read(EXPLORER, `/v2/account/${ENV.twaxPool}/transactions?page=1&page_size=12`), readPool()]);
+  if (!r.ok || !Array.isArray(r.j?.data)) return { ok: false, list: [] };
+  const rows = r.j.data.filter((t) => t.to === ENV.twaxPool && t.status === 'confirmed' && /^[1-9A-HJ-NP-Za-km-z]{60,100}$/.test(t.signature) && Number.isSafeInteger(Number(t.block_slot)));
+  const list = await Promise.all(rows.map(async (t) => {
+    const b = await readBlock(Number(t.block_slot));
+    const d = b?.transactions?.find((x) => x.signature === t.signature)?.details;
+    const side = !pool.ok || d?.contract_id !== ENV.twaxPool ? null : d.method === 'swap_a_to_b' ? (pool.twaxIsA ? 'sell' : 'buy') : d.method === 'swap_b_to_a' ? (pool.twaxIsA ? 'buy' : 'sell') : null;
+    return { sig: t.signature, who: String(t.from), slot: Number(t.block_slot), at: b ? Number(b.poh_timestamp) : null, side, paid: side ? xrs(d.args?.amount) : null, atLeast: side ? xrs(d.args?.min_output) : null };
+  }));
+  return { ok: true, list, total: Number(r.j.pagination?.total) || null };
+});
+
 // ONLINE, DEGRADED, OFFLINE or UNKNOWN, always with the reason in plain words.
 function networkState(n) {
   if (!n.rpc.ok && !n.explorer.ok) return { state: 'UNKNOWN', why: 'Neither Xeris server answered, so the network can\'t be judged from here.' };
@@ -84,7 +126,7 @@ function networkState(n) {
   return { state: 'ONLINE', why: n.roster ? `All ${n.roster.length} producers are making blocks.` : 'Blocks are being made normally.' };
 }
 
-function alertsFor({ chain, state, pool, treasury, baseline, oldPoolXrs }) {
+function alertsFor({ chain, state, pool, treasury, baseline, oldPoolXrs, oldPrice, priceAt, fails, lastTick }) {
   const a = [];
   const add = (id, level, title, text) => a.push({ id, level, title, text });
   if (!chain.rpc.ok) add('rpc', 'high', 'Xeris server not answering', 'The main Xeris server didn\'t answer the last check.');
@@ -95,6 +137,10 @@ function alertsFor({ chain, state, pool, treasury, baseline, oldPoolXrs }) {
   if (chain.blocks.length >= 50) for (const v of chain.roster || []) if (!v.recent) add('quiet:' + v.address.slice(0, 6), 'medium', 'A producer went quiet', `${v.address.slice(0, 6)}… made none of the last ${chain.blocks.length} blocks.`);
   if (!pool.ok) add('pool', 'high', 'TWAX pool can\'t be read', 'Prices and buyback quotes are off until it answers.');
   else if (oldPoolXrs && Number(pool.rx) / 1e9 < oldPoolXrs * 0.8) add('drain', 'high', 'Pool got much smaller', `XRS in the TWAX pool fell ${Math.round((1 - Number(pool.rx) / 1e9 / oldPoolXrs) * 100)}% in a day.`);
+  if (pool.ok && oldPrice && pool.priceXrs < oldPrice * 0.85) add('price', 'high', 'TWAX price dropped', `Down ${Math.round((1 - pool.priceXrs / oldPrice) * 100)}% in a day.`);
+  if (priceAt && Date.now() - priceAt > 30 * 6e4) add('stale', 'medium', 'Price history is out of date', `The newest point is ${Math.round((Date.now() - priceAt) / 6e4)} minutes old.`);
+  if (fails >= 5) add('signin', 'high', 'Repeated failed sign-ins', `${fails} wrong sign-ins in 15 minutes. If it wasn't your team, someone may be guessing passwords.`);
+  if (lastTick && Date.now() - lastTick > 45 * 6e4) add('watch', 'medium', 'Automatic checks stopped', `The last one ran ${Math.round((Date.now() - lastTick) / 6e4)} minutes ago. Look at Schedules in Vercel.`);
   if (treasury.set && treasury.xrs === null) add('treasury', 'medium', 'Treasury can\'t be read', 'The treasury balance is unknown right now.');
   return a;
 }
@@ -128,4 +174,4 @@ async function twaxValidator(chain) {
   const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : 'Not registered') : 'Unknown';
   return { address: VALIDATOR, headline, steps };
 }
-module.exports = { readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
+module.exports = { readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };

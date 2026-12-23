@@ -3,16 +3,20 @@ import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { createRequire } from 'node:module';
-import { routes, answer, PRODUCERS } from './fixtures.mjs';
+import { routes, answer, PRODUCERS, HOLDERS, SIG } from './fixtures.mjs';
 const require = createRequire(import.meta.url);
+const tg = []; let tgOk = true, tgSrv;
 let R, opt = {}, node, api, base, ops, auth, store, net, sim;
 const SETUP = 'setup-code-for-tests-1';
 
 before(async () => {
   node = http.createServer((q, s) => { const b = answer(q.url, R, opt); s.writeHead(b ? 200 : 404); s.end(b || ''); });
   await new Promise((k) => node.listen(0, '127.0.0.1', k));
+  tgSrv = http.createServer(async (q, s) => { let b = ''; for await (const c of q) b += c; tg.push({ url: q.url, ...JSON.parse(b) }); s.writeHead(tgOk ? 200 : 403); s.end('{}'); });
+  await new Promise((k) => tgSrv.listen(0, '127.0.0.1', k));
   const N = `http://127.0.0.1:${node.address().port}`;
-  Object.assign(process.env, { TWAX_ALLOW_LOCAL_NODE: '1', XERIS_MAINNET_RPC: N, XERIS_EXPLORER_API: N, OPS_MEMORY_STORE: '1', OPS_SECRET: 'x'.repeat(40), OPS_SETUP_CODE: SETUP, CRON_SECRET: 'cron-secret-for-tests' });
+  Object.assign(process.env, { TELEGRAM_TEST_API: `http://127.0.0.1:${tgSrv.address().port}`, TELEGRAM_BOT_TOKEN: `123456:${'t'.repeat(35)}`, TELEGRAM_CHAT_ID: '99887766' });
+  Object.assign(process.env, { TWAX_ALLOW_LOCAL_NODE: '1', XERIS_MAINNET_RPC: N, XERIS_EXPLORER_API: N, OPS_MEMORY_STORE: '1', OPS_SECRET: 'x'.repeat(40), OPS_SETUP_CODE: SETUP });
   delete process.env.VERCEL;
   ops = require('../api/ops.js'); auth = require('../api/_lib/auth.js'); store = require('../api/_lib/store.js'); net = require('../api/_lib/net.js'); sim = require('../api/_lib/sim.js');
   console.log = () => {}; console.error = () => {};
@@ -20,7 +24,7 @@ before(async () => {
   await new Promise((k) => api.listen(0, '127.0.0.1', k));
   base = `http://127.0.0.1:${api.address().port}`;
 });
-after(() => { node.close(); api.close(); });
+after(() => { node.close(); api.close(); tgSrv.close(); });
 beforeEach(() => { opt = {}; R = routes(); net._clear(); });
 
 const people = {};
@@ -47,7 +51,7 @@ async function join(admin, role, name) {
   assert.equal(r.status, 200, r.error);
   return c;
 }
-const RULES = { perTradeXrs: '5,000', dailyXrs: '10000', weeklyXrs: '20000', maxSlippagePct: 2, maxImpactPct: 1, minPoolXrs: '500000', cooldownHours: 0 };
+const RULES = { perTradeXrs: '5,000', dailyXrs: '10000', weeklyXrs: '20000', maxSlippagePct: 2, maxImpactPct: 1, minPoolXrs: '500000', cooldownHours: 0, maxTwaxMove: '1000000' };
 const key = () => 'key-' + Math.random().toString(36).slice(2, 12);
 
 test('before setup: nothing is readable, and a wrong setup code is refused', async () => {
@@ -123,6 +127,7 @@ test('changing a role signs that person out; the last administrator can\'t be lo
 });
 test('monitoring shows live values, and says so when it can\'t', async () => {
   const c = people.vera.c;
+  store._mem.delete([...store._mem.keys()].find((k) => k.endsWith(':fails')));
   let o = await c.get('overview');
   assert.equal(o.state.state, 'ONLINE'); assert.equal(o.chain.height, 780337); assert.deepEqual(o.chain.producers, { total: 3, active: 3 }); assert.equal(o.alerts.length, 0);
   assert.ok(Math.abs(o.pool.priceXrs - 0.002766731410959188) < 1e-15); assert.equal(o.node.connected, false); assert.equal(o.prices.length, 2);
@@ -186,6 +191,78 @@ test('approval is refused if the price moved too far', async () => {
   const r = await people.fina.c.post('decide', { id: p.id, decision: 'approve', code: code(people.fina) });
   assert.equal(r.status, 409); assert.match(r.error, /price moved/);
 });
+const last = () => tg.at(-1)?.text || '';
+const sample = () => { store._mem.delete([...store._mem.keys()].find((k) => k.endsWith(':sampled'))); net._clear(); };
+test('burn: exact numbers, limits and approval by a second person', async () => {
+  const o = people.otto.c, f = people.fina.c;
+  const s = (await o.post('simulate', { kind: 'burn', amountTwax: '250,000.5' })).sim;
+  assert.equal(s.supplyAfter, '999749999.5'); assert.equal(s.live, false); assert.equal(s.verdict, 'incomplete');
+  assert.equal((await o.post('simulate', { kind: 'burn', amountTwax: '1000001' })).sim.verdict, 'blocked');
+  for (const a of ['', '0', '-1', '1e6', '1000000000']) assert.equal((await o.post('simulate', { kind: 'burn', amountTwax: a })).status, 400, a);
+  const p = await o.post('propose', { kind: 'burn', amountTwax: '1000', key: key() });
+  assert.equal(p.status, 200, p.error); assert.match(last(), /burn .* waiting for approval: burn 1000 TWAX/);
+  assert.equal((await o.post('decide', { id: p.id, decision: 'approve' })).status, 403);
+  assert.equal((await f.post('decide', { id: p.id, decision: 'approve', code: code(people.fina) })).status, 200); assert.match(last(), /Nothing moved/);
+  net._clear(); R = routes(); delete R['/tokens?after=x1']; assert.equal((await o.post('simulate', { kind: 'burn', amountTwax: '10' })).status, 400, 'no supply, no answer');
+});
+test('giveaway: fair split, nothing over-sent, right people left out', async () => {
+  const o = people.otto.c, U = sim.parseUnits;
+  const e = (await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal' })).sim;
+  assert.equal(e.people, 4, 'the launch wallet is left out'); assert.equal(e.biggest, '250'); assert.equal(e.smallest, '250'); assert.equal(e.transactions, 1);
+  const h = (await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'share' })).sim;
+  assert.ok(U(h.sentTwax) <= U('1000') && U(h.sentTwax) + U(h.leftTwax) === U('1000')); assert.equal(h.sample[0].address, HOLDERS[3][0]);
+  assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal', minHold: '5000000' })).sim.people, 2);
+  for (const x of [{ mode: 'x' }, { mode: 'equal', minHold: 'abc' }, { mode: 'equal', minHold: '900000000' }, { mode: 'equal', amountTwax: '0' }]) assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', ...x })).status, 400);
+  assert.equal(sim.giveaway({ amountTwax: '100', mode: 'equal', holders: { ok: true, list: Array.from({ length: 33 }, (_, i) => ({ address: 'a' + i, balance: 5n })) } }).result.transactions, 3);
+  net._clear(); delete R[`/v2/token/lp_twax-0mjttf5aik/holders?after=${HOLDERS[2][0]}`];
+  assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal' })).status, 400, 'an incomplete holder list is never used');
+  assert.equal((await o.post('simulate', { kind: 'constructor', amountTwax: '1' })).status, 400);
+});
+test('burns and giveaways don\'t use up the buyback limit', async () => {
+  for (const k of store._mem.keys()) if (k.endsWith(':proposals')) store._mem.delete(k);
+  const p = await people.otto.c.post('propose', { kind: 'give', amountTwax: '1000', mode: 'equal', key: key() });
+  assert.equal((await people.fina.c.post('decide', { id: p.id, decision: 'approve', code: code(people.fina) })).status, 200);
+  const s = (await people.otto.c.post('simulate', { amountXrs: '10', slippagePct: 1, after: 'burn' })).sim;
+  assert.match(s.checks.find((c) => c.id === 'daily').detail, /^10 XRS/); assert.equal(s.after, 'burn');
+});
+test('the starter limits are valid rules', () => assert.equal(sim.cleanPolicy(sim.STARTER).error, undefined));
+test('trades show the right side, amount and time, and admit what is unknown', async () => {
+  const t = await people.vera.c.get('trades');
+  assert.equal(t.known, true); assert.equal(t.trades[0].side, 'sell'); assert.equal(t.trades[0].paid, 250000); assert.equal(t.trades[0].sig, SIG);
+  assert.equal(t.trades[1].side, 'buy'); assert.equal(t.trades[1].paid, 1000); assert.equal(t.trades[2].side, null); assert.equal(t.trades[2].at, null);
+  net._clear(); R = {}; assert.equal((await people.vera.c.get('trades')).known, false);
+});
+test('a blocked attempt is logged and sent to Telegram', async () => {
+  assert.equal((await people.otto.c.post('propose', { amountXrs: '5001', slippagePct: 1, key: key() })).status, 409);
+  assert.match(last(), /rule blocked it: size of this buyback/); assert.equal(tg.at(-1).chat_id, '99887766');
+});
+test('alerts: one bad answer waits, a second one is told once, and recovery is told', async () => {
+  const c = people.vera.c, n = () => tg.filter((m) => /Xeris server not answering/.test(m.text)).length;
+  sample(); R = routes(); await c.get('overview');
+  sample(); delete R['/health']; await c.get('overview'); assert.equal(n(), 0);
+  sample(); await c.get('overview'); assert.equal(n(), 1);
+  sample(); await c.get('overview'); assert.equal(n(), 1);
+  sample(); R = routes(); await c.get('overview'); assert.match(last(), /Xeris server not answering: back to normal/);
+});
+test('failed sign-ins raise an alert', async () => {
+  for (let i = 0; i < 5; i++) await new Client('8.8.8.' + i).post('login', { username: 'boss', password: 'wrong wrong', code: '000000' });
+  assert.ok(tg.some((m) => /5 failed sign-ins/.test(m.text)));
+  sample(); assert.ok((await people.vera.c.get('overview')).alerts.some((a) => a.id === 'signin'));
+  store._mem.delete([...store._mem.keys()].find((k) => k.endsWith(':fails')));
+});
+test('a price drop and a stopped scheduler raise alerts', async () => {
+  const pre = [...store._mem.keys()].find((k) => k.endsWith(':samples')).replace('samples', '');
+  store._mem.get(pre + 'samples').v.push(JSON.stringify({ at: Date.now() - 20 * 36e5, price: 0.004 })); store._mem.set(pre + 'tick', { v: String(Date.now() - 36e5), exp: 0 });
+  sample(); const ids = (await people.vera.c.get('overview')).alerts.map((a) => a.id); assert.ok(ids.includes('price') && ids.includes('watch'));
+  store._mem.get(pre + 'samples').v.pop(); store._mem.delete(pre + 'tick');
+});
+test('Telegram: only admins can test it, and a failure breaks nothing', async () => {
+  assert.equal((await people.fina.c.post('test-alert')).status, 403);
+  assert.equal((await people.boss.c.post('test-alert')).status, 200);
+  tgOk = false; assert.equal((await people.boss.c.post('test-alert')).status, 502);
+  assert.equal((await people.otto.c.post('pause', {})).status, 200); assert.equal((await people.fina.c.post('resume', { code: code(people.fina) })).status, 200); tgOk = true;
+  assert.ok(!tg.some((m) => Object.values(people).some((p) => m.text.includes(p.secret))));
+});
 test('pause stops proposals at once; resuming needs the right role and a code', async () => {
   assert.equal((await people.otto.c.post('pause', { why: 'test' })).status, 200);
   assert.equal((await people.otto.c.post('propose', { amountXrs: '10', slippagePct: 1, key: key() })).status, 409);
@@ -208,10 +285,13 @@ test('automatic refreshes don\'t keep someone signed in', async () => {
   await c.get('overview'); assert.ok(store._mem.get(k).exp > exp);
   store._mem.set(k, { v: JSON.stringify({ ...s, at: Date.now() - 9 * 3600e3 }), exp: Date.now() + 9e6 }); assert.equal((await c.get('overview')).status, 401, '8 hours is the limit');
 });
-test('scheduled checks need the secret', async () => {
-  const c = new Client();
-  assert.equal((await c.get('tick')).status, 401);
-  assert.equal((await c.req('GET', 'tick', null, { authorization: 'Bearer cron-secret-for-tests' })).status, 200);
+test('the scheduled check runs only for the scheduler and records its time', async () => {
+  const watch = createRequire(import.meta.url)('../api/watch.js');
+  const go = async (method, headers) => { const res = { setHeader() {}, end() {} }; await watch({ method, headers }, res); return res.statusCode; };
+  assert.equal(await go('GET', {}), 404); assert.equal(await go('POST', {}), 404);
+  assert.equal(await go('POST', { 'ce-type': 'com.vercel.schedule.v1beta' }), 200);
+  assert.ok(Date.now() - Number(store._mem.get([...store._mem.keys()].find((k) => k.endsWith(':tick'))).v) < 5000);
+  assert.equal((await new Client().get('tick')).status, 404);
 });
 test('signing out ends the session on the server', async () => {
   const c = people.vera.c, old = c.cookie; await c.post('logout'); c.cookie = old;

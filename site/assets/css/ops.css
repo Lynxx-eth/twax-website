@@ -76,7 +76,7 @@ body[data-page=ops]{font-size:16px;line-height:1.5;padding-bottom:calc(84px + en
 .pr .m{height:10px;border-radius:9px;background:var(--face-2);overflow:hidden;margin:8px 0 6px}
 .pr .m i{display:block;height:100%;border-radius:9px}
 .pr small{color:var(--muted);font-size:14px}
-.say{background:var(--face);border-radius:18px;padding:18px;white-space:pre-line;font-size:16px}
+.say{overflow-wrap:anywhere;background:var(--face);border-radius:18px;padding:18px;white-space:pre-line;font-size:16px}
 
 /* forms */
 .f{display:grid;gap:18px}
@@ -122,6 +122,17 @@ body[data-page=ops]{font-size:16px;line-height:1.5;padding-bottom:calc(84px + en
 .s-proposed{color:var(--gold)}.s-approved{color:var(--ok)}.s-rejected,.s-cancelled,.s-expired{color:var(--rim-dim)}
 .q .h span{font-weight:700;font-size:15px;white-space:nowrap}
 .empty{color:var(--muted);max-width:46ch}
+
+/* buy back, burn, give away */
+.seg{display:flex;background:var(--face);border-radius:16px;padding:5px;margin-bottom:26px;max-width:520px}
+.seg button{flex:1;min-height:46px;border-radius:12px;font-weight:700;font-size:15px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--gold);color:#000}
+.trd{list-style:none;margin:0;padding:0}
+.trd li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--line)}
+.trd b{font-size:16px}.trd .buy b{color:var(--ok)}.trd .sell b{color:var(--bad)}
+.trd p{font-size:15px}.trd small{color:var(--muted);font-size:14px}
+.xl{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-weight:700;color:var(--gold);flex:none}
+.xl svg{width:18px;height:18px}
 
 /* activity, team */
 .log{list-style:none;margin:20px 0 0;padding:0}

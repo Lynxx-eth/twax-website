@@ -70,8 +70,22 @@
     }
   ],
   "functions": {
+    "api/watch.js": {
+      "maxDuration": 30,
+      "experimentalTriggers": [
+        {
+          "type": "schedule/v1beta"
+        }
+      ]
+    },
     "api/**/*.js": {
       "maxDuration": 10
+    }
+  },
+  "schedules": {
+    "watch": {
+      "schedule": "*/15 * * * *",
+      "function": "api/watch"
     }
   }
 }

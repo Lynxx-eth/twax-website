@@ -1,6 +1,6 @@
 # TWAX Operations dashboard
 
-Private dashboard at `/ops`. It is not linked from the public site. It reads Xeris mainnet, shows TWAX's validator status and simulates buybacks. **It cannot sign, send or spend anything:** there is no code in this repository that creates a transaction.
+Private dashboard at `/ops`. It is not linked from the public site. It reads Xeris mainnet, shows TWAX's validator status, and lets the team practise buybacks, burns and giveaways. **It cannot sign, send or spend anything:** there is no code in this repository that creates a transaction.
 
 ## Set up (once per environment)
 
@@ -26,23 +26,35 @@ Nobody can approve their own proposal, whatever their role.
 
 - `api/ops.js`: the only endpoint. Checks the session and role on every action.
 - `api/_lib/auth.js`: scrypt passwords mixed with a server secret, one-time authenticator codes (RFC 6238), sessions stored on the server, invites that work once.
-- `api/_lib/net.js`: reads the Xeris node and explorer. `api/_lib/sim.js`: the simulator, in whole base units. `api/_lib/store.js`: Redis.
+- `api/_lib/net.js`: reads the Xeris node and explorer. `api/_lib/sim.js`: the simulator, in whole base units. `api/_lib/store.js`: Redis. `api/_lib/notify.js`: Telegram.
 - `src/ops.html`, `site/assets/css/ops.css`, `site/assets/js/pages/ops.js`: the screens.
 
 Protection: HttpOnly, Secure, SameSite=Strict cookie; same-origin and header checks on every change; limits on sign-in tries; a fresh code for approvals, rules, team changes and resuming; 30 minutes idle and 8 hours maximum; changes saved together with their log entry; upstream addresses limited to `https` on `xerisweb.com`.
 
 ## What it does not do yet
 
-- **Watch around the clock.** Checks run while the dashboard is open, or when a scheduler calls `/api/ops?do=tick` with `CRON_SECRET`. Alerts are shown and logged, not sent to a phone.
+- **Message your phone until Telegram is connected.** See below.
 - **Server figures** (processor, memory, disk, uptime): need a node server.
 - **Validator:** Xeris mainnet accepts only its fixed producers. Set `TWAX_VALIDATOR_ADDRESS` once Xeris approves TWAX.
 - **Real buybacks:** need a treasury wallet, a decision on the bought TWAX, a secure signer and an independent security review.
+
+## Alerts on your phone, day and night
+
+Vercel runs `api/watch.js` every 15 minutes, on the preview and on the live site. It has no public address. On the free plan Vercel may start each run up to 15 minutes late, so a problem can take about half an hour to reach you.
+
+To get the alerts in Telegram:
+
+1. Message `@BotFather`, send `/newbot`, and copy the token it gives you. Open your new bot and press **Start**. Message `@userinfobot` to get your ID number.
+2. In Vercel, **Environment Variables**, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` for Preview and Production. Redeploy.
+3. On the dashboard, open Overview and press **Send a test alert**.
+
+You are told about: stopped blocks, servers not answering twice in a row, producer changes, a 15% price drop or 20% pool drop in a day, old data, 5 failed sign-ins, blocked attempts, proposals, decisions, rule and team changes, and pauses. If the scheduled check itself stops, the dashboard shows a warning, but nothing can message you.
 
 ## If something goes wrong
 
 | Problem | Do this |
 | --- | --- |
-| Anything odd with buybacks | Press **Pause buybacks** |
+| Anything odd with the treasury | Press **Pause everything** |
 | Someone's account may be stolen | **Team**, change their role or remove them. They are signed out at once |
 | Your own account may be stolen | Account button, **Sign out on every device**, then have another administrator remove and re-invite you |
 | Someone lost their authenticator | Remove them and send a new invite |

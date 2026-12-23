@@ -13,7 +13,7 @@ def code(sec):
         time.sleep(1)
 def shot(pg, n, full=True): pg.wait_for_timeout(700); pg.screenshot(path=f'{OUT}/{n}.png', full_page=full)
 def fits(pg, n):
-    w = pg.evaluate("document.documentElement.scrollWidth-innerWidth"); cut = pg.evaluate("[...document.querySelectorAll('main *,nav *,header *')].filter(e=>e.children.length==0&&e.scrollWidth>e.clientWidth+1&&e.clientWidth>0&&!['CODE','OPTION'].includes(e.tagName)&&getComputedStyle(e).display!='inline'&&getComputedStyle(e).overflowX!='visible').map(e=>e.textContent.slice(0,40))")
+    w = pg.evaluate("document.documentElement.scrollWidth") - pg.viewport_size["width"]; cut = pg.evaluate("[...document.querySelectorAll('main *,nav *,header *')].filter(e=>e.children.length==0&&e.scrollWidth>e.clientWidth+1&&e.clientWidth>0&&!['CODE','OPTION'].includes(e.tagName)&&getComputedStyle(e).display!='inline'&&getComputedStyle(e).overflowX!='visible').map(e=>e.textContent.slice(0,40))")
     small = pg.evaluate("[...document.querySelectorAll('button,a')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&!e.closest('.skip')&&!e.matches('.skip')&&r.height<43}).map(e=>e.textContent.trim().slice(0,30))")
     print(f'{n}: sideways {w}, cut off {cut}, small targets {small}')
 def account(pg, user):
@@ -30,13 +30,15 @@ with sync_playwright() as p:
     A = account(a, 'lynxx'); shot(a, '03-overview'); fits(a, 'overview')
     a.click('[data-p=validator]'); a.wait_for_selector('.lad'); shot(a, '04-validator'); fits(a, 'validator')
     a.click('[data-p=team]'); a.wait_for_selector('#inv'); a.click('#inv'); a.select_option('#f-role', 'finance'); a.fill('dialog [name=code]', code(A)); a.click('dialog [type=submit]'); a.wait_for_selector('dialog .linkbox'); link = a.inner_text('dialog .linkbox').strip(); shot(a, '05-invite', False); a.click('dialog [data-close]')
-    a.click('[data-p=buybacks]'); a.wait_for_selector('#sim'); a.click('#rules'); a.wait_for_selector('dialog [name=perTradeXrs]')
-    for k, v in dict(perTradeXrs='5000', dailyXrs='10000', weeklyXrs='20000', maxSlippagePct='2', maxImpactPct='1', minPoolXrs='500000', cooldownHours='6').items(): a.fill(f'dialog [name={k}]', v)
+    a.click('[data-p=buybacks]'); a.wait_for_selector('#sim'); a.click('#rules'); a.wait_for_selector('dialog [name=perTradeXrs]'); a.click('#starter'); print('starter limits:', a.evaluate("[...document.querySelectorAll('dialog input.n')].map(i=>i.value)"))
     shot(a, '06-rules', False); a.fill('dialog [name=code]', code(A)); a.click('dialog [type=submit]'); a.wait_for_selector('dialog', state='hidden')
     a.fill('[name=amountXrs]', '1,000'); a.click('#sim [type=submit]'); a.wait_for_selector('.get'); print('simulator:', a.inner_text('.get').replace('\n', ' ')); shot(a, '07-simulator'); fits(a, 'buybacks')
-    a.click('#send'); a.fill('dialog [name=note]', '<img src=x onerror=alert(1)> test'); a.click('dialog [type=submit]'); a.wait_for_selector('article'); print('own proposal buttons:', a.locator('article button').all_inner_texts())
+    a.click('[data-set=after][data-v=burn]'); a.click('#sim [type=submit]'); a.wait_for_selector('.get'); a.click('#send'); a.fill('dialog [name=note]', '<img src=x onerror=alert(1)> test'); a.click('dialog [type=submit]'); a.wait_for_selector('article'); print('own proposal buttons:', a.locator('article button').all_inner_texts())
+    for kind, amt in (('burn', '250,000'), ('give', '1,000,000')):
+        a.click(f'[data-kind={kind}]'); a.fill('[name=amountTwax]', amt); a.click('#sim [type=submit]'); a.wait_for_selector('.get'); print(kind + ':', a.inner_text('.get').replace('\n', ' ')); shot(a, '07-' + kind); fits(a, kind); a.click('#send'); a.click('dialog [type=submit]'); a.wait_for_selector('dialog', state='hidden'); a.wait_for_timeout(400)
+    a.click('[data-p=overview]'); a.wait_for_selector('.trd'); print('trades:', a.locator('.trd li').all_inner_texts()); shot(a, '03-overview-full'); fits(a, 'overview with trades')
     f = page(viewport={'width': 1280, 'height': 860}); f.goto(link); f.wait_for_selector('.linkbox'); F = account(f, 'boss'); print('invite left in address bar:', 'invite' in f.url); shot(f, '08-desktop-overview'); fits(f, 'desktop overview')
-    f.click('[data-p=buybacks]'); f.wait_for_selector('[data-d=approve]'); shot(f, '09-desktop-buybacks'); fits(f, 'desktop buybacks'); f.click('[data-d=approve]'); f.fill('dialog [name=code]', code(F)); f.click('dialog [type=submit]'); f.wait_for_selector('.s-approved'); print('approved; injected images:', f.locator('article img').count())
+    f.click('[data-p=buybacks]'); f.wait_for_selector('[data-d=approve]'); shot(f, '09-desktop-buybacks'); fits(f, 'desktop buybacks'); f.click('[data-d=approve]'); f.fill('dialog [name=code]', code(F)); f.click('dialog [type=submit]'); f.wait_for_selector('.s-approved'); print('waiting:', f.locator('article .h b').all_inner_texts()); print('approved; injected images:', f.locator('article img').count())
     f.click('#pause'); f.fill('dialog [name=why]', 'Rehearsal'); f.click('dialog [type=submit]'); f.wait_for_selector('.only.stop')
     a.click('[data-p=activity]'); a.wait_for_selector('.log'); print('activity:', a.locator('.log p').all_inner_texts()[:6]); shot(a, '10-activity'); fits(a, 'activity')
     a.click('[data-p=team]'); a.wait_for_selector('.tm'); shot(a, '11-team'); fits(a, 'team')
