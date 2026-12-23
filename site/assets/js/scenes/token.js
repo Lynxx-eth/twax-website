@@ -5,7 +5,7 @@
 import { THREE, Stage, loadEnv, tex, clamp, smooth, lerp } from '../three-kit.js';
 
 export const SLICES = [
-  { key: 'minted', name: 'Minted, bought through the launchpad', color: '#e2c736', metal: 1, rough: 0.25 },
+  { key: 'minted', name: 'Minted, through the Xeris Launchpad', color: '#e2c736', metal: 1, rough: 0.25 },
   { key: 'open', name: 'Not minted yet, only the launchpad can mint it', color: '#1c1c1c', metal: 0.55, rough: 0.35 },
 ];
 const HEIGHT = 1.15; // total stack height in scene units
