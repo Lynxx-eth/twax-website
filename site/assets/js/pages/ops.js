@@ -15,6 +15,7 @@ function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v, c = '']) => `<div><dt>${k}</dt><dd class="${v == null ? 'na' : c}">${v ?? 'Not available'}</dd></div>`).join('')}</dl>`;
 function toast(msg, i = 'confirm-circle') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${ic(i)}<span>${esc(msg)}</span>`; $('#toasts').append(t); setTimeout(() => t.remove(), 3600); }
 
+let build = null, outdated = false; // the version this page was opened with, and whether a newer one is out
 let user = null, timer = null, lastTop = 0, simState = { kind: 'buyback', amountXrs: '', slippagePct: '1', after: 'later', amountTwax: '', mode: 'share', minHold: '' }, simResult = null, data = null, run = 0;
 const can = (w) => !!user?.can.includes(w);
 const EXP = 'https://explorer.xerisweb.com';
@@ -32,6 +33,7 @@ async function api(act, body, query = '') {
     j = await r.json();
   } catch (_) { throw new ApiError('Can\'t reach the dashboard. Check your connection and try again.', null, 0); }
   if (r.status === 401 && user) { user = null; clearInterval(timer); if (dlg.open) dlg.close(); toast('You were signed out', 'x-lock'); signIn(); }
+  if (j.build) { build ||= j.build; outdated = j.build !== build; }
   if (!r.ok || !j.ok) throw new ApiError(j.error || 'Something went wrong.', j, r.status);
   return j;
 }
@@ -126,7 +128,7 @@ async function open() {
   if (mine === run && user && ['overview', 'validator'].includes(p)) timer = setInterval(() => { if (!document.hidden) load(p, mine, true); }, 10000);
 }
 async function load(p, mine = run, auto = false) {
-  try { const d = await api(p, undefined, auto ? '&auto=1' : ''); if (mine !== run || !user) return; data = d; DRAW[p](d); } catch (e) {
+  try { const d = await api(p, undefined, auto ? '&auto=1' : ''); if (mine !== run || !user) return; if (outdated && !dlg.open) return location.reload(); data = d; DRAW[p](d); } catch (e) {
     if (mine !== run || !user) return;
     // never leave old numbers on screen looking live
     if (data) { const w = $('.when'); if (w) w.innerHTML = `<b class="st-UNKNOWN">Not updating.</b> ${esc(e.message)}`; $('.stw')?.setAttribute('class', 'stw st-UNKNOWN'); }
@@ -181,6 +183,9 @@ const DRAW = {
   },
   buybacks(d) {
     const p = d.policy, t = d.treasury;
+    const rule = (f, v) => (v == null ? null : `${/XRS|TWAX/.test(f.unit) ? nf(v, 9) : esc(v)}${f.unit === '%' ? '%' : ' ' + f.unit}`);
+    const diff = Object.keys(d.fields).filter((k) => String(p.rules[k]) !== String(d.preset[k]));
+    const saveRules = async (rules, code, msg) => { await api('policy', { rules, code }); toast(msg); simResult = null; load('buybacks'); };
     const k = simState.kind, H = { buyback: ['Try a buyback', 'See what a buyback would cost and get, using the live pool.'], burn: ['Try a burn', 'See what destroying TWAX would do to the supply. A real burn can never be undone.'], give: ['Try a giveaway', 'See who would get TWAX and how much, using the live holder list.'] }[k];
     const twax = field(k === 'burn' ? 'TWAX to burn' : 'TWAX to give away', 'amountTwax', { cls: 'n', value: simState.amountTwax, attrs: 'inputmode="decimal" autocomplete="off" placeholder="100,000"', after: '<span>TWAX</span>' });
     const F = {
@@ -196,7 +201,7 @@ const DRAW = {
     <div class="only">${ic('security')}<div><b>Practice only</b><p>Nothing on this page can spend, burn or send anything.</p></div></div>
     <section class="os cols"><form class="f" id="sim">${F}<button class="btn btn-gold wide" type="submit">Run simulation</button></form><div id="out">${simResult ? result(simResult) : '<p class="empty">Enter an amount to see the result and which rules pass.</p>'}</div></section>
     <section class="os"><h2>Approvals</h2><div class="q">${d.proposals.map(proposal).join('') || '<p class="empty">No simulations sent for approval yet.</p>'}</div></section>
-    <section class="os cols"><div><h2>Spending rules</h2>${p ? kv(Object.entries(d.fields).map(([k, f]) => [esc(f.label), p.rules[k] == null ? null : `${/XRS|TWAX/.test(f.unit) ? nf(p.rules[k], 9) : esc(p.rules[k])}${f.unit === '%' ? '%' : ' ' + f.unit}`])) + `<p class="when">Version ${p.version}, saved by ${esc(p.by)}, ${time(p.at)}.</p>` : '<p class="empty">No rules saved yet. Load the starter limits to practise now. The owner can change them later. Approvals stay locked until rules are saved.</p>'}${can('policy') ? `<div class="acts"><button class="btn btn-ghost" id="rules">${p ? 'Change rules' : 'Set rules'}</button></div>` : ''}</div>
+    <section class="os cols"><div><h2>Spending rules</h2>${kv(Object.entries(d.fields).map(([k, f]) => [esc(f.label), rule(f, p.rules[k])]))}<p class="when">${p.preset ? 'These are the preset rules. They\'re on for everyone until someone changes them.' : `${diff.length ? '' : 'Same as the preset rules. '}Version ${p.version}, saved by ${esc(p.by)}, ${time(p.at)}.`}</p>${can('policy') ? `<div class="acts">${diff.length ? '<button class="btn btn-gold" id="preset">Use preset rules</button>' : ''}<button class="btn btn-ghost" id="rules">Change rules</button></div>` : ''}</div>
       <div><h2>Treasury and pool</h2>${kv([['Treasury wallet', t.set ? `<code>${esc(short(t.address))}</code>` : 'Not set', t.set ? '' : 't'], ['Treasury XRS', t.set ? nf(t.xrs, 2) : null], ['Treasury TWAX', t.set ? nf(t.twax) : null], ...poolRows(d.pool)])}</div></section>
     <section class="os"><h2>Before real buybacks can start</h2><ul class="ck">${d.gate.map((g) => `<li class="${g.done ? 'pass' : 'unknown'}">${ic(g.done ? 'confirm-circle' : 'minus')}<div><b>${esc(g.label)}</b><p>${esc(g.note)}</p></div></li>`).join('')}</ul></section>
     ${can('pause') || can('resume') ? `<section class="os"><h2>Emergency pause</h2><p class="empty">${d.pause ? 'Nobody can propose or approve while this is on.' : 'Stops all proposals and approvals straight away.'}</p><div class="acts">${d.pause ? (can('resume') ? '<button class="btn btn-gold" id="resume">Resume</button>' : '') : can('pause') ? '<button class="btn btn-red" id="pause">Pause everything</button>' : ''}</div></section>` : ''}`;
@@ -206,7 +211,8 @@ const DRAW = {
     f.querySelectorAll('[data-set]').forEach((x) => x.addEventListener('click', () => { simState[x.dataset.set] = x.dataset.v; f.querySelectorAll(`[data-set="${x.dataset.set}"]`).forEach((y) => y.setAttribute('aria-pressed', y === x)); stale(); }));
     onForm(f, async () => { simResult = (await api('simulate', simState)).sim; simState.key = crypto.randomUUID(); $('#out').innerHTML = result(simResult); bindOut(); if (innerWidth < 900) $('#out').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
     bindOut();
-    $('#rules')?.addEventListener('click', () => { confirmCode({ title: 'Spending rules', text: 'These are safety limits. Every change is logged.', button: 'Save rules', extra: '<div><button class="btn btn-ghost wide" type="button" id="starter">Fill in the starter limits</button><p class="help">Small, careful numbers for practice. Agree the real ones with the owner.</p></div>' + Object.entries(d.fields).map(([k, x]) => field(esc(x.label), k, { cls: 'n', value: p?.rules[k] ?? '', attrs: 'inputmode="decimal" autocomplete="off"', after: `<span>${x.unit}</span>` })).join('') }, async (v) => { const { code, ...rules } = v; await api('policy', { rules, code }); toast('Rules saved'); simResult = null; load('buybacks'); }); $('#starter').addEventListener('click', () => { for (const [n, v] of Object.entries(d.starter)) $(`dialog [name="${n}"]`).value = Number(v).toLocaleString('en-US', { maximumFractionDigits: 9 }); toast('Filled in. Check them, then save.'); }); });
+    $('#preset')?.addEventListener('click', () => confirmCode({ title: 'Use the preset rules?', text: 'These lines change. You can change them back any time.', button: 'Use preset rules', extra: kv(diff.map((k) => [esc(d.fields[k].label), `${rule(d.fields[k], p.rules[k]) ?? 'Not set'} to ${rule(d.fields[k], d.preset[k])}`])) }, (v) => saveRules(d.preset, v.code, 'Preset rules are on')));
+    $('#rules')?.addEventListener('click', () => confirmCode({ title: 'Spending rules', text: 'These are safety limits. Every change is logged.', button: 'Save rules', extra: Object.entries(d.fields).map(([k, x]) => field(esc(x.label), k, { cls: 'n', value: p.rules[k] ?? '', attrs: 'inputmode="decimal" autocomplete="off"', after: `<span>${x.unit}</span>` })).join('') }, ({ code, ...rules }) => saveRules(rules, code, 'Rules saved')));
     $('#pause')?.addEventListener('click', () => { sheet(`<form class="f"><h2 id="dlg-t">Pause everything?</h2><p>This takes effect straight away for everyone.</p>${field('Reason (optional)', 'why', { optional: true, attrs: 'maxlength="200"' })}<button class="btn btn-red wide" type="submit">Pause now</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`); onForm($('form', dlg), async (v) => { await api('pause', v); dlg.close(); toast('Everything is paused', 'x-lock'); simResult = null; load('buybacks'); }); });
     $('#resume')?.addEventListener('click', () => confirmCode({ title: 'Resume?', text: 'Check that the reason for the pause is fixed.', button: 'Resume' }, async (v) => { await api('resume', v); toast('Resumed'); load('buybacks'); }));
     view.querySelectorAll('[data-d]').forEach((b) => b.addEventListener('click', () => {
@@ -245,7 +251,7 @@ const DRAW = {
 };
 function stale() { if (simResult) { simResult = null; $('#out').innerHTML = '<p class="empty">Something changed. Run the simulation again.</p>'; } }
 const checksHtml = (s) => `<h2 style="margin:26px 0 4px">${{ clear: 'Every rule passes', incomplete: 'Some checks can\'t be done yet', blocked: 'A rule blocks this' }[s.verdict]}</h2><ul class="ck">${s.checks.map((c) => `<li class="${c.state}">${ic({ pass: 'confirm-circle', fail: 'close', unknown: 'question-circle' }[c.state])}<div><b>${esc(c.label)}</b><p>${esc(c.detail)}</p></div></li>`).join('')}</ul>
-  ${can('propose') && s.verdict !== 'blocked' && s.policyVersion ? '<div class="acts"><button class="btn btn-gold wide" id="send">Send for approval</button></div>' : ''}`;
+  ${can('propose') && s.verdict !== 'blocked' ? '<div class="acts"><button class="btn btn-gold wide" id="send">Send for approval</button></div>' : ''}`;
 function result(s) {
   if (s.kind === 'burn') return `<div class="get"><p class="muted">TWAX left after the burn</p><div class="o">${nf(s.supplyAfter)}</div><p>${sig(s.supplyPct, 3)}% of all TWAX would be gone for good</p></div>
   ${kv([['Burned', `${nf(s.amountTwax, 2)} TWAX`], ['TWAX today', nf(s.supplyBefore)], ['Network fee', `${s.networkFeeXrs} XRS`]])}<p class="when">Burning makes TWAX scarcer. It doesn't promise a higher price.</p>${checksHtml(s)}`;

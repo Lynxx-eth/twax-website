@@ -4,7 +4,12 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 
 // The only inline script on the site. Its hash goes into the Content Security Policy.
-const IMPORTMAP = '{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/"}}';
+// Browsers were once told to keep our own scripts and styles for 7 days, so updates didn't show up.
+// They are now re-checked on every visit (see vercel.json). ?v=2 gives them a new address, which
+// drops the old saved copies. The import map does the same for files that scripts load themselves.
+const V = '?v=2';
+const own = (dir) => readdirSync(dir).sort().flatMap((n) => (statSync(join(dir, n)).isDirectory() ? own(join(dir, n)) : n.endsWith('.js') ? [`./${join(dir, n).replaceAll('\\', '/').replace('site/', '')}`] : []));
+const IMPORTMAP = JSON.stringify({ imports: { three: './assets/vendor/three.module.min.js', 'three/addons/': './assets/vendor/addons/', ...Object.fromEntries(own('site/assets/js').map((f) => [f, f + V])) } });
 const IMPORTMAP_HASH = `'sha256-${createHash('sha256').update(IMPORTMAP).digest('base64')}'`;
 export const CSP = [
   "default-src 'self'",
@@ -64,9 +69,9 @@ function head(p) {
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/site.css">
+<link rel="stylesheet" href="assets/css/site.css${V}">
 ${existsSync(`src/${p.id}.css`) ? `<style>\n${readFileSync(`src/${p.id}.css`, 'utf8')}\n</style>` : ''}
-<script src="assets/js/boot.js"></script>
+<script src="assets/js/boot.js${V}"></script>
 <script type="importmap">${IMPORTMAP}</script>
 </head>`;
 }
@@ -162,8 +167,8 @@ ${footer()}
 <script defer src="assets/vendor/SplitText.min.js"></script>
 <script defer src="assets/vendor/ScrambleTextPlugin.min.js"></script>
 <script defer src="assets/vendor/lenis.min.js"></script>
-<script type="module" src="assets/js/site.js"></script>
-${existsSync(`site/assets/js/pages/${p.id}.js`) ? `<script type="module" src="assets/js/pages/${p.id}.js"></script>` : ''}
+<script type="module" src="assets/js/site.js${V}"></script>
+${existsSync(`site/assets/js/pages/${p.id}.js`) ? `<script type="module" src="assets/js/pages/${p.id}.js${V}"></script>` : ''}
 </body>
 </html>
 `;
@@ -186,12 +191,13 @@ function app(id, title) {
 <link rel="icon" href="assets/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
 <link rel="preload" href="assets/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/css/site.css">
-<link rel="stylesheet" href="assets/css/${id}.css">
+<link rel="stylesheet" href="assets/css/site.css${V}">
+<link rel="stylesheet" href="assets/css/${id}.css${V}">
+<script type="importmap">${IMPORTMAP}</script>
 </head>
 <body data-page="${id}">
 ${readFileSync(`src/${id}.html`, 'utf8')}
-<script type="module" src="assets/js/pages/${id}.js"></script>
+<script type="module" src="assets/js/pages/${id}.js${V}"></script>
 </body>
 </html>
 `;

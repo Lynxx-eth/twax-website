@@ -29,6 +29,10 @@ Nobody can approve their own proposal, whatever their role.
 - `api/_lib/net.js`: reads the Xeris node and explorer. `api/_lib/sim.js`: the simulator, in whole base units. `api/_lib/store.js`: Redis. `api/_lib/notify.js`: Telegram.
 - `src/ops.html`, `site/assets/css/ops.css`, `site/assets/js/pages/ops.js`: the screens.
 
+**Preset rules.** Spending rules are on from the first sign-in (`PRESET` in `api/_lib/sim.js`), for everyone, until someone saves different ones. **Use preset rules** in the Treasury tab brings them back. The owner still has to agree the real limits.
+
+**Updates.** Our own scripts and styles are re-checked on every visit, and an open dashboard reloads itself after a new version is published, unless a pop-up is open.
+
 Protection: HttpOnly, Secure, SameSite=Strict cookie; same-origin and header checks on every change; limits on sign-in tries; a fresh code for approvals, rules, team changes and resuming; 30 minutes idle and 8 hours maximum; changes saved together with their log entry; upstream addresses limited to `https` on `xerisweb.com`.
 
 ## What it does not do yet

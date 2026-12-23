@@ -155,10 +155,13 @@ test('the simulator refuses bad input and unreadable or fake pools', async () =>
   for (const s of ['x', -1, 51]) assert.equal((await c.post('simulate', { amountXrs: '10', slippagePct: s })).status, 400);
   net._clear(); R = routes({ tokenA: 'lp_twax-15xqcbru2s' }); assert.equal((await c.post('simulate', { amountXrs: '10', slippagePct: 1 })).status, 400);
 });
-test('without approved rules the result is incomplete and can\'t be proposed', async () => {
-  const r = await people.otto.c.post('simulate', { amountXrs: '1,000', slippagePct: 1 });
-  assert.equal(r.sim.verdict, 'incomplete'); assert.equal(r.sim.live, false);
-  assert.equal((await people.otto.c.post('propose', { amountXrs: '1000', slippagePct: 1, key: key() })).status, 409);
+test('the preset rules are on and enforced before anyone saves rules', async () => {
+  const c = people.otto.c, d = await c.get('buybacks');
+  assert.equal(d.policy.preset, true); assert.deepEqual(d.policy.rules, sim.PRESET); assert.equal(d.gate[1].done, false);
+  const r = await c.post('simulate', { amountXrs: sim.PRESET.perTradeXrs, slippagePct: 1 });
+  assert.equal(r.sim.verdict, 'incomplete'); assert.equal(r.sim.live, false); // only the wallet is missing
+  assert.deepEqual(r.sim.checks.filter((k) => k.state !== 'pass').map((k) => k.id), ['treasury']);
+  assert.equal((await c.post('propose', { amountXrs: '5001', slippagePct: 1, key: key() })).status, 409);
 });
 test('rules: checked, need a code, and are enforced', async () => {
   const f = people.fina.c;
@@ -225,7 +228,7 @@ test('burns and giveaways don\'t use up the buyback limit', async () => {
   const s = (await people.otto.c.post('simulate', { amountXrs: '10', slippagePct: 1, after: 'burn' })).sim;
   assert.match(s.checks.find((c) => c.id === 'daily').detail, /^10 XRS/); assert.equal(s.after, 'burn');
 });
-test('the starter limits are valid rules', () => assert.equal(sim.cleanPolicy(sim.STARTER).error, undefined));
+test('the preset rules are valid', () => assert.deepEqual(sim.cleanPolicy(sim.PRESET).policy, sim.PRESET));
 test('trades show the right side, amount and time, and admit what is unknown', async () => {
   const t = await people.vera.c.get('trades');
   assert.equal(t.known, true); assert.equal(t.trades[0].side, 'sell'); assert.equal(t.trades[0].paid, 250000); assert.equal(t.trades[0].sig, SIG);

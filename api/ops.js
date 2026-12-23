@@ -11,6 +11,8 @@ const { randomUUID } = require('node:crypto');
 
 class Refuse extends Error { constructor(code, msg, extra) { super(msg); this.code = code; this.extra = extra; } }
 const need = (ok, code, msg) => { if (!ok) throw new Refuse(code, msg); };
+// Lets an open dashboard notice that a newer one has been published.
+const BUILD = (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7);
 const DAY = 864e5;
 
 function reply(res, code, obj) {
@@ -65,7 +67,7 @@ const allow = (ctx, what) => need(auth.can(ctx.user, what), 403, 'Your role can\
 
 /* ---- shared reads ---- */
 const getPause = () => store.getObj('pause');
-const getPolicy = () => store.getObj('policy');
+const getPolicy = async () => (await store.getObj('policy')) || { version: 0, rules: sim.PRESET, preset: true };
 const proposals = async () => Object.values(await store.hashAll('proposals')).filter(Boolean).sort((a, b) => b.at - a.at);
 const withExpiry = (p) => (p.status === 'proposed' && Date.now() - p.at > DAY ? { ...p, status: 'expired' } : p);
 const kindOf = (p) => p.kind || 'buyback';
@@ -112,16 +114,16 @@ async function runSim(input) {
   need(Object.hasOwn(KINDS, kind), 400, 'That request could not be read.');
   if (kind !== 'buyback') {
     const [treasury, policy, pause, extra] = await Promise.all([net.readTreasury(), getPolicy(), getPause(), kind === 'burn' ? net.readSupply() : net.readHolders()]);
-    const base = { amountTwax: input.amountTwax, treasury, policy: policy?.rules, paused: !!pause };
+    const base = { amountTwax: input.amountTwax, treasury, policy: policy.rules, paused: !!pause };
     const r = kind === 'burn' ? sim.burn({ ...base, supply: extra }) : sim.giveaway({ ...base, mode: input.mode, minHold: input.minHold, holders: extra, exclude: [treasury.address, ENV.creator] });
     need(!r.error, 400, r.error);
-    return { ...r.result, policyVersion: policy?.version || 0 };
+    return { ...r.result, policyVersion: policy.version };
   }
   const amount = sim.parseUnits(input.amountXrs);
   const [pool, treasury, policy, pause, ps, official] = await Promise.all([net.readPool(), net.readTreasury(), getPolicy(), getPause(), proposals(), amount ? net.officialQuote(amount) : null]);
-  const r = sim.simulate({ amountXrs: input.amountXrs, slippagePct: input.slippagePct, pool, treasury, policy: policy?.rules, paused: !!pause, history: approvedHistory(ps), official });
+  const r = sim.simulate({ amountXrs: input.amountXrs, slippagePct: input.slippagePct, pool, treasury, policy: policy.rules, paused: !!pause, history: approvedHistory(ps), official });
   need(!r.error, 400, r.error);
-  return { ...r.result, kind, after: Object.hasOwn(AFTER, String(input.after)) ? input.after : 'later', policyVersion: policy?.version || 0 };
+  return { ...r.result, kind, after: Object.hasOwn(AFTER, String(input.after)) ? input.after : 'later', policyVersion: policy.version };
 }
 const gist = (s) => (s.kind === 'burn' ? `burn ${s.amountTwax} TWAX` : s.kind === 'give' ? `give ${s.amountTwax} TWAX to ${s.people} holders` : `spend ${s.amountXrs} XRS${s.after && s.after !== 'later' ? `, then ${AFTER[s.after].toLowerCase()}` : ''}`);
 
@@ -165,10 +167,10 @@ const GET = {
   },
   async buybacks() {
     const [pool, treasury, policy, pause, ps] = await Promise.all([net.readPool(), net.readTreasury(), getPolicy(), getPause(), proposals()]);
-    return { at: Date.now(), pool: poolView(pool), treasury: treasuryView(treasury), policy, pause, fields: sim.POLICY, starter: sim.STARTER, proposals: ps.slice(0, 50).map(withExpiry), live: false,
+    return { at: Date.now(), pool: poolView(pool), treasury: treasuryView(treasury), policy, pause, fields: sim.POLICY, preset: sim.PRESET, proposals: ps.slice(0, 50).map(withExpiry), live: false,
       gate: [
         { label: 'Token and pool confirmed on Xeris mainnet', done: pool.ok, note: pool.ok ? 'Checked live just now.' : 'The pool can\'t be read right now.' },
-        { label: 'Spending rules saved', done: !!policy, note: policy ? `Version ${policy.version}, saved by ${policy.by}.` : 'Set them below.' },
+        { label: 'Spending rules saved', done: !policy.preset, note: policy.preset ? 'The preset rules are on. The owner still has to agree them.' : `Version ${policy.version}, saved by ${policy.by}.` },
         { label: 'Treasury wallet chosen', done: treasury.set, note: treasury.set ? 'Address is set. Ownership still needs proof.' : 'The owner decides which wallet pays.' },
         { label: 'Two people named: one proposes, one approves', done: Object.values(await store.hashAll('users')).filter((u) => auth.can(u, 'approve')).length >= 2, note: 'Nobody can approve their own buyback.' },
         { label: 'What happens to bought TWAX', done: false, note: 'Hold, burn or give away can be picked on each buyback. The owner still has to agree the plan.' },
@@ -274,7 +276,6 @@ const POST = {
     try {
       const s = await runSim(b); // worked out again here, never taken from the browser
       if (s.verdict === 'blocked') { await log(ctx, `${s.kind}.blocked`, `Tried to ${gist(s)}, but a rule blocked it: ${s.checks.filter((c) => c.state === 'fail').map((c) => c.label.toLowerCase()).join(', ')}.`); throw new Refuse(409, 'A rule blocks this. Change the amount and try again.'); }
-      need(s.policyVersion > 0, 409, 'Save the spending rules before asking for approval.');
       const p = { id, at: Date.now(), by: ctx.user.id, kind: s.kind, status: 'proposed', live: false, note, sim: s, txHash: null };
       await store.tx([['HSET', 'proposals', id, JSON.stringify(p)], ...logCmds(ctx, `${s.kind}.proposed`, `Practice ${KINDS[s.kind]} ${id} is waiting for approval: ${gist(s)}.`)]);
       return { id };
@@ -321,10 +322,10 @@ const POST = {
     await freshCode(ctx, b.code);
     const ok = await store.withLock('policy', async () => {
       const old = await getPolicy();
-      const changed = Object.keys(r.policy).filter((k) => String(old?.rules?.[k]) !== String(r.policy[k])).map((k) => `${sim.POLICY[k].label}: ${r.policy[k]} ${sim.POLICY[k].unit}`);
-      need(changed.length, 400, 'Nothing changed.');
-      const next = { version: (old?.version || 0) + 1, rules: r.policy, by: ctx.user.id, at: Date.now() };
-      await store.tx([['SET', 'policy', JSON.stringify(next)], ...logCmds(ctx, 'policy.saved', `Rules version ${next.version}. ${changed.join('; ')}.`)]);
+      const changed = Object.keys(r.policy).filter((k) => String(old.rules[k]) !== String(r.policy[k])).map((k) => `${sim.POLICY[k].label}: ${r.policy[k]} ${sim.POLICY[k].unit}`);
+      need(changed.length || old.preset, 400, 'Nothing changed.');
+      const next = { version: old.version + 1, rules: r.policy, by: ctx.user.id, at: Date.now() };
+      await store.tx([['SET', 'policy', JSON.stringify(next)], ...logCmds(ctx, 'policy.saved', `Rules version ${next.version}. ${changed.join('; ') || 'The preset rules, unchanged'}.`)]);
       return true;
     });
     need(ok, 409, 'Someone else is changing the rules. Try again.');
@@ -373,7 +374,7 @@ module.exports = async (req, res) => {
       const live = store.ready() && auth.secretOk();
       if (live) ctx.user = await auth.currentUser(req, ctx.url.searchParams.get('auto') !== '1'); // automatic refreshes don't count as activity
       if (act !== 'session') { need(live, 503, 'The dashboard isn\'t set up yet.'); need(ctx.user, 401, 'Sign in to continue.'); need(await store.underLimit('get:' + ctx.user.id, 240, 60), 429, 'Too many requests. Wait a minute.'); }
-      return reply(res, 200, { ok: true, ...(await GET[act](ctx)) });
+      return reply(res, 200, { ok: true, ...(await GET[act](ctx)), ...(ctx.user ? { build: BUILD } : {}) });
     }
     need(req.method === 'POST', 405, 'Use GET or POST.');
     need(Object.hasOwn(POST, act) || Object.hasOwn(OPEN_POST, act), 404, 'No such action.');

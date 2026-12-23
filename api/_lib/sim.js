@@ -40,8 +40,8 @@ const POLICY = {
   cooldownHours: { label: 'Wait between buybacks', unit: 'hours' },
   maxTwaxMove: { label: 'Most to burn or give away at once', unit: 'TWAX' },
 };
-// Careful starting values for practice. The owner decides the real ones.
-const STARTER = { perTradeXrs: '5000', dailyXrs: '10000', weeklyXrs: '30000', maxSlippagePct: 1, maxImpactPct: 0.5, minPoolXrs: '1000000', cooldownHours: 12, maxTwaxMove: '5000000' };
+// The preset rules. They apply until someone saves their own. The owner decides the real ones.
+const PRESET = { perTradeXrs: '5000', dailyXrs: '10000', weeklyXrs: '30000', maxSlippagePct: 1, maxImpactPct: 0.5, minPoolXrs: '1000000', cooldownHours: 12, maxTwaxMove: '5000000' };
 function cleanPolicy(p) {
   const out = {};
   for (const [k, d] of Object.entries(POLICY)) {
@@ -149,4 +149,4 @@ function giveaway({ amountTwax, mode, minHold, holders, exclude = [], now = Date
     sample: sorted.slice(0, 5).map((h) => ({ address: h.address, amount: fmt(h.amount) })), listHash: require('node:crypto').createHash('sha256').update(out.map((h) => `${h.address}:${h.amount}`).sort().join('\n')).digest('hex'),
     transactions: Number(txs), networkFeeXrs: fmt(txs * NET_FEE), checks, verdict: verdictOf(checks), quotedAt: now, live: false } };
 }
-module.exports = { parseUnits, fmt, quote, simulate, burn, giveaway, cleanPolicy, POLICY, STARTER };
+module.exports = { parseUnits, fmt, quote, simulate, burn, giveaway, cleanPolicy, POLICY, PRESET };
