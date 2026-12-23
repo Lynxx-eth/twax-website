@@ -1,0 +1,36 @@
+[Unit]
+Description=TWAX Xeris node
+Documentation=https://xerisweb.com/docs/node
+After=network-online.target
+Wants=network-online.target
+# Stop trying after 5 crashes in 10 minutes, instead of restarting forever.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=xrs
+Group=xrs
+# The node writes its second set of keys (dilithium3_*.bin) to this folder.
+WorkingDirectory=/var/lib/twax-xrs
+EnvironmentFile=/etc/twax-xrs/node.env
+ExecStart=/usr/local/bin/xrs-node $XRS_ARGS
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=120
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/twax-xrs
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
