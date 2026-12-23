@@ -40,7 +40,7 @@ Protection: HttpOnly, Secure, SameSite=Strict cookie; same-origin and header che
 
 ## Alerts on your phone, day and night
 
-Vercel runs `api/watch.js` every 15 minutes, on the preview and on the live site. It has no public address. On the free plan Vercel may start each run up to 15 minutes late, so a problem can take about half an hour to reach you.
+On the live site, Vercel runs `api/watch.js` every 15 minutes, starting by itself. It has no public address. **On previews it starts switched off.** To try it there, open **Observability, Schedules** in Vercel, pick the preview branch, and press **Run Schedule**. After going live, check that the first run worked on the same page. On the free plan Vercel may start each run up to 15 minutes late, so a problem can take about half an hour to reach you.
 
 To get the alerts in Telegram:
 

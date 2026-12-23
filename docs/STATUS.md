@@ -8,7 +8,6 @@
 - TWAX token and trading pool confirmed on Xeris mainnet
 - Private dashboard: sign-in with authenticator codes, four roles, activity log, pause switch
 - Live Xeris monitoring, alerts, TWAX price and trade history
-- Automatic checks every 15 minutes, day and night
 - Validator page that shows seven separate steps with evidence
 - Practice buybacks, burns and giveaways, with limits and approval by a second person
 - White paper 2.2, runbooks, security write-up, node kit, automatic checks on every code change
@@ -17,6 +16,7 @@
 
 | Item | What's missing |
 | --- | --- |
+| Checks every 15 minutes, day and night | Built and tested here. Vercel starts it when the site goes live, so its first real run still has to be confirmed |
 | Alerts on your phone | Built and tested. Needs your Telegram bot's token and chat ID in Vercel |
 | Node setup | Scripts are ready. Never run on a real node, because its source isn't public |
 | Server figures (processor, memory, disk) | Needs the server |
