@@ -18,6 +18,8 @@ const ENV = {
   tokenId: safeId(process.env.TWAX_TOKEN_ID, 'lp_twax-0mjttf5aik'),
   launchpadId: safeId(process.env.TWAX_LAUNCHPAD_ID, 'twax-0mjttf5aik'),
   xrsPool: safeId(process.env.XRS_USD_POOL, 'xrs-xusdc-mainnet-v1'),
+  // the TWAX/XRS DEX pool the chain opened when the launchpad sale finished
+  twaxPool: safeId(process.env.TWAX_XRS_POOL, 'lp_twax-0mjttf5aik_xrs_pool'),
 };
 
 async function getJSON(path, ms = 7000) {
@@ -57,6 +59,25 @@ function findNum(o, re, depth = 0) {
   return NaN;
 }
 
+// The node answers /tokens in pages with a next_after cursor. Read pages until every wanted
+// token is found, the list ends, or the time budget runs out.
+async function getTokens(wanted, budgetMs = 7500) {
+  const end = Date.now() + budgetMs;
+  const found = new Map(), seen = new Set();
+  let after = null;
+  for (let page = 0; page < 20; page++) {
+    const left = end - Date.now();
+    if (left < 250) break;
+    const j = await getJSON('/tokens' + (after ? `?after=${encodeURIComponent(after)}` : ''), left);
+    if (!j) break;
+    for (const t of list(j)) if (wanted.includes(t?.token_id)) found.set(t.token_id, t);
+    after = typeof j.next_after === 'string' ? j.next_after : null;
+    if (found.size === wanted.length || !after || seen.has(after)) break;
+    seen.add(after);
+  }
+  return found;
+}
+
 // for /api/market?probe=1: did a node route answer, and with what shape?
 async function probe(path) {
   const ctl = new AbortController();
@@ -75,4 +96,4 @@ async function probe(path) {
   } catch (e) { return { path, status: 0, error: e.name }; } finally { clearTimeout(t); }
 }
 
-module.exports = { ENV, getJSON, probe, send, list, unwrap, num, pick, findNum };
+module.exports = { ENV, getJSON, getTokens, probe, send, list, unwrap, num, pick, findNum };

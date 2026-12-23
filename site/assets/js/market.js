@@ -6,7 +6,7 @@ import { icon, popNumber, RM } from './site.js';
 export const TOKEN_ID = 'lp_twax-0mjttf5aik';
 export const MAX_SUPPLY = 1_000_000_000;
 // last value read by hand from the Xeris mainnet node, shown only if live data can't load
-export const SNAPSHOT = { supply: 504597116, when: '18 Dec 2026' };
+export const SNAPSHOT = { supply: 1000000000, when: '23 Dec 2026' };
 const KEY = 'twax-px-v1';
 const subs = new Set();
 let last = null;

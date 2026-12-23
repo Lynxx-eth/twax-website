@@ -3,14 +3,16 @@
 //
 // GET /api/market?probe=1 → shows which Xeris node routes answered (status only, no data
 // beyond what the node publishes). Use it once after deploying to confirm the price source.
-const { ENV, getJSON, probe, send, list, unwrap, num, pick, findNum } = require('./_lib/xeris');
+const { ENV, getJSON, getTokens, probe, send, list, unwrap, num, pick, findNum } = require('./_lib/xeris');
 
-// Price routes, in the order the official xeris-sdk uses them for launchpad coins.
+// Price routes, best first. The launchpad sale is finished, so the DEX pool is the real market;
+// the launchpad routes stay as fallbacks, in the order the official xeris-sdk uses them.
 // TWAX's launchpad coin is twax-0mjttf5aik (launchpad.xerisweb.com/coin/twax-0mjttf5aik).
 const ONE_XRS = 1_000_000_000; // lamports
 function priceRoutes() {
   const ids = [...new Set([ENV.launchpadId, ENV.tokenId])];
   return [
+    { kind: 'state', path: `/contract/${encodeURIComponent(ENV.twaxPool)}` },
     ...ids.map((id) => ({ kind: 'quote', path: `/launchpad/${encodeURIComponent(id)}/quote?xrs_amount=${ONE_XRS}` })),
     ...ids.map((id) => ({ kind: 'quote', path: `/contract/${encodeURIComponent(id)}/quote?xrs_amount=${ONE_XRS}` })),
     ...ids.map((id) => ({ kind: 'state', path: `/contract/${encodeURIComponent(id)}` })),
@@ -37,6 +39,7 @@ function fromQuote(q, dec) {
 function fromState(st, dec) {
   const s = st?.state?.Launchpad || st?.state?.Swap || st?.state || st;
   if (!s || typeof s !== 'object') return null;
+  if (s.finalized === true || s.is_active === false || st?.is_active === false) return null; // a closed sale keeps its last price forever
   // a swap pool: reserves are a/b, with token ids saying which side is which
   const ta = s.token_a || s.token_a_id, tb = s.token_b || s.token_b_id;
   if (ta && tb) {
@@ -65,12 +68,11 @@ module.exports = async (req, res) => {
 
   // everything is fetched at once, so a slow or failing route can't push past the time limit
   const routes = priceRoutes();
-  const [tokensJ, poolJ, ...routeJ] = await Promise.all([
-    getJSON('/tokens'), getJSON(`/contract/${encodeURIComponent(ENV.xrsPool)}`),
+  const [tokens, poolJ, ...routeJ] = await Promise.all([
+    getTokens([ENV.tokenId, 'xeris_usdc']), getJSON(`/contract/${encodeURIComponent(ENV.xrsPool)}`),
     ...routes.map((r) => getJSON(r.path, 6000)),
   ]);
-  const tokens = list(tokensJ);
-  const twax = tokens.find((t) => t.token_id === ENV.tokenId);
+  const twax = tokens.get(ENV.tokenId);
   if (!twax) return send(res, 502, { ok: false, error: 'Could not read TWAX from the Xeris node' });
   // guard against a look-alike: the real TWAX must match id, symbol and name
   if (twax.symbol !== 'TWAX' || !/^Together We Are/i.test(twax.name || '')) return send(res, 502, { ok: false, error: 'Token record did not match TWAX' });
@@ -84,7 +86,7 @@ module.exports = async (req, res) => {
   const pool = unwrap(poolJ);
   const st = pool?.state?.Swap || pool?.state || pool;
   if (st) {
-    const usdc = tokens.find((t) => t.token_id === 'xeris_usdc');
+    const usdc = tokens.get('xeris_usdc');
     const usdcDec = Number(usdc?.decimals ?? 6);
     const aIsXrs = (st.token_a || st.token_a_id) === 'xrs_native';
     const ra = pick(st, ['reserve_a']), rb = pick(st, ['reserve_b']);
