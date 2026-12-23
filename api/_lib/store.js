@@ -7,7 +7,9 @@ const PREFIX = `twax:${process.env.VERCEL_ENV || 'local'}:`;
 const MEMORY = process.env.OPS_MEMORY_STORE === '1' && !process.env.VERCEL;
 
 class StoreError extends Error {}
-const ready = () => MEMORY || (/^https:\/\//.test(URL_) && TOKEN.length > 10);
+// https only; plain http is allowed just for a Redis running on this computer
+const urlOk = /^https:\/\//.test(URL_) || (!process.env.VERCEL && /^http:\/\/127\.0\.0\.1:/.test(URL_));
+const ready = () => MEMORY || (urlOk && TOKEN.length > 10);
 
 async function rest(path, body) {
   if (!ready()) throw new StoreError('Storage is not connected');
