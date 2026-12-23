@@ -3,7 +3,7 @@
     python3 tools/whitepaper_pdf.py            (or: npm run pdf)
 
 Reads the <article id="doc"> in src/whitepaper.html and writes
-site/assets/docs/TWAX-Protocol-White-Paper-v2.1.pdf. Edit the HTML, then re-run this.
+site/assets/docs/TWAX-Protocol-White-Paper-v2.2.pdf. Edit the HTML, then re-run this.
 Needs: pip install reportlab
 """
 import html
@@ -25,7 +25,7 @@ from reportlab.platypus.flowables import Flowable
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src', 'whitepaper.html')
-OUT = os.path.join(ROOT, 'site', 'assets', 'docs', 'TWAX-Protocol-White-Paper-v2.1.pdf')
+OUT = os.path.join(ROOT, 'site', 'assets', 'docs', 'TWAX-Protocol-White-Paper-v2.2.pdf')
 COIN = os.path.join(ROOT, 'site', 'assets', 'img', 'coin-512.png')
 FONTS = os.path.join(ROOT, 'tools', 'pdf-fonts')
 
@@ -294,7 +294,7 @@ def cover(canvas, doc):
     canvas.drawCentredString(w / 2, h * 0.34 - 26, 'A community coin on Xeris Mainnet Beta, traded against XRS')
     canvas.setFillColor(GOLD_LIGHT)
     canvas.setFont('ManB', 10.5)
-    canvas.drawCentredString(w / 2, h * 0.34 - 60, 'WHITE PAPER  ·  VERSION 2.1  ·  18 DECEMBER 2026')
+    canvas.drawCentredString(w / 2, h * 0.34 - 60, 'WHITE PAPER  ·  VERSION 2.2  ·  23 DECEMBER 2026')
     canvas.setFillColor(colors.HexColor('#9a9a9a'))
     canvas.setFont('Mono', 9)
     canvas.drawCentredString(w / 2, h * 0.34 - 82, 'Token ID  lp_twax-0mjttf5aik')
@@ -312,7 +312,7 @@ def page(canvas, doc):
     canvas.line(20 * mm, 15 * mm, w - 20 * mm, 15 * mm)
     canvas.setFont('ManB', 7.8)
     canvas.setFillColor(MUTED)
-    canvas.drawString(20 * mm, 10 * mm, 'THE TWAX PROTOCOL  ·  VERSION 2.1')
+    canvas.drawString(20 * mm, 10 * mm, 'THE TWAX PROTOCOL  ·  VERSION 2.2')
     canvas.drawRightString(w - 20 * mm, 10 * mm, f'Page {doc.page - 1}')
     canvas.restoreState()
 
@@ -327,7 +327,7 @@ def main():
     w, h = A4
     margin = 20 * mm
     width = w - 2 * margin
-    doc = BaseDocTemplate(OUT, pagesize=A4, title='The TWAX Protocol, Version 2.1', author='TWAX community',
+    doc = BaseDocTemplate(OUT, pagesize=A4, title='The TWAX Protocol, Version 2.2', author='TWAX community',
                           subject='TWAX white paper', leftMargin=margin, rightMargin=margin,
                           topMargin=18 * mm, bottomMargin=22 * mm)
     doc.addPageTemplates([

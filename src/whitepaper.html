@@ -3,10 +3,10 @@
   <div class="shade"></div>
   <div class="wrap copy">
     <div class="crumb"><span class="ic"><i data-i="document-list"></i></span>White paper</div>
-    <h1 class="h-page" data-split>The TWAX Protocol, Version 2.1</h1>
-    <p class="lead">Updated 18 December 2026 to match how TWAX actually launched. Every feature is marked live, planned or retired, so you always know what exists today.</p>
+    <h1 class="h-page" data-split>The TWAX Protocol, Version 2.2</h1>
+    <p class="lead">Updated 23 December 2026: the launchpad sale is finished and all TWAX is minted. Every feature is marked live, planned or retired, so you always know what exists today.</p>
     <div class="ctas">
-      <a class="btn venom" href="assets/docs/TWAX-Protocol-White-Paper-v2.1.pdf" target="_blank" rel="noopener"><i data-i="download-loop"></i>Download PDF</a>
+      <a class="btn venom" href="assets/docs/TWAX-Protocol-White-Paper-v2.2.pdf" target="_blank" rel="noopener"><i data-i="download-loop"></i>Download PDF</a>
       <a class="btn btn-ghost" href="#read"><i data-i="document-list"></i>Read online</a>
     </div>
   </div>
@@ -31,9 +31,9 @@
     </aside>
     <article class="doc" id="doc">
       <header class="doc-h">
-        <p class="kick">The TWAX Protocol, Version 2.1</p>
+        <p class="kick">The TWAX Protocol, Version 2.2</p>
         <p class="doc-sub">Together We Are Xeris: a community coin on Xeris Mainnet Beta, hard-capped at 1,000,000,000 and traded against XRS, with a public plan for staking baskets, rewards, buybacks and burns.</p>
-        <div class="callout"><b>What changed in Version 2.1.</b> TWAX launched on the Xeris Launchpad, not through a custom sale contract. This edition matches the paper to that launch. The chain enforces the 1,000,000,000 cap, and only the launchpad can mint. The per-wallet launch cap, the fair-launch and presale framework and the fixed allocation table are retired, because the launchpad does not use them. Staking baskets, rewards, halvings, buybacks, burns, the Year 3 phase and staked voting stay in the paper as plans, marked Planned until each one goes live.</div>
+        <div class="callout"><b>What changed in Version 2.2.</b> The launchpad sale is finished. All 1,000,000,000 TWAX are minted, and TWAX now trades in its own TWAX/XRS pool. Only the facts about minting and trading changed. Version 2.1 had already matched the paper to the Xeris Launchpad launch and retired the per-wallet launch cap, the fair-launch and presale framework and the fixed allocation table. Staking baskets, rewards, halvings, buybacks, burns, the Year 3 phase and staked voting stay in the paper as plans, marked Planned until each one goes live.</div>
         <p class="muted"><b>How to read this paper.</b> Live means the feature exists on Xeris Mainnet Beta today and anyone can check it. Planned means it is a design the community intends to build, with no date promised. Retired means an idea from Version 2.0 that no longer applies. Nothing here promises a price, a return or that a planned feature will ship.</p>
       </header>
 
@@ -41,8 +41,8 @@
       <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Feature</th><th>Status</th><th>What that means today</th></tr></thead><tbody>
         <tr><td data-l="Feature">TWAX token</td><td data-l="Status"><b>Live</b></td><td data-l="Today">Token ID <code>lp_twax-0mjttf5aik</code> on Xeris Mainnet Beta.</td></tr>
         <tr><td data-l="Feature">1,000,000,000 maximum supply</td><td data-l="Status"><b>Live</b></td><td data-l="Today">Set on-chain. No account can mint past it.</td></tr>
-        <tr><td data-l="Feature">Minting</td><td data-l="Status"><b>Live</b></td><td data-l="Today">Managed only by the Xeris Launchpad, as people buy.</td></tr>
-        <tr><td data-l="Feature">TWAX/XRS trading</td><td data-l="Status"><b>Live</b></td><td data-l="Today">Buy and sell against XRS through the official Xeris apps.</td></tr>
+        <tr><td data-l="Feature">Minting</td><td data-l="Status"><b>Finished</b></td><td data-l="Today">The Xeris Launchpad minted the full 1,000,000,000 TWAX.</td></tr>
+        <tr><td data-l="Feature">TWAX/XRS trading</td><td data-l="Status"><b>Live</b></td><td data-l="Today">Buy and sell against XRS in the TWAX/XRS pool, through the official Xeris apps.</td></tr>
         <tr><td data-l="Feature">Staking baskets and rewards</td><td data-l="Status">Planned</td><td data-l="Today">No staking program exists yet. Nobody can stake TWAX for rewards today.</td></tr>
         <tr><td data-l="Feature">Six-month reward halving</td><td data-l="Status">Planned</td><td data-l="Today">Starts only when a funded reward program starts.</td></tr>
         <tr><td data-l="Feature">Buybacks and burns</td><td data-l="Status">Planned</td><td data-l="Today">No buyback or burn has happened. Each one will be reported with its transaction.</td></tr>
@@ -54,7 +54,7 @@
       </tbody></table></div>
 
       <h2 id="summary">Executive summary</h2>
-      <p>$TWAX is a community coin for the Xeris ecosystem. It launched on the Xeris Launchpad and trades against XRS, the native asset of the Xeris chain. Its maximum supply is 1,000,000,000 TWAX, written into the token on-chain. New TWAX can only be minted by the launchpad as people buy, and minting stops at the cap.</p>
+      <p>$TWAX is a community coin for the Xeris ecosystem. It launched on the Xeris Launchpad and trades against XRS, the native asset of the Xeris chain. Its maximum supply is 1,000,000,000 TWAX, written into the token on-chain. Minting was managed by the launchpad and is finished: the cap has been reached.</p>
       <ul>
         <li><b>Supply (live):</b> 1,000,000,000 maximum. Minted only by the Xeris Launchpad. No presale and no reserved team or treasury allocation.</li>
         <li><b>Market (live):</b> TWAX/XRS through the official Xeris apps. Network fees are paid in native XRS.</li>
@@ -87,9 +87,10 @@
         <tr><td data-l="Field">Decimals</td><td data-l="Value">9</td></tr>
         <tr><td data-l="Field">Maximum supply</td><td data-l="Value">1,000,000,000 TWAX</td></tr>
         <tr><td data-l="Field">Mint policy</td><td data-l="Value">Launchpad managed. No person or team key can mint.</td></tr>
-        <tr><td data-l="Field">Minted so far</td><td data-l="Value">About 504,600,000 TWAX on 18 December 2026, and rising as people buy</td></tr>
+        <tr><td data-l="Field">Minted</td><td data-l="Value">All 1,000,000,000 TWAX, read from the Xeris mainnet node on 23 December 2026</td></tr>
+        <tr><td data-l="Field">Trading pool</td><td data-l="Value"><code>lp_twax-0mjttf5aik_xrs_pool</code></td></tr>
       </tbody></table></div>
-      <p>Every TWAX is minted by the Xeris Launchpad at the moment someone buys it. There was no presale and no reserved allocation for a team, treasury, partners or a reserve. If the creator holds TWAX, it was bought the same way, and the Xeris Launchpad shows creator holdings on the coin's page. The Version 2.0 allocation table assumed the whole supply would be minted at once and divided up. That table is retired.</p>
+      <p>The Xeris Launchpad set aside 600,000,000 TWAX for buyers and 400,000,000 TWAX for the TWAX/XRS pool that opened when the sale finished. There was no presale and no reserved allocation for a team, treasury, partners or a reserve. If the creator holds TWAX, it was bought the same way, and the Xeris Launchpad shows creator holdings on the coin's page. The Version 2.0 allocation table assumed the whole supply would be minted at once and divided up. That table is retired.</p>
       <h3>2.1 How community programs are funded</h3>
       <p>Because there is no reserved allocation, any TWAX used for rewards, grants or burns must be bought on the open market with disclosed funds, or come from a wallet whose address is published first. Before a community wallet is used, its address, its purpose and who controls it will be published on the TWAX website. Every movement from it will be reported with its transaction.</p>
       <h3>2.2 Look-alike tokens</h3>
@@ -189,7 +190,7 @@
       <h2 id="s14">14. Technical architecture</h2>
       <div class="scroll"><table class="tbl stack-t"><thead><tr><th>Part</th><th>Status</th><th>Job</th></tr></thead><tbody>
         <tr><td data-l="Part">TWAX token</td><td data-l="Status"><b>Live</b></td><td data-l="Job">Xeris native token: fixed cap, balances, transfers</td></tr>
-        <tr><td data-l="Part">Xeris Launchpad</td><td data-l="Status"><b>Live</b>, run by Xeris</td><td data-l="Job">Mints TWAX as people buy, up to the cap</td></tr>
+        <tr><td data-l="Part">Xeris Launchpad</td><td data-l="Status"><b>Live</b>, run by Xeris</td><td data-l="Job">Ran the TWAX sale, now finished, and still shows the price and trades</td></tr>
         <tr><td data-l="Part">Xeris DEX</td><td data-l="Status"><b>Live</b>, run by Xeris</td><td data-l="Job">Swaps, the USDC bridge and withdrawals</td></tr>
         <tr><td data-l="Part">Market data</td><td data-l="Status"><b>Live</b></td><td data-l="Job">Read-only price, supply and market cap on the TWAX website</td></tr>
         <tr><td data-l="Part"><code>staking_basket</code></td><td data-l="Status">Planned</td><td data-l="Job">Wallet-level XRS principal and reward records</td></tr>
@@ -265,7 +266,7 @@
         <li>Rewards, halvings and burns now draw on disclosed funds, because there is no reserved allocation.</li>
         <li>Roadmap Phase I marked done.</li>
       </ul>
-      <p class="muted"><b>Document status:</b> Version 2.1, 18 December 2026. Planned features remain subject to specification, Xeris compatibility checks, legal review and independent audits.</p>
+      <p class="muted"><b>Document status:</b> Version 2.2, 23 December 2026. Planned features remain subject to specification, Xeris compatibility checks, legal review and independent audits.</p>
     </article>
   </div>
 </section>
