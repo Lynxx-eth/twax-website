@@ -1,0 +1,32 @@
+# Runs on every push and pull request. It has read-only access and uses no secrets.
+name: Checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Install exactly what the lock file lists, without running package scripts
+        run: npm ci --ignore-scripts
+      - name: Tests
+        run: npm test
+      - name: The built site matches its source
+        run: node build.mjs && git diff --exit-code
+      - name: Known problems in packages
+        run: npm audit --audit-level=moderate
+      - name: Node scripts have no syntax errors
+        run: for f in tools/node/*.sh; do bash -n "$f"; done
+      - name: No secrets in the code
+        run: |
+          if git grep -nIE '(BEGIN [A-Z ]*PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{30}|AKIA[0-9A-Z]{16}|[0-9]{8,}:AA[A-Za-z0-9_-]{30,})' -- ':!package-lock.json'; then echo 'Something that looks like a secret is in the code.'; exit 1; fi
+          if git ls-files | grep -E '(^|/)(\.env|keypair[^/]*\.json|dilithium3_[^/]*\.bin)$'; then echo 'A key or settings file is in the code.'; exit 1; fi
