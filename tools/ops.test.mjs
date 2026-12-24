@@ -495,6 +495,13 @@ test('pause and disconnect stop a real payment, and history shows real apart fro
   await P('wallet-off', {}); assert.equal((await P('pay-next', { id: s.id })).status, 409); assert.equal((await P('pay-stop', { id: s.id })).status, 200); assert.equal((await row(s.id)).status, 'cancelled');
   assert.equal((await P('decide', { id: s.id, decision: 'approve' })).status, 409); delete process.env.OPS_REAL_PAYMENTS;
 });
+test('on the preview, real payments can only be small', async () => {
+  process.env.OPS_REAL_PAYMENTS = 'on'; wipe(); rows.clear(); chain(); const a = await P('wallet-ask', { address: W.address }); await P('wallet-prove', { signature: W.sign(Buffer.from(a.message)).toString('base64') });
+  process.env.VERCEL_ENV = 'preview';
+  for (const x of [{ kind: 'burn', amountTwax: '10001' }, { kind: 'give', mode: 'equal', amountTwax: '10001' }, { amountXrs: '5.000000001', slippagePct: 1 }]) assert.match((await P('pay-start', { ...x, key: key() })).error, /test site/);
+  const s = await P('pay-start', { amountXrs: '1', slippagePct: 1, key: key() }); assert.equal(s.status, 200, s.error); await P('pay-stop', { id: s.id });
+  delete process.env.VERCEL_ENV; delete process.env.OPS_REAL_PAYMENTS;
+});
 test('nonsense sent to every action is refused cleanly, never a crash', async () => {
   process.env.OPS_REAL_PAYMENTS = 'on'; wipe(); chain();
   const src = require('node:fs').readFileSync('api/ops.js', 'utf8'), acts = [...new Set([...src.matchAll(/^  async '?([a-z-]+)'?\(ctx, b/gm)].map((m) => m[1]))]; assert.ok(acts.length > 25);

@@ -443,6 +443,8 @@ const POST = {
       const again = ps.find((p) => p.live && p.key === b.key && p.by === ctx.user.id);
       if (again) return { id: again.id };
       need(!ps.some((p) => p.live && p.status === 'paying'), 409, 'Another payment isn\'t finished yet. Finish or stop it first.');
+      const small = pay.testLimit(b.kind || 'buyback', sim.parseUnits((b.kind || 'buyback') === 'buyback' ? b.amountXrs : b.amountTwax) ?? 0n);
+      need(!small, 409, small);
       net._clear(); // never decide on a saved balance or price
       const more = {}, s = await runSim(b, true, more);
       if (s.verdict !== 'clear') { await log(ctx, `${s.kind}.blocked`, `Tried a real ${KINDS[s.kind]} (${gist(s)}), but it was refused: ${s.checks.filter((c) => c.state !== 'pass').map((c) => c.label.toLowerCase()).join(', ')}.`); throw new Refuse(409, 'Not every rule passes, so nothing was sent.'); }

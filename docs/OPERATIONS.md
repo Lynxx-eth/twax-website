@@ -42,6 +42,8 @@ Only administrators can connect a wallet, and only inside the **Xeris Wallet app
 
 **Off** unless `OPS_REAL_PAYMENTS` is `on` in Vercel. Nobody can switch them on from the dashboard.
 
+On the preview site a real payment can't be above 5 XRS or 10,000 TWAX, whatever the spending rules say.
+
 1. The administrator taps the button. Every rule is checked again with fresh balances and prices.
 2. The server writes the exact transaction. The wallet shows it, and the owner confirms or rejects.
 3. The dashboard waits for the Xeris explorer. Only the chain can mark it **Confirmed**.

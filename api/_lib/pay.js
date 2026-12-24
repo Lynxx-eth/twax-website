@@ -10,6 +10,10 @@ const { ENV } = require('./xeris');
 const LIFE = 170; // blocks
 const on = () => process.env.OPS_REAL_PAYMENTS === 'on'; // set in Vercel, so nobody can switch it on from the dashboard
 
+// The preview is for trying things out, so a real payment there can only ever be small.
+const TEST_XRS = 5n * 10n ** 9n, TEST_TWAX = 10000n * 10n ** 9n;
+const testLimit = (kind, amount) => (process.env.VERCEL_ENV === 'preview' && amount > (kind === 'buyback' ? TEST_XRS : TEST_TWAX) ? 'This is the test site, so real payments stop at 5 XRS or 10,000 TWAX.' : null);
+
 const words = (l) => l.map((x) => ({ ...x, amount: BigInt(x.amount) }));
 // what the explorer should show for the first instruction of each kind
 function plan(kind, a) {
@@ -38,4 +42,4 @@ function judge(row, { from, n, first, exact }) {
   if (row.status === 'failed' && !good.length) return { state: 'failed', good };
   return ix.length === n && ix.every((x) => ['confirmed', 'failed'].includes(x.status)) ? { state: 'partial', good } : { state: 'unknown' };
 }
-module.exports = { on, plan, groups, judge, LIFE };
+module.exports = { on, testLimit, plan, groups, judge, LIFE };
