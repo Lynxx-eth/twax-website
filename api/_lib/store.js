@@ -89,7 +89,7 @@ async function underLimit(key, max, seconds) {
 }
 // Runs fn while holding a short lock, so two people can't change one record at once.
 async function withLock(name, fn) {
-  const got = await run('SET', 'lock:' + name, '1', 'NX', 'EX', 10);
+  const got = await run('SET', 'lock:' + name, '1', 'NX', 'EX', 15); // longer than any request can run, so it can't end while still in use
   if (!got) return null;
   try { return await fn(); } finally { await run('DEL', 'lock:' + name).catch(() => {}); }
 }

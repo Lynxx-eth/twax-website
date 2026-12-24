@@ -156,9 +156,17 @@ function alertsFor({ node = [], chain, state, pool, treasury, baseline, oldPoolX
 const readTreasury = (address) => (!address ? Promise.resolve({ set: false, xrs: null }) : shared('treasury:' + address, 15000, async () => {
   const r = await read(ENV.rpc, `/token/accounts/${address}`);
   const ok = r.ok && r.j?.address === address;
-  const t = ok ? (r.j.token_accounts || []).find((x) => x.token_id === ENV.tokenId) : null;
-  return { set: true, address, xrs: ok ? big(r.j.native_xrs) : null, twax: ok ? big(t?.balance ?? 0) : null, at: Date.now() };
+  const has = (id) => (r.j.token_accounts || []).find((x) => x.token_id === id)?.balance ?? 0;
+  return { set: true, address, xrs: ok ? big(r.j.native_xrs) : null, twax: ok ? big(has(ENV.tokenId)) : null, wrapped: ok ? big(has('xrs_native')) : null, at: Date.now() };
 }));
+
+// For payments, always read fresh. Null means unknown, never "no".
+async function latestBlock() {
+  const b = (await read(EXPLORER, '/v2/blocks?page=1&page_size=100')).j?.data?.[0];
+  return b && /^[0-9a-f]{64}$/i.test(b.hash) && Date.now() - Number(b.poh_timestamp) < 60000 ? { hash: b.hash, slot: Number(b.slot) } : null;
+}
+async function readTx(sig) { const r = await read(EXPLORER, `/v2/tx/${sig}`); return { ok: r.ok, tx: r.j?.success ? r.j.data : null }; }
+async function recentFrom(address) { const r = await read(EXPLORER, `/v2/account/${address}/transactions?page=1&page_size=50`); return Array.isArray(r.j?.data) ? r.j.data.filter((t) => t.from === address) : null; }
 
 // Seven separate facts. A running process is never treated as proof of the later ones.
 // `first` holds the three facts our own server reports; the other four come from the chain.
@@ -182,4 +190,4 @@ async function twaxValidator(chain, address, first) {
   const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : running ? 'Node running, not registered' : 'Not registered') : 'Unknown';
   return { address, headline, steps };
 }
-module.exports = { FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
+module.exports = { latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };

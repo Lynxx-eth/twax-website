@@ -1,0 +1,41 @@
+// Real payments, one wallet confirmation at a time. Pure rules only: no network, no storage.
+//
+// How it stays honest:
+//  - The server writes the exact transaction. The wallet's owner confirms it on their own device.
+//  - A step is finished only when the Xeris explorer says so, never because the browser said so.
+//  - A step that might still go through is never offered again. A block hash works for about 150
+//    blocks, so an unsent transaction is only given up on after that.
+const tx = require('./tx');
+const { ENV } = require('./xeris');
+const LIFE = 170; // blocks
+const on = () => process.env.OPS_REAL_PAYMENTS === 'on'; // set in Vercel, so nobody can switch it on from the dashboard
+
+const words = (l) => l.map((x) => ({ ...x, amount: BigInt(x.amount) }));
+// what the explorer should show for the first instruction of each kind
+function plan(kind, a) {
+  if (kind === 'burn') return { list: tx.burn({ from: a.from, amount: BigInt(a.amount) })[0], first: { type: 'token_burn', amount: a.amount, token: ENV.tokenId } };
+  if (kind === 'give') return { list: tx.giveaway({ from: a.from, parts: words(a.parts) })[0], first: { type: 'token_transfer', amount: a.parts[0].amount, to: a.parts[0].to, token: ENV.tokenId } };
+  const amount = BigInt(a.amount), wrapped = BigInt(a.wrapped || 0), method = a.twaxIsA ? 'swap_b_to_a' : 'swap_a_to_b';
+  return { list: tx.buyback({ amount, minOut: BigInt(a.minOut), twaxIsA: a.twaxIsA, wrapped })[0], first: amount > wrapped ? { type: 'wrap_xrs', amount: String(amount - wrapped) } : { type: 'contract_call:' + method, pool: ENV.twaxPool } };
+}
+// groups of holders that fit in one transaction each
+function groups(from, parts) {
+  const sizes = tx.giveaway({ from, parts: words(parts) }).map((t) => t.length), out = [];
+  let i = 0; for (const n of sizes) out.push(parts.slice(i, i += n));
+  return out;
+}
+// Reads the explorer's answer about one transaction. Unknown is never turned into yes or no.
+function judge(row, { from, n, first, exact }) {
+  if (!row) return { state: 'unknown' };
+  const same = row.from === from && Array.isArray(row.instructions) && row.instructions.length === n && row.tx_type === first.type
+    && (first.amount === undefined || String(row.amount) === String(first.amount)) && (first.to === undefined || row.to === first.to)
+    && (first.token === undefined || row.details?.token_id === first.token) && (first.pool === undefined || row.details?.contract_id === first.pool);
+  if (row.from !== from || (!exact && !same)) return { state: 'wrong' };
+  if (!['confirmed', 'failed', 'partial'].includes(row.status)) return { state: 'unknown' }; // "included" only means it's in a block
+  const ix = Array.isArray(row.instructions) ? row.instructions : [];
+  const good = ix.filter((x) => x.status === 'confirmed').map((x) => Number(x.index));
+  if (row.status === 'confirmed' && good.length === n) return { state: 'done', good };
+  if (row.status === 'failed' && !good.length) return { state: 'failed', good };
+  return ix.length === n && ix.every((x) => ['confirmed', 'failed'].includes(x.status)) ? { state: 'partial', good } : { state: 'unknown' };
+}
+module.exports = { on, plan, groups, judge, LIFE };

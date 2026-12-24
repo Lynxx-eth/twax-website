@@ -1,6 +1,6 @@
 # TWAX Operations dashboard
 
-Private dashboard at `/ops`. It is not linked from the public site. It reads Xeris mainnet, shows TWAX's validator status, and lets the team practise buybacks, burns and giveaways. **It cannot sign, send or spend anything.** `api/_lib/tx.js` can build the instructions a wallet would sign, but nothing uses it yet.
+Private dashboard at `/ops`. It is not linked from the public site. It reads Xeris mainnet, shows TWAX's validator status, and lets the team practise buybacks, burns and giveaways. **It cannot sign or spend by itself.** It holds no keys. For a real payment it writes the transaction, and the owner's wallet has to confirm it.
 
 ## Set up (once per environment)
 
@@ -30,6 +30,26 @@ An administrator's action is done straight away, with no second person and no co
 - `api/_lib/net.js`: reads the Xeris node and explorer. `api/_lib/sim.js`: the simulator, in whole base units. `api/_lib/store.js`: Redis. `api/_lib/notify.js`: Telegram.
 - `src/ops.html`, `site/assets/css/ops.css`, `site/assets/js/pages/ops.js`: the screens.
 
+## The treasury wallet
+
+Only administrators can connect a wallet, and only inside the **Xeris Wallet app**: tap **Browser** and open `/ops` there. Safari and Chrome can't see the wallet.
+
+- **First time:** the wallet signs a one-time message (not a payment) and you enter your 6-digit code. That wallet becomes the treasury.
+- **After that:** only the same wallet can connect. Any other is refused and logged. To switch, change the treasury address first, which needs a code.
+- Connecting lasts for one sign-in on one phone, 8 hours at most.
+
+## Real payments
+
+**Off** unless `OPS_REAL_PAYMENTS` is `on` in Vercel. Nobody can switch them on from the dashboard.
+
+1. The administrator taps the button. Every rule is checked again with fresh balances and prices.
+2. The server writes the exact transaction. The wallet shows it, and the owner confirms or rejects.
+3. The dashboard waits for the Xeris explorer. Only the chain can mark it **Confirmed**.
+
+- **The phone lost connection:** open Treasury and press **Check now**. It looks for the payment on the chain. It offers it again only after about 12 minutes, when Xeris can no longer accept the first one.
+- **Giveaways:** up to 7 holders fit in one confirmation, so 120 holders need 18. Holders whose payment fails are tried once more, and nobody is paid twice.
+- **A swap fails halfway:** the XRS stays in the wallet as wrapped XRS. The next buyback uses it first.
+
 **Preset rules.** Spending rules are on from the first sign-in (`PRESET` in `api/_lib/sim.js`), for everyone, until someone saves different ones. **Use preset rules** in the Treasury tab brings them back. The owner still has to agree the real limits.
 
 **Updates.** Our own scripts and styles are re-checked on every visit, and an open dashboard reloads itself after a new version is published, unless a pop-up is open.
@@ -41,7 +61,7 @@ Protection: HttpOnly, Secure, SameSite=Strict cookie; same-origin and header che
 - **Message your phone until Telegram is connected.** See below.
 - **Server figures** (processor, memory, disk): appear by themselves once a node server is connected. See [NODE.md](NODE.md).
 - **Validator:** Xeris mainnet accepts only its fixed producers. Once Xeris approves TWAX, add the address on the Validator page.
-- **Real buybacks:** need the treasury wallet connected for signing and an independent security review. The instructions are already built and match Xeris's own developer kit.
+- **Real payments:** built and switched off. Before turning them on: an independent security check, then one tiny payment of each kind.
 
 ## Alerts on your phone, day and night
 

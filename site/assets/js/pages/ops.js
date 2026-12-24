@@ -13,7 +13,7 @@ const time = (t) => new Date(t).toLocaleString([], { day: 'numeric', month: 'sho
 const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 172800 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} days ago`; }
 const kv = (rows) => `<dl class="kv">${rows.map(([k, v, c = '']) => `<div><dt>${k}</dt><dd class="${v == null ? 'na' : c}">${v ?? 'Not available'}</dd></div>`).join('')}</dl>`;
-function toast(msg, i = 'confirm-circle') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${ic(i)}<span>${esc(msg)}</span>`; $('#toasts').append(t); setTimeout(() => t.remove(), 3600); }
+function toast(msg, i = 'confirm-circle') { const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${ic(i)}<span>${esc(msg)}</span>`; $('#toasts').append(t); while ($('#toasts').children.length > 2) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 3600); }
 
 let build = null, outdated = false; // the version this page was opened with, and whether a newer one is out
 let user = null, timer = null, lastTop = 0, simState = { kind: 'buyback', amountXrs: '', slippagePct: '1', after: 'later', amountTwax: '', mode: 'share', minHold: '' }, simResult = null, data = null, run = 0;
@@ -166,6 +166,87 @@ async function loadTrades() {
   } catch (e) { tradesHtml = `<p class="empty">${esc(e.message)}</p>`; }
   const el = $('#tr'); if (el) el.innerHTML = tradesHtml;
 }
+/* ---------------- the treasury wallet ----------------
+   The wallet app adds `window.xeris` to pages opened in its own browser. Its key never reaches this page:
+   we hand it a message or a transaction, and the owner confirms or rejects it in the wallet. */
+const findWallet = () => window.xeris || (window.solana?.isXeris ? window.solana : null);
+let walletBusy = '', payNote = '';
+const isNo = (e) => e?.code === 4001 || /reject|denied|declin|cancel/i.test(String(e?.message || e));
+function toBytes(v) { // wallets answer in a few shapes
+  let x = v?.signature ?? v; if (x?.type === 'Buffer') x = x.data;
+  if (typeof x === 'string') { const t = B58.test(x) ? unb58(x) : Uint8Array.from(atob(x), (c) => c.charCodeAt(0)); return t; }
+  return x?.length === 64 ? Uint8Array.from(x) : x && typeof x === 'object' && Object.keys(x).length === 64 ? Uint8Array.from(Object.values(x)) : new Uint8Array();
+}
+const B58 = /^[1-9A-HJ-NP-Za-km-z]{80,90}$/, ALPHA = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function unb58(t) { let n = 0n; for (const c of t) n = n * 58n + BigInt(ALPHA.indexOf(c)); const o = []; while (n) { o.unshift(Number(n & 255n)); n >>= 8n; } for (const c of t) { if (c !== '1') break; o.unshift(0); } return Uint8Array.from(o); }
+function toB58(b) { let n = 0n; for (const x of b) n = n * 256n + BigInt(x); let o = ''; while (n) { o = ALPHA[Number(n % 58n)] + o; n /= 58n; } for (const x of b) { if (x) break; o = '1' + o; } return o; }
+const b64 = (u) => btoa(String.fromCharCode(...u));
+const setBusy = (t) => { walletBusy = t; const e = $('#wbusy'); if (e) { e.textContent = t; e.hidden = !t; } };
+async function connectWallet() {
+  const w = findWallet(); if (!w) return;
+  try {
+    setBusy('Approve the connection in your wallet.');
+    const c = await w.connect(), address = String(c?.publicKey || w.publicKey || '');
+    const ask = await api('wallet-ask', { address });
+    if (!w.signMessage) throw new Error('This wallet app can\'t sign messages, so it can\'t prove who owns it. Update the app and try again.');
+    setBusy('Now sign the message in your wallet. It isn\'t a payment.');
+    const signature = b64(toBytes(await w.signMessage(new TextEncoder().encode(ask.message))));
+    const done = () => { toast('Treasury wallet connected'); load('buybacks'); };
+    setBusy('');
+    if (!ask.needsCode) { await api('wallet-prove', { signature }); return done(); }
+    confirmCode({ title: 'Make this the treasury wallet?', text: `<code>${esc(address)}</code>`, button: 'Use this wallet' }, async (v) => { await api('wallet-prove', { signature, code: v.code }); done(); });
+  } catch (e) { setBusy(''); toast(isNo(e) ? 'You rejected it in the wallet' : e.message || 'The wallet didn\'t answer', 'alert-circle'); }
+}
+let web3;
+const loadWeb3 = () => (web3 ||= new Promise((ok, no) => { const t = document.createElement('script'); t.src = '/assets/vendor/solana-web3-1.98.4.min.js'; t.onload = () => ok(window.solanaWeb3); t.onerror = () => { web3 = null; no(new Error('A needed file didn\'t load. Nothing was sent. Try again.')); }; document.head.append(t); }));
+const wait = (ms) => new Promise((k) => setTimeout(k, ms));
+const say = (t) => { payNote = t; const e = $('#paynote'); if (e) e.textContent = t; };
+let paying = false;
+// Asks the wallet to confirm each transaction in turn, then waits for Xeris to say what happened.
+async function runPayment(id) {
+  if (paying) return; paying = true;
+  try {
+    const w = findWallet(); if (!w) throw new Error('Open this page in the Xeris Wallet app to confirm.');
+    const { Transaction } = await loadWeb3();
+    if (!w.isConnected || !w.publicKey) await w.connect({ onlyIfTrusted: true }).catch(() => w.connect());
+    for (;;) {
+      const n = await api('pay-next', { id });
+      if (!n.found) {
+        say(n.total > 1 ? `Confirm in your wallet: ${n.index + 1} of ${n.total}.` : 'Confirm it in your wallet.');
+        let sent = null;
+        try { sent = await w.signAndSendTransaction(Transaction.from(Uint8Array.from(atob(n.tx), (c) => c.charCodeAt(0)))); }
+        catch (e) {
+          if (isNo(e)) { await api('pay-no', { id, index: n.index }); toast('You rejected it in the wallet. Nothing moved.'); return; }
+          say('The wallet didn\'t give a clear answer. Checking Xeris before anything else happens.');
+        }
+        const raw = sent?.signature ?? sent, signature = typeof raw === 'string' ? raw : raw ? toB58(toBytes(raw)) : '';
+        if (signature) await api('pay-sent', { id, index: n.index, signature }).catch(() => {});
+      }
+      if (!(await settle(id))) return;
+    }
+  } catch (e) { toast(e.message, 'alert-circle'); } finally { paying = false; payNote = ''; if (user && page() === 'buybacks') load('buybacks'); }
+}
+// True when there is another transaction to confirm.
+async function settle(id) {
+  say('Sent. Waiting for Xeris to confirm.');
+  for (let i = 0; i < 260; i++) {
+    let c; try { c = await api('pay-check', { id }); } catch (e) { if (e.status === 401 || e.status === 403 || e.status === 404) throw e; if (e.status === 409 && /finished/.test(e.message)) return false; await wait(4000); continue; }
+    if (c.state === 'waiting') { if (i === 15) say('Still waiting. If the wallet is still asking, reject it there. This can take up to 12 minutes, and nothing will be sent twice.'); await wait(3000); continue; }
+    if (c.payment !== 'paying') { toast({ paid: 'Done. Confirmed on Xeris.', failed: 'It failed on Xeris. See History.', stopped: 'It ended early. See History.', cancelled: 'Nothing was sent.' }[c.payment] || 'Finished', c.payment === 'paid' ? undefined : 'alert-circle'); return false; }
+    if (c.state === 'gone') { toast('That confirmation never reached Xeris. Press Continue to try again.', 'alert-circle'); return false; }
+    return true;
+  }
+  return false;
+}
+function walletCard(d) {
+  if (!can('solo')) return '';
+  const w = findWallet(), t = d.treasury;
+  return `<section class="wal"><div class="wal-h"><h2>Treasury wallet</h2><span class="${d.linked && w ? 's-approved' : 's-expired'}">${d.linked && w ? 'Connected' : 'Not connected'}</span></div>
+  ${t.set ? `<p><code>${esc(short(t.address))}</code> holds ${t.xrs == null ? 'an unknown amount' : `${nf(t.xrs, 2)} XRS and ${nf(t.twax)} TWAX`}.</p>` : `<p>${w ? 'The first wallet you connect becomes the treasury.' : 'No wallet has been chosen yet.'}</p>`}
+  ${w ? `<div class="acts">${d.linked ? '<button class="btn btn-ghost" id="woff">Disconnect</button>' : '<button class="btn btn-gold" id="won">Connect wallet</button>'}</div>` : `<p>To connect it, open the Xeris Wallet app, tap <b>Browser</b>, and go to this address:</p><div class="linkbox">${esc(location.host)}/ops</div><div class="acts"><button class="btn btn-ghost" data-copy="${esc(location.origin)}/ops">Copy address</button></div>`}
+  <p class="wbusy" id="wbusy" role="status"${walletBusy ? '' : ' hidden'}>${esc(walletBusy)}</p></section>`;
+}
+const isReal = (d) => d.real && d.linked && can('solo') && !!findWallet();
 const DRAW = {
   overview(d) {
     const c = d.chain, top = d.blocks[0]?.slot || 0, prev = lastTop; lastTop = top;
@@ -202,6 +283,9 @@ const DRAW = {
     const diff = Object.keys(d.fields).filter((k) => String(p.rules[k]) !== String(d.preset[k]));
     const saveRules = async (rules, code, msg) => { await api('policy', { rules, code }); toast(msg); simResult = null; load('buybacks'); };
     const k = simState.kind, H = { buyback: ['Try a buyback', 'See what a buyback would cost and get, using the live pool.'], burn: ['Try a burn', 'See what destroying TWAX would do to the supply. A real burn can never be undone.'], give: ['Try a giveaway', 'See who would get TWAX and how much, using the live holder list.'] }[k];
+    const real = isReal(d), open = d.proposals.find((x) => x.live && x.status === 'paying');
+    if (real) H[0] = { buyback: 'Buy back TWAX', burn: 'Burn TWAX', give: 'Give away TWAX' }[k];
+    if (real) H[1] = { buyback: 'Check the price, then confirm in your wallet.', burn: 'Check it, then confirm in your wallet. A burn can never be undone.', give: 'Check who gets TWAX, then confirm in your wallet.' }[k];
     const twax = field(k === 'burn' ? 'TWAX to burn' : 'TWAX to give away', 'amountTwax', { cls: 'n', value: simState.amountTwax, attrs: 'inputmode="decimal" autocomplete="off" placeholder="100,000"', after: '<span>TWAX</span>' });
     const F = {
       buyback: () => `${field('XRS to spend', 'amountXrs', { cls: 'n', value: simState.amountXrs, attrs: 'inputmode="decimal" autocomplete="off" placeholder="1,000"', after: '<span>XRS</span>' })}
@@ -213,8 +297,10 @@ const DRAW = {
     }[k]();
     view.innerHTML = `<div class="seg" role="group" aria-label="What to practise">${Object.entries({ buyback: 'Buy back', burn: 'Burn', give: 'Give away' }).map(([v, t]) => `<button type="button" data-kind="${v}" aria-pressed="${k === v}">${t}</button>`).join('')}</div><h1>${H[0]}</h1><p class="why">${H[1]}</p>
     ${d.pause ? `<div class="only stop">${ic('x-lock')}<div><b>Everything is paused</b><p>By ${esc(d.pause.by)}, ${time(d.pause.at)}.${d.pause.why ? ` ${esc(d.pause.why)}` : ''}</p></div></div>` : ''}
-    <div class="only">${ic('security')}<div><b>Practice only</b><p>Nothing on this page can spend, burn or send anything.</p></div></div>
-    <section class="os cols"><form class="f" id="sim">${F}<button class="btn btn-gold wide" type="submit">Run simulation</button></form><div id="out">${simResult ? result(simResult) : '<p class="empty">Enter an amount to see the result and which rules pass.</p>'}</div></section>
+    ${walletCard(d)}
+    ${open ? `<div class="only live">${ic('x-coin')}<div><b>${{ buyback: 'Buyback', burn: 'Burn', give: 'Giveaway' }[open.kind]} in progress</b><p id="paynote" role="status">${esc(payNote || (open.steps.some((x) => x.state === 'asked') ? 'A confirmation is still being checked on Xeris.' : 'Waiting for the wallet.'))}</p>${paying ? '' : `<div class="acts">${open.steps.some((x) => x.state === 'asked') ? '<button class="btn btn-gold" id="pchk">Check now</button>' : `${real ? '<button class="btn btn-gold" id="pgo">Continue</button>' : ''}<button class="btn btn-ghost" id="pstop">Stop</button>`}</div>`}</div></div>` : ''}
+    ${real ? `<div class="only live">${ic('x-coin')}<div><b>Real payments are on</b><p>The gold buttons ask your wallet to pay for real. Nothing moves until you confirm in the wallet.</p></div></div>` : `<div class="only">${ic('security')}<div><b>Practice only</b><p>${d.real ? 'Connect the treasury wallet to do it for real.' : 'Nothing on this page can spend, burn or send anything, even with the wallet connected.'}</p></div></div>`}
+    <section class="os cols"><form class="f" id="sim">${F}<button class="btn btn-gold wide" type="submit">${real ? 'Check it first' : 'Run simulation'}</button></form><div id="out">${simResult && !paying ? result(simResult) : '<p class="empty">Enter an amount to see the result and which rules pass.</p>'}</div></section>
     <section class="os"><h2>${can('solo') ? 'History' : 'Approvals'}</h2><div class="q">${d.proposals.map(proposal).join('') || '<p class="empty">Nothing here yet.</p>'}</div></section>
     <section class="os cols"><div><h2>Spending rules</h2>${kv(Object.entries(d.fields).map(([k, f]) => [esc(f.label), rule(f, p.rules[k])]))}<p class="when">${p.preset ? 'These are the preset rules. They\'re on for everyone until someone changes them.' : `${diff.length ? '' : 'Same as the preset rules. '}Version ${p.version}, saved by ${esc(p.by)}, ${time(p.at)}.`}</p>${can('policy') ? `<div class="acts">${diff.length ? '<button class="btn btn-gold" id="preset">Use preset rules</button>' : ''}<button class="btn btn-ghost" id="rules">Change rules</button></div>` : ''}</div>
       <div><h2>Treasury and pool</h2>${kv([['Treasury wallet', t.set ? `<code>${esc(short(t.address))}</code>` : 'Not set', t.set ? '' : 't'], ['Treasury XRS', t.set ? nf(t.xrs, 2) : null], ['Treasury TWAX', t.set ? nf(t.twax) : null], ...poolRows(d.pool)])}${can('team') && !d.fixed ? `<div class="acts"><button class="btn btn-ghost" id="tw">${t.set ? 'Change treasury wallet' : 'Add treasury wallet'}</button></div>` : ''}</div></section>
@@ -226,6 +312,11 @@ const DRAW = {
     f.querySelectorAll('[data-set]').forEach((x) => x.addEventListener('click', () => { simState[x.dataset.set] = x.dataset.v; f.querySelectorAll(`[data-set="${x.dataset.set}"]`).forEach((y) => y.setAttribute('aria-pressed', y === x)); stale(); }));
     onForm(f, async () => { simResult = (await api('simulate', simState)).sim; simState.key = crypto.randomUUID(); $('#out').innerHTML = result(simResult); bindOut(); if (innerWidth < 900) $('#out').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
     bindOut();
+    $('#won')?.addEventListener('click', (e) => { e.currentTarget.disabled = true; connectWallet().finally(() => { const b = $('#won'); if (b) b.disabled = false; }); });
+    $('#woff')?.addEventListener('click', async () => { try { await api('wallet-off', {}); await findWallet()?.disconnect?.(); } catch (_) {} toast('Wallet disconnected'); load('buybacks'); });
+    $('#pgo')?.addEventListener('click', () => { runPayment(open.id); load('buybacks'); });
+    $('#pchk')?.addEventListener('click', async (e) => { e.currentTarget.disabled = true; paying = true; try { const more = await settle(open.id); paying = false; if (more && isReal(data)) return runPayment(open.id); } catch (x) { toast(x.message, 'alert-circle'); } paying = false; payNote = ''; load('buybacks'); });
+    $('#pstop')?.addEventListener('click', async (e) => { e.currentTarget.disabled = true; try { await api('pay-stop', { id: open.id }); toast('Stopped'); } catch (x) { toast(x.message, 'alert-circle'); } load('buybacks'); });
     $('#tw')?.addEventListener('click', () => walletSheet('treasury', t.address, 'buybacks'));
     $('#preset')?.addEventListener('click', () => confirmCode({ title: 'Use the preset rules?', text: 'These lines change. You can change them back any time.', button: 'Use preset rules', extra: kv(diff.map((k) => [esc(d.fields[k].label), `${rule(d.fields[k], p.rules[k]) ?? 'Not set'} to ${rule(d.fields[k], d.preset[k])}`])) }, (v) => saveRules(d.preset, v.code, 'Preset rules are on')));
     $('#rules')?.addEventListener('click', () => confirmCode({ title: 'Spending rules', text: 'These are safety limits. Every change is logged.', button: 'Save rules', extra: Object.entries(d.fields).map(([k, x]) => field(esc(x.label), k, { cls: 'n', value: p.rules[k] ?? '', attrs: 'inputmode="decimal" autocomplete="off"', after: `<span>${x.unit}</span>` })).join('') }, ({ code, ...rules }) => saveRules(rules, code, 'Rules saved')));
@@ -246,7 +337,7 @@ const DRAW = {
   },
   team(d) {
     const roles = (cur) => `<div><label for="f-role">Role</label><div class="in"><select id="f-role" name="role">${d.roles.map((r) => `<option value="${r.id}"${r.id === cur ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div></div>`;
-    view.innerHTML = `<h1>Team</h1><p class="why">Treasury actions need two people: one proposes, another approves.</p>
+    view.innerHTML = `<h1>Team</h1><p class="why">Administrators act alone. Operators need an administrator or finance approver to approve.</p>
     <div class="tm">${d.users.map((u) => `<div><div><b>${esc(u.id)}${u.id === user.id ? ' (you)' : ''}</b><small>${esc(u.roleName)}. ${u.lastSeen ? `Signed in ${ago(u.lastSeen)}.` : `Joined ${ago(u.createdAt)}.`}</small></div>${u.id === user.id ? '' : `<button class="lk" data-u="${esc(u.id)}">Change</button>`}</div>`).join('')}
     ${d.invites.map((i) => `<div><div><b>Open invite</b><small>${esc(i.roleName)}. Ends ${time(i.exp)}.</small></div><button class="lk" data-x="${esc(i.id)}">Cancel</button></div>`).join('')}</div>
     <div class="acts"><button class="btn btn-gold" id="inv">Invite someone</button></div>
@@ -272,7 +363,7 @@ function result(s) {
   if (s.kind === 'burn') return `<div class="get"><p class="muted">TWAX left after the burn</p><div class="o">${nf(s.supplyAfter)}</div><p>${sig(s.supplyPct, 3)}% of all TWAX would be gone for good</p></div>
   ${kv([['Burned', `${nf(s.amountTwax, 2)} TWAX`], ['TWAX today', nf(s.supplyBefore)], ['Network fee', `${s.networkFeeXrs} XRS`]])}<p class="when">Burning makes TWAX scarcer. It doesn't promise a higher price.</p>${checksHtml(s)}`;
   if (s.kind === 'give') return `<div class="get"><p class="muted">Holders who'd get TWAX</p><div class="o">${nf(s.people)}</div><p>${s.mode === 'equal' ? `${nf(s.biggest, 2)} TWAX each` : `From ${sig(s.smallest, 3)} to ${nf(s.biggest)} TWAX each`}</p></div>
-  ${kv([['Sent in total', `${nf(s.sentTwax)} TWAX`], ['Wallets left out', nf(s.skipped)], ['Going to the top 5', `${s.top5Pct}%`], ['Transactions needed', nf(s.transactions)], ['Network fees', `${s.networkFeeXrs} XRS`]])}
+  ${kv([['Sent in total', `${nf(s.sentTwax)} TWAX`], ['Wallets left out', nf(s.skipped)], ['Going to the top 5', `${s.top5Pct}%`], ['Wallet confirmations', nf(s.transactions)], ['Network fees', `${s.networkFeeXrs} XRS`]])}
   <p class="lab" style="margin:22px 0 0">Who gets the most</p>${kv(s.sample.map((h) => [`<code>${esc(short(h.address))}</code>`, `${Number(h.amount) < 1 ? sig(h.amount, 3) : nf(h.amount)} TWAX`]))}
   <p class="when">The treasury and the wallet that launched TWAX are left out. ${s.top5Pct > 40 ? 'Splitting by holdings sends most of it to a few big wallets.' : ''}</p>${checksHtml(s)}`;
   return `<div class="get"><p class="muted">You'd get about</p><div class="o">${nf(s.twaxOut)}</div><p>TWAX, and never less than ${nf(s.minTwaxOut)}</p></div>
@@ -284,6 +375,7 @@ function bindOut() {
   $('#send')?.addEventListener('click', async (e) => {
     if (can('solo')) { // administrators: one tap and it's recorded
       const b = e.currentTarget; b.disabled = true;
+      if (isReal(data)) { try { const { id } = await api('pay-start', simState); simResult = null; const go = runPayment(id); await load('buybacks'); scrollTo({ top: 0 }); await go; } catch (x) { toast(x.message, 'alert-circle'); b.disabled = false; } return; }
       try { await api('propose', simState); simResult = null; toast('Done. Practice only, nothing moved.'); load('buybacks'); } catch (x) { toast(x.message, 'alert-circle'); b.disabled = false; }
       return;
     }
@@ -292,9 +384,9 @@ function bindOut() {
   });
 }
 function proposal(p) {
-  const s = p.sim, word = { proposed: 'Waiting', approved: p.decidedBy === p.by ? 'Done' : 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', expired: 'Expired' }[p.status];
+  const s = p.sim, word = { proposed: 'Waiting', approved: p.decidedBy === p.by ? 'Done' : 'Approved', rejected: 'Rejected', cancelled: 'Cancelled', expired: 'Expired', paying: 'In progress', paid: 'Confirmed', failed: 'Failed', stopped: 'Ended early' }[p.status];
   const mine = p.by === user.id;
-  return `<article data-id="${esc(p.id)}"><div class="h"><b>${{ buyback: () => `Buy back with ${nf(s.amountXrs, 4)} XRS`, burn: () => `Burn ${nf(s.amountTwax, 2)} TWAX`, give: () => `Give away ${nf(s.amountTwax, 2)} TWAX` }[p.kind || 'buyback']()}</b><span class="s-${p.status}">${word}</span></div><p>${{ buyback: () => `About ${nf(s.twaxOut)} TWAX, ${s.impactPct.toFixed(2)}% price impact.${s.after && s.after !== 'later' ? ` Then: ${AFTER[s.after].toLowerCase()}.` : ''}`, burn: () => `Leaves ${nf(s.supplyAfter)} TWAX.`, give: () => `${nf(s.people)} holders, ${s.mode === 'equal' ? 'the same each' : 'by how much they hold'}.` }[p.kind || 'buyback']()} Practice, nothing moved.</p>${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<p>From ${esc(p.by)}, ${time(p.at)}.${p.decidedBy && p.decidedBy !== p.by ? ` ${word} by ${esc(p.decidedBy)}.` : ''}</p>
+  return `<article data-id="${esc(p.id)}"><div class="h"><b>${{ buyback: () => `Buy back with ${nf(s.amountXrs, 4)} XRS`, burn: () => `Burn ${nf(s.amountTwax, 2)} TWAX`, give: () => `Give away ${nf(s.amountTwax, 2)} TWAX` }[p.kind || 'buyback']()}</b><span class="s-${p.status}">${word}</span></div><p>${{ buyback: () => `About ${nf(s.twaxOut)} TWAX, ${s.impactPct.toFixed(2)}% price impact.${s.after && s.after !== 'later' ? ` Then: ${AFTER[s.after].toLowerCase()}.` : ''}`, burn: () => `Leaves ${nf(s.supplyAfter)} TWAX.`, give: () => `${nf(s.people)} holders, ${s.mode === 'equal' ? 'the same each' : 'by how much they hold'}.` }[p.kind || 'buyback']()} ${p.live ? `<b>Real payment.</b>${p.kind === 'give' && p.status !== 'paid' ? ` ${nf(p.steps.reduce((n, x) => n + (x.good?.length || 0), 0))} of ${nf(s.people)} paid.` : ''}` : 'Practice, nothing moved.'}</p>${p.live && p.kind !== 'give' && p.status === 'failed' ? `<p>${p.steps[0].good?.length ? 'The swap failed after the XRS was wrapped. It\'s still in the wallet, and the next buyback uses it first.' : 'Nothing moved except the network fee.'}</p>` : ''}${p.live ? `<p class="txl">${p.steps.filter((x) => x.sig && x.state !== 'asked').map((x, i, l) => out(`/tx/${encodeURIComponent(x.sig)}`, l.length > 1 ? `Transaction ${i + 1}` : 'See it on Xeris')).join(' ')}</p>` : ''}${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}<p>From ${esc(p.by)}, ${time(p.at)}.${p.decidedBy && p.decidedBy !== p.by ? ` ${word} by ${esc(p.decidedBy)}.` : ''}</p>
   ${p.status === 'proposed' ? `<div class="acts">${can('approve') && (!mine || can('solo')) ? '<button class="btn btn-gold" data-d="approve">Approve</button>' : ''}${mine ? '<button class="btn btn-ghost" data-d="cancel">Cancel</button>' : can('approve') ? '<button class="btn btn-ghost" data-d="reject">Reject</button>' : ''}</div>${mine && !can('solo') ? '<p>Someone else has to approve this.</p>' : ''}` : ''}</article>`;
 }
 

@@ -121,4 +121,7 @@ async function endSession(req, res) {
   res.setHeader('Set-Cookie', cookie('', 0));
 }
 
-module.exports = { ROLES, can, seal, open, sha, same, secretOk, setupOk, setupMatches: (v) => setupOk() && same(v, SETUP), hashPassword, checkPassword, passwordProblem, newTotp, totp, matchStep, useCode, cleanName, NAME, getUser, publicUser, startSession, currentUser, endSession, newId: (n = 9) => c.randomBytes(n).toString('base64url') };
+// names the current sign-in without revealing its token
+const sessionId = (req) => sha('link:' + readCookie(req)).slice(0, 40);
+
+module.exports = { sessionId, ROLES, can, seal, open, sha, same, secretOk, setupOk, setupMatches: (v) => setupOk() && same(v, SETUP), hashPassword, checkPassword, passwordProblem, newTotp, totp, matchStep, useCode, cleanName, NAME, getUser, publicUser, startSession, currentUser, endSession, newId: (n = 9) => c.randomBytes(n).toString('base64url') };

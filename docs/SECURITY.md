@@ -10,7 +10,11 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 | A stolen session | HttpOnly, Secure, SameSite=Strict cookie. 30 minutes idle, 8 hours at most. A fresh code for sensitive actions. Sign out everywhere | A thief on an unlocked phone can look, and can pause |
 | Another website sending requests as you | Origin check and a header other sites can't send | |
 | A role doing more than it should | Every action checks the role on the server, with a test for each | A bad administrator. Keep them few |
-| One person moving treasury funds alone | Nothing here signs or sends. The spending rules and pause apply to everyone. Every action is logged and sent to Telegram, if connected | **Administrators act alone, by the owner's choice.** Whoever takes over an administrator's account could act as them. Before real money: the wallet must ask its owner to confirm each payment |
+| A stolen administrator account | The dashboard holds no keys. Every payment needs a confirmation in the owner's wallet, on their phone. The spending rules, the pause and the log apply to everyone | **Administrators act alone, by the owner's choice.** Someone with both the account and the unlocked phone can spend up to the limits |
+| A different wallet connected | The wallet must sign a one-time message, and must match the treasury | |
+| Paying twice | One payment at a time. The server never repeats a step that might still go through. Each transaction counts once | If a wallet app changes the transaction and the owner approves an old request much later, check Xeris before continuing |
+| A browser faking a result | The server checks the signature itself and reads the result from the chain | The explorer is run by Xeris, so we rely on it |
+| Tampered wallet library | The exact published file (`@solana/web3.js` 1.98.4), checked by a test, loaded only for a payment | |
 | A fake node report | A long random key that can only send reports. Only its fingerprint is stored. Numbers outside the normal range are dropped | A hacked node server could lie about its own health, but not about the four facts read from the chain |
 | Someone pasting a seed phrase | The address box refuses it on the phone, before anything is sent | |
 | A leaked database | Passwords are mixed with a server secret that isn't in the database. Authenticator keys are encrypted | Names and the activity log would be readable |

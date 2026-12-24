@@ -12,7 +12,7 @@ const row = (sig, slot) => `{"amount":0,"block_slot":${slot},"from":"C9NLxqqmmND
 export function routes({ blockAge = 3, quiet = null, rx = RX, rt = RT, tokenA = 'lp_twax-0mjttf5aik', roster = V } = {}) {
   const now = Date.now();
   const pick = roster.filter((v) => v !== quiet);
-  const blocks = Array.from({ length: 100 }, (_, i) => `{"slot":${780337 - i},"hash":"0a","proposer":"${pick[(i * 7 + (i >> 2)) % pick.length]}","tx_count":${i % 23 === 0 ? 1 : 0},"poh_timestamp":${Math.round(now - blockAge * 1000 - i * 4090)}}`);
+  const blocks = Array.from({ length: 100 }, (_, i) => `{"slot":${780337 - i},"hash":"${String(780337 - i).padStart(64, '0')}","proposer":"${pick[(i * 7 + (i >> 2)) % pick.length]}","tx_count":${i % 23 === 0 ? 1 : 0},"poh_timestamp":${Math.round(now - blockAge * 1000 - i * 4090)}}`);
   return {
     '/health': '{"status":"ok"}',
     '/tokens': `{"count":3,"next_after":"x1","tokens":[]}`,

@@ -176,3 +176,11 @@ body[data-page=ops]{font-size:16px;line-height:1.5;padding-bottom:calc(84px + en
   .strip{height:96px;gap:4px}
 }
 @media (prefers-reduced-motion:reduce){.strip i.new{animation:none}}
+
+/* treasury wallet and payments */
+.wal{margin:24px 0 0;padding:20px;border:1px solid var(--line,#333);border-radius:18px;max-width:640px}
+.wal-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.wal-h h2{margin:0}.wal-h span{font-weight:600}
+.wal p{margin:10px 0 0!important}.wal .linkbox{margin:12px 0 0}.wal .acts{margin-top:14px}
+.wbusy{color:#e2c736;font-weight:600}
+.only.live{background:#1d1905;border-color:#6d5f14}.only.live svg{color:#e2c736}.only.live .acts{margin-top:12px}
+.s-paid{color:#8fd694}.s-paying{color:#e2c736}.s-failed,.s-stopped{color:#ff9d8a}.txl{display:flex;flex-wrap:wrap;gap:4px 16px}

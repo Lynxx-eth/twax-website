@@ -1,6 +1,8 @@
 // The operations dashboard API: /api/ops?do=<action>
 // Everything except sign-in and first-time setup needs a session, and every action checks the
-// role on the server. There is no action here that can sign, send or spend anything.
+// role on the server. Nothing here can sign or spend: for a real payment it writes the transaction,
+// and the owner's wallet has to confirm it (api/_lib/pay.js). Real payments are off unless
+// OPS_REAL_PAYMENTS is "on" in Vercel.
 // Administrators act alone. Everyone else needs someone with the right role to approve.
 const store = require('./_lib/store');
 const auth = require('./_lib/auth');
@@ -8,6 +10,8 @@ const net = require('./_lib/net');
 const sim = require('./_lib/sim');
 const notify = require('./_lib/notify');
 const node = require('./_lib/node');
+const pay = require('./_lib/pay');
+const txs = require('./_lib/tx');
 const { ENV } = require('./_lib/xeris');
 const { randomUUID } = require('node:crypto');
 
@@ -75,7 +79,8 @@ const getPolicy = async () => (await store.getObj('policy')) || { version: 0, ru
 const proposals = async () => Object.values(await store.hashAll('proposals')).filter(Boolean).sort((a, b) => b.at - a.at);
 const withExpiry = (p) => (p.status === 'proposed' && Date.now() - p.at > DAY ? { ...p, status: 'expired' } : p);
 const kindOf = (p) => p.kind || 'buyback';
-const approvedHistory = (ps) => ps.filter((p) => p.status === 'approved' && kindOf(p) === 'buyback').map((p) => ({ amountXrs: p.sim.amountXrs, at: p.decidedAt }));
+// Practice and real buybacks are counted apart. A real one counts from the moment it might go through.
+const approvedHistory = (ps, live) => ps.filter((p) => kindOf(p) === 'buyback' && !!p.live === !!live && (live ? p.status === 'paid' || p.steps?.some((s) => s.state === 'asked') : p.status === 'approved')).map((p) => ({ amountXrs: p.sim.amountXrs, at: p.decidedAt || p.at }));
 
 const SOFT = new Set(['rpc', 'explorer', 'pool', 'treasury', 'stale']);
 async function monitor() {
@@ -111,9 +116,17 @@ async function monitor() {
 const poolView = (p) => ({ ok: p.ok, id: p.id, tokenId: p.tokenId, xrs: p.ok ? Number(p.rx) / 1e9 : null, twax: p.ok ? Number(p.rt) / 1e9 : null, feePct: p.ok ? p.feeBps / 100 : null, priceXrs: p.priceXrs, xrsUsd: p.xrsUsd, at: p.at });
 const treasuryView = (t) => ({ set: t.set, address: t.address || null, xrs: t.xrs == null ? null : Number(t.xrs) / 1e9, twax: t.twax == null ? null : Number(t.twax) / 1e9 });
 
+/* ---- the connected wallet, for this sign-in only ---- */
+const linkKey = (ctx) => 'link:' + auth.sessionId(ctx.req);
+async function linkOf(ctx) {
+  const [l, w] = await Promise.all([store.getObj(linkKey(ctx)), getWallets()]);
+  return l && l.u === ctx.user.id && w.treasury && l.address === w.treasury ? l.address : null; // stops counting if the treasury changes
+}
+const publicPay = (p) => (!p.live ? p : { ...p, steps: p.steps.map((s) => ({ n: s.n, state: s.state, sig: s.sig || null, good: s.good ?? null })) });
+
 const KINDS = { buyback: 'buyback', burn: 'burn', give: 'giveaway' };
 const AFTER = { later: 'Decide later', hold: 'Hold it', burn: 'Burn it', give: 'Give it away' };
-async function runSim(input) {
+async function runSim(input, live = false, more = {}) {
   const kind = input.kind || 'buyback';
   need(Object.hasOwn(KINDS, kind), 400, 'That request could not be read.');
   if (kind !== 'buyback') {
@@ -121,15 +134,53 @@ async function runSim(input) {
     const base = { amountTwax: input.amountTwax, treasury, policy: policy.rules, paused: !!pause };
     const r = kind === 'burn' ? sim.burn({ ...base, supply: extra }) : sim.giveaway({ ...base, mode: input.mode, minHold: input.minHold, holders: extra, exclude: [treasury.address, ENV.creator] });
     need(!r.error, 400, r.error);
-    return { ...r.result, policyVersion: policy.version };
+    if (r.parts) more.parts = r.parts;
+    return { ...r.result, live, policyVersion: policy.version };
   }
   const amount = sim.parseUnits(input.amountXrs);
   const [pool, treasury, policy, pause, ps, official] = await Promise.all([net.readPool(), readTreasury(), getPolicy(), getPause(), proposals(), amount ? net.officialQuote(amount) : null]);
-  const r = sim.simulate({ amountXrs: input.amountXrs, slippagePct: input.slippagePct, pool, treasury, policy: policy.rules, paused: !!pause, history: approvedHistory(ps), official });
+  const r = sim.simulate({ amountXrs: input.amountXrs, slippagePct: input.slippagePct, pool, treasury, policy: policy.rules, paused: !!pause, history: approvedHistory(ps, live), official });
   need(!r.error, 400, r.error);
-  return { ...r.result, kind, after: Object.hasOwn(AFTER, String(input.after)) ? input.after : 'later', policyVersion: policy.version };
+  return { ...r.result, live, kind, after: Object.hasOwn(AFTER, String(input.after)) ? input.after : 'later', policyVersion: policy.version };
 }
 const gist = (s) => (s.kind === 'burn' ? `burn ${s.amountTwax} TWAX` : s.kind === 'give' ? `give ${s.amountTwax} TWAX to ${s.people} holders` : `spend ${s.amountXrs} XRS${s.after && s.after !== 'later' ? `, then ${AFTER[s.after].toLowerCase()}` : ''}`);
+
+/* ---- one careful change to one real payment ---- */
+const tally = (p) => (p.kind === 'give' ? `${p.steps.reduce((n, x) => n + (x.good?.length || 0), 0)} of ${p.sim.people} holders were paid` : 'Nothing moved');
+function end(ctx, p, status, words) { p.status = status; p.endedAt = Date.now(); (ctx.ended ||= []).push(...logCmds(ctx, `${p.kind}.${status}`, `REAL ${KINDS[p.kind]} ${p.id} ${words}.`)); }
+// Looks for a step's transaction on the chain: by its signature if we have one, otherwise among the
+// wallet's latest. Returns null when Xeris can't be read, so nothing is concluded from silence.
+async function findPayment(p, i) {
+  const s = p.steps[i], want = { from: p.wallet, n: s.n, first: s.first, exact: s.exact };
+  if (s.sig && !(await proposals()).some((q) => q.id !== p.id && q.steps?.some((x) => x.sig === s.sig))) { const v = pay.judge((await net.readTx(s.sig)).tx, want); if (v.state !== 'wrong') return v; }
+  const seen = await net.recentFrom(p.wallet);
+  if (!seen) return null;
+  const msg = Buffer.from(s.msg, 'base64');
+  // a transaction that already belongs to another step or payment is never counted twice
+  const used = new Set((await proposals()).flatMap((q) => (q.steps || []).filter((_, k) => q.id !== p.id || k !== i).map((x) => x.sig)));
+  const rows = seen.filter((r) => Number(r.block_slot) > s.slot && !used.has(r.signature))
+    .map((r) => { const raw = txs.unb58(r.signature, 64); return { sig: r.signature, exact: !!raw && txs.signedBy(p.wallet, msg, raw) }; }).sort((a, b) => b.exact - a.exact).slice(0, 4);
+  for (const r of rows) {
+    const v = pay.judge((await net.readTx(r.sig)).tx, { ...want, exact: r.exact });
+    if (r.exact || !['unknown', 'wrong'].includes(v.state)) { s.sig = r.sig; s.exact = r.exact; return v.state === 'wrong' ? { state: 'unknown' } : v; }
+  }
+  return { state: 'unknown' };
+}
+async function payStep(ctx, b, change, anyWallet = false) {
+  allow(ctx, 'solo');
+  const id = String(b.id || ''), wallet = anyWallet ? null : await linkOf(ctx);
+  const r = await store.withLock('proposals', async () => {
+    const p = JSON.parse((await store.run('HGET', 'proposals', id)) || 'null');
+    need(p?.live, 404, 'That payment no longer exists.');
+    need(p.status === 'paying', 409, 'This payment is already finished.');
+    need(anyWallet || wallet === p.wallet, 409, 'Connect the treasury wallet first.');
+    const out = await change(p);
+    await store.tx([['HSET', 'proposals', id, JSON.stringify(p)], ...(ctx.extra || []), ...(ctx.ended || [])]);
+    return { ...out, payment: p.status };
+  });
+  need(r, 409, 'Still working on the last step. Try again.');
+  return r;
+}
 
 /* ---- creating an account: used by first-time setup and by invites ---- */
 function begin(kind, extra = {}) {
@@ -169,16 +220,19 @@ const GET = {
     const [chain, server, hasKey, w] = await Promise.all([net.readChain(), store.getObj('node'), store.run('GET', 'nodekey'), getWallets()]);
     return { at: chain.at, twax: await net.twaxValidator(chain, w.validator, node.steps(server, !!hasKey)), server: node.view(server), hasKey: !!hasKey, fixed: !!net.FIXED.validator, roster: chain.roster, window: chain.blocks.length };
   },
-  async buybacks() {
-    const [pool, treasury, policy, pause, ps] = await Promise.all([net.readPool(), readTreasury(), getPolicy(), getPause(), proposals()]);
-    return { at: Date.now(), pool: poolView(pool), treasury: treasuryView(treasury), policy, pause, fields: sim.POLICY, preset: sim.PRESET, fixed: !!net.FIXED.treasury, proposals: ps.slice(0, 50).map(withExpiry), live: false,
+  async buybacks(ctx) {
+    const [pool, treasury, policy, pause, ps, linked] = await Promise.all([net.readPool(), readTreasury(), getPolicy(), getPause(), proposals(), linkOf(ctx)]);
+    const proof = await store.getObj('proof');
+    return { at: Date.now(), pool: poolView(pool), treasury: treasuryView(treasury), policy, pause, fields: sim.POLICY, preset: sim.PRESET, fixed: !!net.FIXED.treasury, proposals: ps.slice(0, 50).map(withExpiry).map(publicPay), real: pay.on(), linked: !!linked, live: false,
       gate: [
         { label: 'Token and pool confirmed on Xeris mainnet', done: pool.ok, note: pool.ok ? 'Checked live just now.' : 'The pool can\'t be read right now.' },
         { label: 'Spending rules saved', done: !policy.preset, note: policy.preset ? 'The preset rules are on. The owner still has to agree them.' : `Version ${policy.version}, saved by ${policy.by}.` },
-        { label: 'Treasury wallet chosen', done: treasury.set, note: treasury.set ? 'Address is set. Ownership still needs proof.' : 'The owner decides which wallet pays.' },
+        { label: 'Treasury wallet chosen', done: treasury.set, note: treasury.set ? 'The address is saved.' : 'The owner decides which wallet pays.' },
+        { label: 'Owner proved it\'s their wallet', done: !!proof && proof.address === treasury.address, note: proof && proof.address === treasury.address ? `Proved by ${proof.by}, by signing with the wallet.` : 'Press Connect wallet in the Xeris Wallet app.' },
         { label: 'Who can act is decided', done: true, note: 'Administrators act alone, within the rules. Everyone else needs an approval.' },
         { label: 'What happens to bought TWAX', done: false, note: 'Hold, burn or give away can be picked on each buyback. The owner still has to agree the plan.' },
-        { label: 'Secure signing wallet', done: false, note: 'Not built. The dashboard can\'t spend anything.' },
+        { label: 'Independent security check', done: false, note: 'Someone who didn\'t build this has to test it.' },
+        { label: 'Real payments switched on', done: pay.on(), note: pay.on() ? 'On. The wallet still has to confirm every payment.' : 'Off. This can only be changed in Vercel.' },
       ] };
   },
   async activity(ctx) { allow(ctx, 'activity'); return { items: await store.list('activity', 100, Math.min(4900, Math.max(0, Number(ctx.url.searchParams.get('from')) || 0))) }; },
@@ -342,6 +396,156 @@ const POST = {
     });
     need(ok, 409, 'Someone else is changing this. Try again.');
     return {};
+  },
+  // Connect wallet, step 1: check it's the right wallet and give it a one-time message to sign.
+  async 'wallet-ask'(ctx, b) {
+    allow(ctx, 'solo');
+    const address = net.realAddress(b.address), { treasury } = await getWallets();
+    need(address, 400, 'The wallet didn\'t give a valid Xeris address.');
+    if (treasury && treasury !== address) { await log(ctx, 'team.wallet', `Refused a wallet that isn't the treasury: ${address}.`); throw new Refuse(409, `That isn't the treasury wallet. Switch to ${treasury.slice(0, 4)}…${treasury.slice(-4)} in your wallet app, or change the treasury address first.`); }
+    const message = `TWAX Operations\n\nI control this wallet and want to connect it to the TWAX dashboard. This is not a payment.\n\nWallet: ${address}\nSite: ${ctx.req.headers.host}\nAdministrator: ${ctx.user.id}\nOne-time code: ${auth.newId(18)}`;
+    await store.run('SET', 'ask:' + auth.sessionId(ctx.req), JSON.stringify({ address, message }), 'EX', 300);
+    return { message, needsCode: !treasury };
+  },
+  // Step 2: the signature proves who holds the wallet. The first wallet connected becomes the treasury.
+  async 'wallet-prove'(ctx, b) {
+    allow(ctx, 'solo');
+    const k = 'ask:' + auth.sessionId(ctx.req), a = await store.getObj(k);
+    need(a, 409, 'That took too long. Connect again.');
+    const sig = Buffer.from(String(b.signature || '').slice(0, 200), 'base64');
+    need(txs.signedBy(a.address, Buffer.from(a.message), sig), 400, 'The wallet\'s signature doesn\'t match. Connect again.');
+    const first = !(await getWallets()).treasury;
+    if (first) await freshCode(ctx, b.code);
+    need(await store.run('GETDEL', k), 409, 'That was already used. Connect again.');
+    const ok = await store.withLock('wallets', async () => {
+      const w = await getWallets(), old = (await store.getObj('wallets')) || {};
+      need(w.treasury ? w.treasury === a.address : first, 409, 'The treasury address just changed. Connect again.');
+      const c = [['SET', linkKey(ctx), JSON.stringify({ u: ctx.user.id, address: a.address }), 'EX', 8 * 3600], ['SET', 'proof', JSON.stringify({ address: a.address, by: ctx.user.id, at: Date.now() })]];
+      if (!w.treasury) c.push(['SET', 'wallets', JSON.stringify({ ...old, treasury: a.address })]);
+      await store.tx([...c, ...logCmds(ctx, 'team.wallet', w.treasury ? 'Connected the treasury wallet and proved they hold it.' : `Connected ${a.address}. It is now the treasury wallet.`)]);
+      return true;
+    });
+    need(ok, 409, 'Someone else is changing this. Try again.');
+    return { address: a.address };
+  },
+  async 'wallet-off'(ctx) { await store.run('DEL', linkKey(ctx)); return {}; },
+
+  /* ---- real payments ---- */
+  async 'pay-start'(ctx, b) {
+    allow(ctx, 'solo');
+    need(pay.on(), 409, 'Real payments are switched off.');
+    need(!(await getPause()), 409, 'Everything is paused.');
+    need(/^[A-Za-z0-9_-]{8,64}$/.test(b.key || ''), 400, 'That request could not be read.');
+    const wallet = await linkOf(ctx);
+    need(wallet, 409, 'Connect the treasury wallet first.');
+    const r = await store.withLock('proposals', async () => {
+      const ps = await proposals();
+      const again = ps.find((p) => p.live && p.key === b.key && p.by === ctx.user.id);
+      if (again) return { id: again.id };
+      need(!ps.some((p) => p.live && p.status === 'paying'), 409, 'Another payment isn\'t finished yet. Finish or stop it first.');
+      net._clear(); // never decide on a saved balance or price
+      const more = {}, s = await runSim(b, true, more);
+      if (s.verdict !== 'clear') { await log(ctx, `${s.kind}.blocked`, `Tried a real ${KINDS[s.kind]} (${gist(s)}), but it was refused: ${s.checks.filter((c) => c.state !== 'pass').map((c) => c.label.toLowerCase()).join(', ')}.`); throw new Refuse(409, 'Not every rule passes, so nothing was sent.'); }
+      const id = auth.newId(6), now = Date.now(), cmds = [];
+      let steps = [{ state: 'todo' }];
+      if (s.kind === 'give') {
+        const g = pay.groups(wallet, more.parts.map((x) => ({ to: x.to, amount: String(x.amount) })));
+        steps = g.map((x) => ({ state: 'todo', n: x.length }));
+        cmds.push(['SET', 'pay:' + id, JSON.stringify(g)]);
+      }
+      const p = { id, key: b.key, at: now, by: ctx.user.id, kind: s.kind, status: 'paying', live: true, note: '', sim: s, wallet, steps, decidedBy: ctx.user.id, decidedAt: now };
+      await store.tx([['HSET', 'proposals', id, JSON.stringify(p)], ...cmds, ...logCmds(ctx, `${s.kind}.started`, `REAL ${KINDS[s.kind]} ${id} started: ${gist(s)}. Waiting for the wallet.`)]);
+      return { id };
+    });
+    need(r, 409, 'Another payment is being saved. Try again.');
+    return r;
+  },
+  // Writes the next transaction for the wallet to confirm.
+  async 'pay-next'(ctx, b) {
+    return payStep(ctx, b, async (p) => {
+      need(pay.on(), 409, 'Real payments are switched off.');
+      need(!(await getPause()), 409, 'Everything is paused.');
+      need(!p.steps.some((s) => s.state === 'asked'), 409, 'The last confirmation is still being checked.');
+      const i = p.steps.findIndex((s) => s.state === 'todo');
+      need(i >= 0, 409, 'Nothing is left to confirm.');
+      if (p.steps[i].was) { // it timed out before: make sure it didn't go through late
+        const { was, ...rest } = p.steps[i];
+        p.steps[i] = { ...rest, ...was, state: 'asked' };
+        const late = await findPayment(p, i);
+        need(late, 503, 'Xeris isn\'t answering properly, so nothing was sent. Try again in a minute.');
+        if (late.state !== 'unknown' || p.steps[i].sig) return { found: true }; // saved as "being checked"
+        p.steps[i] = { ...rest };
+      }
+      net._clear();
+      const [block, t] = await Promise.all([net.latestBlock(), net.readTreasury(p.wallet)]);
+      need(block && t.xrs != null, 503, 'Xeris isn\'t answering properly, so nothing was sent. Try again in a minute.');
+      const a = { from: p.wallet };
+      if (p.kind === 'buyback') {
+        const amount = sim.parseUnits(p.sim.amountXrs), pool = await net.readPool();
+        const minOut = sim.parseUnits(p.sim.minTwaxOut);
+        need(pool.ok && sim.quote({ amount, rx: pool.rx, rt: pool.rt, feeBps: pool.feeBps }).out >= minOut, 409, 'The price moved past your slippage limit. Stop this one and start again.');
+        Object.assign(a, { amount: String(amount), minOut: String(minOut), twaxIsA: pool.twaxIsA, wrapped: String(t.wrapped ?? 0n) });
+      } else if (p.kind === 'burn') a.amount = String(sim.parseUnits(p.sim.amountTwax));
+      else a.parts = (await store.getObj('pay:' + p.id))[i];
+      const { list, first } = pay.plan(p.kind, a), msg = txs.message(p.wallet, list, block.hash);
+      p.steps[i] = { ...p.steps[i], state: 'asked', n: list.length, first, msg: msg.toString('base64'), slot: block.slot, askedAt: Date.now(), sig: null };
+      return { tx: txs.unsigned(msg).toString('base64'), index: i, total: p.steps.length };
+    });
+  },
+  // The wallet's answer. The signature is checked here, and the result is read from the chain.
+  async 'pay-sent'(ctx, b) {
+    return payStep(ctx, b, async (p) => {
+      const s = p.steps[b.index]; need(s?.state === 'asked', 409, 'That step isn\'t waiting for an answer.');
+      const raw = /^[1-9A-HJ-NP-Za-km-z]{64,90}$/.test(b.signature || '') ? txs.unb58(b.signature, 64) : null;
+      need(raw, 400, 'The wallet gave an answer we can\'t read. We\'ll look for the payment on Xeris instead.');
+      s.sig = b.signature; s.exact = txs.signedBy(p.wallet, Buffer.from(s.msg, 'base64'), raw);
+      return {};
+    }, true);
+  },
+  // The owner pressed "reject" in the wallet, so nothing was signed.
+  async 'pay-no'(ctx, b) {
+    return payStep(ctx, b, async (p) => {
+      const s = p.steps[b.index]; need(s?.state === 'asked' && !s.sig, 409, 'That step can\'t be taken back. We\'ll check it on Xeris.');
+      p.steps[b.index] = { state: 'todo', n: s.n, retry: s.retry };
+      if (p.steps.length === 1) end(ctx, p, 'cancelled', 'was rejected in the wallet. Nothing moved');
+      return {};
+    }, true);
+  },
+  async 'pay-stop'(ctx, b) {
+    return payStep(ctx, b, async (p) => {
+      need(!p.steps.some((s) => s.state === 'asked'), 409, 'A confirmation is still being checked. Wait for the result first.');
+      end(ctx, p, p.steps.some((s) => s.good?.length) ? 'stopped' : 'cancelled', `stopped. ${tally(p)}`);
+      return {};
+    }, true);
+  },
+  async 'pay-check'(ctx, b) {
+    return payStep(ctx, b, async (p) => {
+      const i = p.steps.findIndex((s) => s.state === 'asked');
+      if (i < 0) return { state: 'idle' };
+      const s = p.steps[i], v = await findPayment(p, i);
+      if (!v) return { state: 'waiting' };
+      if (v.state === 'unknown') {
+        const now = await net.latestBlock();
+        if (!now || now.slot <= s.slot + pay.LIFE) return { state: 'waiting' };
+        if (s.sig && s.exact && (await net.readTx(s.sig)).tx) return { state: 'waiting' }; // it's in a block, just not settled
+        p.steps[i] = { state: 'todo', n: s.n, retry: s.retry, was: { n: s.n, first: s.first, slot: s.slot, msg: s.msg } }; // too old for Xeris to accept, so it can never go through
+        if (p.steps.length === 1) end(ctx, p, 'cancelled', 'never reached Xeris. Nothing moved');
+        return { state: 'gone' };
+      }
+      p.steps[i] = { state: v.state, n: s.n, sig: s.sig, good: v.good };
+      net._clear(); // so the new balance shows straight away
+      if (v.state !== 'done') {
+        if (p.kind === 'give') { // only the holders who weren't paid are offered again, once
+          const lists = await store.getObj('pay:' + p.id), left = lists[i].filter((_, k) => !v.good.includes(k));
+          if (!s.retry && left.length) { p.steps.push({ state: 'todo', n: left.length, retry: true }); lists.push(left); ctx.extra = [['SET', 'pay:' + p.id, JSON.stringify(lists)]]; }
+        } else end(ctx, p, 'failed', p.kind === 'buyback' && v.good.length ? 'didn\'t finish: the swap failed after the XRS was wrapped. The XRS is still in the wallet and the next buyback uses it first' : 'failed on Xeris. Only the network fee was spent');
+      }
+      if (p.status === 'paying' && !p.steps.some((x) => ['todo', 'asked'].includes(x.state))) {
+        const all = p.steps.reduce((n, x) => n + (x.good?.length || 0), 0) >= (p.kind === 'give' ? p.sim.people : p.steps[0].n);
+        end(ctx, p, all ? 'paid' : 'stopped', all ? `finished and confirmed on Xeris: ${gist(p.sim)}` : `ended early. ${tally(p)}`);
+      }
+      return { state: v.state };
+    }, true);
   },
   async 'node-key'(ctx, b) {
     allow(ctx, 'team');

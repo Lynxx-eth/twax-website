@@ -25,7 +25,7 @@
 | Item | What's missing |
 | --- | --- |
 | Alerts on your phone | Your Telegram bot's token and chat ID in Vercel |
-| Transactions for real buybacks, burns and giveaways | The builder is written and matches Xeris's own kit. Still needed: connecting the owner's wallet so it can sign, checking results on the chain, and a security review |
+| Real buybacks, burns and giveaways | Built on the preview: Connect wallet, one tap, confirm in the wallet, result read from the chain. **Switched off.** Tested with a pretend wallet only. Still needed: a try with the real Xeris Wallet app, an independent security check, then tiny real payments |
 
 ## Waiting for the owner
 

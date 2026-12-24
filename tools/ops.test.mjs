@@ -221,7 +221,7 @@ test('the transaction builder matches Xeris\'s own developer kit, byte for byte'
   assert.equal(sha(tx.burn({ from: A, amount: 250000000000000n })[0][0]), '0f68650b9ed3001c08945ce8');
   assert.equal(sha(tx.giveaway({ from: A, parts: [{ to: B, amount: 4670001n }] })[0][0]), '0abb375f851514580fce7a43');
   const parts = Array.from({ length: 33 }, (_, i) => ({ to: B.slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], amount: 1n }));
-  assert.deepEqual(tx.giveaway({ from: A, parts }).map((t) => t.length), [16, 16, 1]);
+  assert.deepEqual(tx.giveaway({ from: A, parts }).map((t) => t.length), [7, 7, 7, 7, 5], 'the most that fits in a wallet-sized transaction');
   assert.throws(() => tx.giveaway({ from: A, parts: [parts[0], parts[0]] })); assert.throws(() => tx.burn({ from: A, amount: 0n })); assert.throws(() => tx.burn({ from: 'x', amount: 1n }));
 });
 test('wallet addresses: public ones only, admin only, with a code', async () => {
@@ -276,7 +276,7 @@ test('giveaway: fair split, nothing over-sent, right people left out', async () 
   assert.ok(U(h.sentTwax) <= U('1000') && U(h.sentTwax) + U(h.leftTwax) === U('1000')); assert.equal(h.sample[0].address, HOLDERS[3][0]);
   assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal', minHold: '5000000' })).sim.people, 2);
   for (const x of [{ mode: 'x' }, { mode: 'equal', minHold: 'abc' }, { mode: 'equal', minHold: '900000000' }, { mode: 'equal', amountTwax: '0' }]) assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', ...x })).status, 400);
-  assert.equal(sim.giveaway({ amountTwax: '100', mode: 'equal', holders: { ok: true, list: Array.from({ length: 33 }, (_, i) => ({ address: 'a' + i, balance: 5n })) } }).result.transactions, 3);
+  assert.equal(sim.giveaway({ amountTwax: '100', mode: 'equal', holders: { ok: true, list: Array.from({ length: 33 }, (_, i) => ({ address: HOLDERS[0][0].slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], balance: 5n })) } }).result.transactions, 5);
   net._clear(); delete R[`/v2/token/lp_twax-0mjttf5aik/holders?after=${HOLDERS[2][0]}`];
   assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal' })).status, 400, 'an incomplete holder list is never used');
   assert.equal((await o.post('simulate', { kind: 'constructor', amountTwax: '1' })).status, 400);
@@ -364,3 +364,145 @@ test('authenticator codes follow the RFC 6238 examples', () => {
   const s = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
   assert.equal(auth.totp(s, Math.floor(59 / 30)), '287082'); assert.equal(auth.totp(s, Math.floor(1111111109 / 30)), '081804'); assert.equal(auth.totp(s, Math.floor(2000000000 / 30)), '279037');
 });
+
+/* ---- the connected wallet and real payments, with a stand-in wallet and chain ---- */
+const crypto = require('node:crypto');
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const b58 = (b) => { let n = BigInt('0x' + (b.toString('hex') || '0')), o = ''; while (n) { o = B58[Number(n % 58n)] + o; n /= 58n; } for (const x of b) { if (x) break; o = '1' + o; } return o; };
+function makeWallet() { const k = crypto.generateKeyPairSync('ed25519'); return { address: b58(k.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32)), sign: (m) => crypto.sign(null, m, k.privateKey) }; }
+const W = makeWallet(), OTHER = makeWallet(), X9 = 10n ** 9n;
+let slot = 780337;
+const rows = new Map();
+function chain({ xrs = 20000n * X9, twax = 9000000n * X9, wrapped = 0n } = {}) { // puts the wallet's money and history on the stand-in chain
+  const at = Date.now();
+  R[`/token/accounts/${W.address}`] = `{"address":"${W.address}","native_xrs":${xrs},"token_accounts":[{"token_id":"lp_twax-0mjttf5aik","balance":${twax}},{"token_id":"xrs_native","balance":${wrapped}}]}`;
+  R['/v2/blocks?page=1&page_size=100'] = JSON.stringify({ success: true, data: Array.from({ length: 100 }, (_, i) => ({ slot: slot - i, hash: String(slot - i).padStart(64, '0'), proposer: PRODUCERS[i % 3], tx_count: 0, poh_timestamp: at - i * 4000 })) });
+  R[`/v2/account/${W.address}/transactions?page=1&page_size=50`] = JSON.stringify({ data: [...rows.values()].reverse().map(({ instructions, ...x }) => x) });
+  for (const [sig, x] of rows) R['/v2/tx/' + sig] = JSON.stringify({ success: true, data: x });
+}
+// what a real wallet does: sign exactly what it was given
+function signTx(t, w = W) { const raw = Buffer.from(t, 'base64'), m = raw.subarray(65); return { m, sig: b58(w.sign(m)) }; }
+function land(sig, first, n, status = 'confirmed', bad = [], from = W.address) {
+  rows.set(sig, { signature: sig, block_slot: ++slot, from, to: first.to ?? '', amount: first.amount ?? 0, status, tx_type: first.type, details: first.details, instructions: Array.from({ length: n }, (_, index) => ({ index, status: bad.includes(index) || status === 'failed' ? 'failed' : 'confirmed' })) });
+}
+const WRAP = (xrs) => ({ type: 'wrap_xrs', amount: Number(xrs) * 1e9, to: W.address });
+const BURN = (t) => ({ type: 'token_burn', amount: Number(t) * 1e9, details: { token_id: 'lp_twax-0mjttf5aik' } });
+const row = async (id) => (await people.boss.c.get('buybacks')).proposals.find((p) => p.id === id);
+const P = (a, b) => { forget(); return people.boss.c.post(a, b); };
+const wipe = () => { for (const k of store._mem.keys()) if (k.endsWith(':proposals')) store._mem.delete(k); };
+
+test('connect wallet: administrators only, one message, one use, and it must be the treasury', async () => {
+  const b = people.boss.c; forget();
+  assert.equal((await b.post('login', { username: 'boss', password: 'correct horse battery 9', code: code(people.boss) })).status, 200);
+  await P('resume', { code: code(people.boss) }); for (const [r, n] of [['operator', 'pat'], ['finance', 'finn'], ['viewer', 'vic']]) await join(b, r, n);
+  await P('wallet', { which: 'treasury', address: '', code: code(people.boss) });
+  for (const who of ['pat', 'finn', 'vic']) for (const a of ['wallet-ask', 'wallet-prove', 'pay-start', 'pay-next', 'pay-sent', 'pay-no', 'pay-check', 'pay-stop']) assert.equal((await people[who].c.post(a, { address: W.address, id: 'x' })).status, 403, `${who} ${a}`);
+  assert.equal((await P('wallet-ask', { address: 'not-an-address' })).status, 400);
+  const a = await P('wallet-ask', { address: W.address }); assert.equal(a.needsCode, true); assert.match(a.message, /not a payment/);
+  const sign = (w, m) => w.sign(Buffer.from(m)).toString('base64');
+  assert.equal((await P('wallet-prove', { signature: sign(OTHER, a.message), code: code(people.boss) })).status, 400, 'signed by another wallet');
+  assert.equal((await P('wallet-prove', { signature: sign(W, a.message + ' '), code: code(people.boss) })).status, 400, 'a different message');
+  assert.equal((await P('wallet-prove', { signature: sign(W, a.message), code: '000000' })).status, 400, 'the first wallet needs a code');
+  assert.equal((await b.get('buybacks')).treasury.set, false);
+  const ok = { signature: sign(W, a.message), code: code(people.boss) };
+  assert.equal((await b.post('wallet-prove', ok)).status, 200); assert.equal((await P('wallet-prove', ok)).status, 409, 'used once');
+  const d = await b.get('buybacks'); assert.equal(d.treasury.address, W.address); assert.equal(d.linked, true);
+  const no = await P('wallet-ask', { address: OTHER.address }); assert.equal(no.status, 409); assert.match(no.error, /isn't the treasury wallet/);
+  // a second sign-in isn't connected just because the first one is
+  const c2 = new Client('7.7.7.7'); await c2.post('login', { username: 'boss', password: 'correct horse battery 9', code: code(people.boss) }); assert.equal((await c2.get('buybacks')).linked, false);
+  // changing the treasury disconnects the wallet
+  await P('wallet', { which: 'treasury', address: OTHER.address, code: code(people.boss) }); assert.equal((await b.get('buybacks')).linked, false);
+  await P('wallet', { which: 'treasury', address: W.address, code: code(people.boss) }); assert.equal((await b.get('buybacks')).linked, true);
+});
+test('real payments stay off unless Vercel says "on"', async () => {
+  chain(); assert.equal((await people.boss.c.get('buybacks')).real, false);
+  assert.equal((await P('pay-start', { kind: 'burn', amountTwax: '100', key: key() })).status, 409);
+  process.env.OPS_REAL_PAYMENTS = 'true'; assert.equal((await people.boss.c.get('buybacks')).real, false); process.env.OPS_REAL_PAYMENTS = 'on';
+  assert.equal((await people.boss.c.get('buybacks')).real, true);
+});
+test('a real burn: the wallet signs exactly what we wrote, and only the chain can finish it', async () => {
+  chain(); wipe(); await P('policy', { rules: RULES, code: code(people.boss) });
+  const k = key(), s = await P('pay-start', { kind: 'burn', amountTwax: '1000', key: k }); assert.equal(s.status, 200, s.error);
+  assert.equal((await P('pay-start', { kind: 'burn', amountTwax: '1000', key: k })).id, s.id, 'a double tap is one payment');
+  assert.equal((await P('pay-start', { kind: 'burn', amountTwax: '5', key: key() })).status, 409, 'one at a time');
+  const n = await P('pay-next', { id: s.id }); assert.equal(n.status, 200, n.error);
+  // the standard wallet library reads our bytes and gets the same transaction back
+  const box = { TextEncoder, TextDecoder, Uint8Array, crypto: globalThis.crypto, console, setTimeout, clearTimeout, URL, fetch }; box.globalThis = box.window = box.self = box;
+  require('node:vm').runInNewContext(require('node:fs').readFileSync('site/assets/vendor/solana-web3-1.98.4.min.js', 'utf8') + ';globalThis.L=solanaWeb3', box);
+  const T = box.L.Transaction.from(new Uint8Array(Buffer.from(n.tx, 'base64'))), { m, sig } = signTx(n.tx);
+  assert.deepEqual(Buffer.from(T.serializeMessage()), m); assert.equal(T.feePayer.toBase58(), W.address); assert.equal(T.instructions.length, 1); assert.ok(m.includes(Buffer.from(String(slot).padStart(64, '0'), 'hex')));
+  assert.equal((await P('pay-next', { id: s.id })).status, 409, 'never offered twice while it might go through');
+  assert.equal((await P('pay-stop', { id: s.id })).status, 409);
+  assert.equal((await P('pay-sent', { id: s.id, index: 0, signature: 'zz' })).status, 400);
+  await P('pay-sent', { id: s.id, index: 0, signature: sig });
+  assert.equal((await P('pay-check', { id: s.id })).state, 'waiting'); assert.equal((await row(s.id)).status, 'paying');
+  land(sig, BURN(1000), 1, 'included'); chain(); assert.equal((await P('pay-check', { id: s.id })).state, 'waiting', '"included" is not success');
+  rows.get(sig).status = 'confirmed'; chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'paid');
+  const p = await row(s.id); assert.equal(p.status, 'paid'); assert.equal(p.steps[0].sig, sig); assert.equal(p.steps[0].msg, undefined);
+});
+test('a browser can\'t fake a result with someone else\'s transaction', async () => {
+  chain(); const s = await P('pay-start', { kind: 'burn', amountTwax: '2000', key: key() }); await P('pay-next', { id: s.id });
+  const f = b58(crypto.randomBytes(64)); land(f, BURN(2000), 1, 'confirmed', [], OTHER.address); chain();
+  await P('pay-sent', { id: s.id, index: 0, signature: f }); assert.equal((await P('pay-check', { id: s.id })).state, 'waiting');
+  const g = b58(crypto.randomBytes(64)); land(g, BURN(1), 1); chain(); // the right wallet, the wrong amount
+  await P('pay-sent', { id: s.id, index: 0, signature: g }); assert.equal((await P('pay-check', { id: s.id })).state, 'waiting');
+  slot += 200; chain(); assert.equal((await P('pay-check', { id: s.id })).state, 'gone'); assert.equal((await row(s.id)).status, 'cancelled');
+});
+test('if the phone loses the answer, the payment is found on the chain and never repeated', async () => {
+  chain(); const s = await P('pay-start', { kind: 'burn', amountTwax: '3000', key: key() }), n = await P('pay-next', { id: s.id }), { sig } = signTx(n.tx);
+  land(sig, BURN(3000), 1); chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'paid'); assert.equal((await row(s.id)).steps[0].sig, sig);
+  const t = await P('pay-start', { kind: 'burn', amountTwax: '3000', key: key() }); await P('pay-next', { id: t.id });
+  chain(); assert.equal((await P('pay-check', { id: t.id })).state, 'waiting', 'the earlier burn of the same size isn\'t counted again');
+  R = {}; slot += 500; assert.equal((await P('pay-check', { id: t.id })).state, 'waiting', 'silence from Xeris proves nothing'); chain();
+  R = routes(); chain(); assert.equal((await P('pay-no', { id: t.id, index: 0 })).status, 200); assert.equal((await row(t.id)).status, 'cancelled');
+});
+test('a real buyback: limits, wrapped XRS, slippage and a half-finished swap', async () => {
+  wipe(); rows.clear(); chain(); const buy = (x) => P('pay-start', { amountXrs: x, slippagePct: 1, key: key() });
+  assert.equal((await buy('5001')).status, 409); chain({ xrs: 100n * X9 }); assert.equal((await buy('1000')).status, 409, 'not enough XRS'); chain();
+  const s = await buy('1000'); assert.equal(s.status, 200, s.error); assert.match((await row(s.id)).sim.after, /later/);
+  opt = { rx: 1700000n * X9 }; R = routes(opt); chain(); assert.equal((await P('pay-next', { id: s.id })).status, 409, 'the price moved past the limit');
+  opt = {}; R = routes(); chain(); const n = await P('pay-next', { id: s.id }), { sig } = signTx(n.tx);
+  await P('pay-sent', { id: s.id, index: 0, signature: sig }); land(sig, WRAP(1000), 2, 'partial', [1]); chain({ xrs: 19000n * X9, wrapped: 1000n * X9 });
+  assert.equal((await P('pay-check', { id: s.id })).payment, 'failed', 'never called a success'); assert.equal((await row(s.id)).status, 'failed');
+  const t = await buy('1000'), m = await P('pay-next', { id: t.id }), z = signTx(m.tx); assert.equal(m.status, 200, m.error);
+  assert.ok(!z.m.includes(Buffer.from('0d000000', 'hex')), 'XRS that is already wrapped isn\'t wrapped again');
+  await P('pay-sent', { id: t.id, index: 0, signature: z.sig }); land(z.sig, { type: 'contract_call:swap_b_to_a', to: 'lp_twax-0mjttf5aik_xrs_pool', details: { contract_id: 'lp_twax-0mjttf5aik_xrs_pool' } }, 1); chain();
+  assert.equal((await P('pay-check', { id: t.id })).payment, 'paid');
+  const day = (await P('simulate', { amountXrs: '10', slippagePct: 1 })).sim.checks.find((c) => c.id === 'daily').detail; assert.match(day, /^10 XRS/, 'practice and real are counted apart');
+  assert.equal((await buy('4500')).status, 200); assert.equal((await P('pay-stop', { id: (await people.boss.c.get('buybacks')).proposals.find((p) => p.status === 'paying').id })).status, 200);
+  await P('policy', { rules: { ...RULES, dailyXrs: '5000' }, code: code(people.boss) }); assert.equal((await buy('4500')).status, 409, 'the finished real buyback counts');
+  await P('policy', { rules: RULES, code: code(people.boss) });
+});
+test('a real giveaway: several confirmations, and only unpaid holders are tried again', async () => {
+  wipe(); rows.clear(); R = routes(); const many = Array.from({ length: 17 }, (_, i) => [HOLDERS[0][0].slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], 5n * X9]);
+  R['/v2/token/lp_twax-0mjttf5aik/holders'] = JSON.stringify({ holder_count: 17, holders: many.map(([a, b]) => ({ address: a, balance: Number(b) })), next_after: null, success: true, token_id: 'lp_twax-0mjttf5aik' }); chain();
+  const s = await P('pay-start', { kind: 'give', amountTwax: '1700', mode: 'equal', key: key() }); assert.equal(s.status, 200, s.error);
+  assert.deepEqual((await row(s.id)).steps.map((x) => x.n), [7, 7, 3]);
+  const paid = [], go = async (status = 'confirmed', bad = []) => {
+    const n = await P('pay-next', { id: s.id }); assert.equal(n.status, 200, n.error); const { m, sig } = signTx(n.tx);
+    const to = many.map(([a]) => a).filter((a) => m.includes(Buffer.from(a))).sort((a, b) => m.indexOf(a) - m.indexOf(b));
+    if (status !== 'failed') paid.push(...to.filter((_, i) => !bad.includes(i)));
+    await P('pay-sent', { id: s.id, index: n.index, signature: sig }); land(sig, { type: 'token_transfer', to: to[0], amount: 100e9, details: { token_id: 'lp_twax-0mjttf5aik' } }, to.length, status, bad); chain();
+    return P('pay-check', { id: s.id });
+  };
+  assert.equal((await go()).state, 'done'); assert.equal((await go('partial', [2, 5])).state, 'partial'); assert.equal((await go()).payment, 'paying');
+  assert.equal((await row(s.id)).steps[3].n, 2); assert.equal((await go()).payment, 'paid');
+  assert.equal(paid.length, 17); assert.equal(new Set(paid).size, 17, 'nobody is paid twice');
+});
+test('pause and disconnect stop a real payment, and history shows real apart from practice', async () => {
+  wipe(); rows.clear(); chain(); const s = await P('pay-start', { kind: 'burn', amountTwax: '10', key: key() });
+  await P('pause', {}); assert.equal((await P('pay-next', { id: s.id })).status, 409); assert.equal((await P('pay-start', { kind: 'burn', amountTwax: '1', key: key() })).status, 409); await P('resume', { code: code(people.boss) });
+  await P('wallet-off', {}); assert.equal((await P('pay-next', { id: s.id })).status, 409); assert.equal((await P('pay-stop', { id: s.id })).status, 200); assert.equal((await row(s.id)).status, 'cancelled');
+  assert.equal((await P('decide', { id: s.id, decision: 'approve' })).status, 409); delete process.env.OPS_REAL_PAYMENTS;
+});
+test('nonsense sent to every action is refused cleanly, never a crash', async () => {
+  process.env.OPS_REAL_PAYMENTS = 'on'; wipe(); chain();
+  const src = require('node:fs').readFileSync('api/ops.js', 'utf8'), acts = [...new Set([...src.matchAll(/^  async '?([a-z-]+)'?\(ctx, b/gm)].map((m) => m[1]))]; assert.ok(acts.length > 25);
+  const junk = [null, '', '0', -1, 1e99, true, [], [[]], {}, { a: 1 }, 'x'.repeat(5000), '__proto__', '<script>', '\u0000', '../..', '1; DROP'];
+  const fields = ['id', 'index', 'signature', 'address', 'which', 'code', 'kind', 'amountTwax', 'amountXrs', 'slippagePct', 'mode', 'minHold', 'key', 'decision', 'rules', 'role', 'token', 'ticket', 'username', 'password', 'why', 'note', 'after'];
+  for (const a of acts) if (!['logout', 'logout-all'].includes(a)) for (const j of junk) {
+    const r = await P(a, Object.fromEntries(fields.map((f) => [f, j]))); assert.ok(r.status < 500, `${a} with ${JSON.stringify(j)?.slice(0, 20)} gave ${r.status}`);
+  }
+  delete process.env.OPS_REAL_PAYMENTS;
+});
+test('the wallet library is the exact file published by its makers', () => assert.equal(crypto.createHash('sha256').update(require('node:fs').readFileSync('site/assets/vendor/solana-web3-1.98.4.min.js')).digest('hex'), '09cdbea951b2ed0e11bcbe3aeb1ee9f035f9fb51ed212aca645475ae82688cc3'));

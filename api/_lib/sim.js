@@ -1,5 +1,7 @@
 // Buyback simulator. Works in whole base units (BigInt), so nothing is lost to rounding.
-// It only calculates. There is no code in this project that can sign or send a transaction.
+// It only calculates.
+const tx = require('./tx');
+const { ENV } = require('./xeris');
 const NET_FEE = 1_000_000n; // 0.001 XRS, the flat Xeris network fee
 const BPS = 10_000n;
 
@@ -92,7 +94,10 @@ function simulate({ amountXrs, slippagePct, pool, official, policy, history = []
   }
   if (!treasury?.set) add('treasury', 'Treasury can pay', 'unknown', 'No treasury wallet has been set.');
   else if (treasury.xrs == null) add('treasury', 'Treasury can pay', 'unknown', 'The treasury balance can\'t be read right now.');
-  else add('treasury', 'Treasury can pay', treasury.xrs >= amount + NET_FEE ? 'pass' : 'fail', `Treasury holds ${X(treasury.xrs)}`);
+  else {
+    const wrapped = treasury.wrapped ?? 0n, toWrap = amount > wrapped ? amount - wrapped : 0n;
+    add('treasury', 'Treasury can pay', treasury.xrs >= toWrap + NET_FEE ? 'pass' : 'fail', `Treasury holds ${X(treasury.xrs)}${wrapped ? `, plus ${X(wrapped)} wrapped` : ''}`);
+  }
 
   const verdict = checks.some((k) => k.state === 'fail') ? 'blocked' : checks.some((k) => k.state === 'unknown') ? 'incomplete' : 'clear';
   return {
@@ -110,7 +115,7 @@ function simulate({ amountXrs, slippagePct, pool, official, policy, history = []
 const verdictOf = (checks) => (checks.some((k) => k.state === 'fail') ? 'blocked' : checks.some((k) => k.state === 'unknown') ? 'incomplete' : 'clear');
 const T = (v) => `${Number(fmt(v)).toLocaleString('en-US', { maximumFractionDigits: 0 })} TWAX`;
 // checks shared by burning and giving away
-function moveChecks({ amount, policy, treasury, paused, word }) {
+function moveChecks({ amount, policy, treasury, paused, word, fees }) {
   const c = [{ id: 'pause', label: 'Nothing is paused', state: paused ? 'fail' : 'pass', detail: paused ? 'Someone pressed pause.' : 'No pause is active.' }];
   const cap = policy?.maxTwaxMove == null ? null : parseUnits(policy.maxTwaxMove);
   c.push(cap === null ? { id: 'cap', label: `Limit for one ${word}`, state: 'unknown', detail: 'No limit has been saved yet.' }
@@ -118,6 +123,7 @@ function moveChecks({ amount, policy, treasury, paused, word }) {
   if (!treasury?.set) c.push({ id: 'treasury', label: 'Treasury holds enough TWAX', state: 'unknown', detail: 'No treasury wallet has been set.' });
   else if (treasury.twax == null) c.push({ id: 'treasury', label: 'Treasury holds enough TWAX', state: 'unknown', detail: 'The treasury balance can\'t be read right now.' });
   else c.push({ id: 'treasury', label: 'Treasury holds enough TWAX', state: treasury.twax >= amount ? 'pass' : 'fail', detail: `Treasury holds ${T(treasury.twax)}` });
+  if (treasury?.set && treasury.xrs != null) c.push({ id: 'fees', label: 'Treasury can pay the network fee', state: treasury.xrs >= fees ? 'pass' : 'fail', detail: `Needs ${fmt(fees)} XRS, holds ${fmt(treasury.xrs)} XRS` });
   return c;
 }
 function burn({ amountTwax, supply, now = Date.now(), ...x }) {
@@ -125,10 +131,9 @@ function burn({ amountTwax, supply, now = Date.now(), ...x }) {
   if (amount === null || amount === 0n) return { error: 'Enter how much TWAX to burn, like 100,000.' };
   if (supply == null) return { error: 'The TWAX supply can\'t be read right now. Try again in a minute.' };
   if (amount >= supply) return { error: 'That is more TWAX than exists.' };
-  const checks = moveChecks({ amount, word: 'burn', ...x });
+  const checks = moveChecks({ amount, word: 'burn', fees: NET_FEE, ...x });
   return { result: { kind: 'burn', amountTwax: fmt(amount), supplyBefore: fmt(supply), supplyAfter: fmt(supply - amount), supplyPct: (Number(amount) / Number(supply)) * 100, networkFeeXrs: fmt(NET_FEE), checks, verdict: verdictOf(checks), quotedAt: now, live: false } };
 }
-const PER_TX = 16n; // Xeris allows 16 instructions in one transaction
 function giveaway({ amountTwax, mode, minHold, holders, exclude = [], now = Date.now(), ...x }) {
   const amount = parseUnits(amountTwax), min = parseUnits(String(minHold ?? '').trim() || '0');
   if (amount === null || amount === 0n) return { error: 'Enter how much TWAX to give away, like 100,000.' };
@@ -136,16 +141,18 @@ function giveaway({ amountTwax, mode, minHold, holders, exclude = [], now = Date
   if (!['equal', 'share'].includes(mode)) return { error: 'Choose how to split it.' };
   if (!holders?.ok) return { error: 'The full holder list can\'t be read right now. Try again in a minute.' };
   const skip = new Set(exclude.filter(Boolean));
-  const list = holders.list.filter((h) => !skip.has(h.address) && h.balance > 0n && h.balance >= min);
+  const list = holders.list.filter((h) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(h.address) && !skip.has(h.address) && h.balance > 0n && h.balance >= min);
   if (!list.length) return { error: 'No holder has that much TWAX. Lower the smallest holding.' };
   const total = list.reduce((s, h) => s + h.balance, 0n), n = BigInt(list.length);
   const out = list.map((h) => ({ address: h.address, amount: mode === 'equal' ? amount / n : (amount * h.balance) / total })).filter((h) => h.amount > 0n);
   if (!out.length) return { error: 'That amount is too small to split between everyone.' };
-  const sent = out.reduce((s, h) => s + h.amount, 0n), txs = (BigInt(out.length) + PER_TX - 1n) / PER_TX;
+  const sent = out.reduce((s, h) => s + h.amount, 0n);
   const sorted = [...out].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.address < b.address ? -1 : 1));
-  const checks = moveChecks({ amount, word: 'giveaway', ...x });
+  const parts = sorted.map((h) => ({ to: h.address, amount: h.amount }));
+  const txs = BigInt(tx.giveaway({ from: ENV.creator, parts }).length); // how many times the wallet has to confirm
+  const checks = moveChecks({ amount, word: 'giveaway', fees: txs * NET_FEE, ...x });
   const top = Number((sorted.slice(0, 5).reduce((s, h) => s + h.amount, 0n) * 10000n) / sent) / 100;
-  return { result: { kind: 'give', amountTwax: fmt(amount), mode, minHold: fmt(min), holders: holders.list.length, people: out.length, skipped: holders.list.length - out.length, sentTwax: fmt(sent), leftTwax: fmt(amount - sent), biggest: fmt(sorted[0].amount), smallest: fmt(sorted[sorted.length - 1].amount), top5Pct: top,
+  return { parts, result: { kind: 'give', amountTwax: fmt(amount), mode, minHold: fmt(min), holders: holders.list.length, people: out.length, skipped: holders.list.length - out.length, sentTwax: fmt(sent), leftTwax: fmt(amount - sent), biggest: fmt(sorted[0].amount), smallest: fmt(sorted[sorted.length - 1].amount), top5Pct: top,
     sample: sorted.slice(0, 5).map((h) => ({ address: h.address, amount: fmt(h.amount) })), listHash: require('node:crypto').createHash('sha256').update(out.map((h) => `${h.address}:${h.amount}`).sort().join('\n')).digest('hex'),
     transactions: Number(txs), networkFeeXrs: fmt(txs * NET_FEE), checks, verdict: verdictOf(checks), quotedAt: now, live: false } };
 }
