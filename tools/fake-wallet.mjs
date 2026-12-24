@@ -12,7 +12,7 @@ function run(d) {
   let o = 4; const u64 = () => { const v = d.readBigUInt64LE(o); o += 8; return v; }, str = () => { const n = Number(u64()), s = d.subarray(o, o + n); o += n; return s; };
   switch (d.readUInt32LE(0)) {
     case 13: { const a = u64(); xrs -= a; wrapped += a; return { tx_type: 'wrap_xrs', amount: a, to: me.a }; }
-    case 4: { const id = String(str()), m = String(str()), a = str(); wrapped -= a.readBigUInt64LE(0); twax += a.readBigUInt64LE(8); return { tx_type: 'contract_call:' + m, amount: 0n, to: id, details: { contract_id: id, method: m } }; }
+    case 4: { const id = String(str()), m = String(str()), a = String(str()).match(/^\{"amount":([1-9]\d*),"min_output":([1-9]\d*)\}$/); if (!a) throw new Error('ambiguously encoded'); wrapped -= BigInt(a[1]); twax += BigInt(a[2]); return { tx_type: 'contract_call:' + m, amount: 0n, to: id, details: { contract_id: id, method: m } }; }
     case 2: { str(); str(); const a = u64(); twax -= a; return { tx_type: 'token_burn', amount: a, to: '', details: { token_id: TWAX } }; }
     case 1: { str(); str(); const to = String(str()), a = u64(); twax -= a; return { tx_type: 'token_transfer', amount: a, to, details: { token_id: TWAX } }; }
   }

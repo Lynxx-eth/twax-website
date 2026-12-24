@@ -171,7 +171,7 @@ async function loadTrades() {
    we hand it a message or a transaction, and the owner confirms or rejects it in the wallet. */
 const findWallet = () => window.xeris || (window.solana?.isXeris ? window.solana : null);
 let walletBusy = '', payNote = '';
-const isNo = (e) => e?.code === 4001 || /reject|denied|declin|cancel/i.test(String(e?.message || e));
+const isNo = (e) => { const t = String(e?.message || e); return !/never signs|unsupported|nothing was signed|not supported/i.test(t) && (e?.code === 4001 || /user (rejected|denied|declined|cancel)|cancel/i.test(t)); };
 function toBytes(v) { // wallets answer in a few shapes
   let x = v?.signature ?? v; if (x?.type === 'Buffer') x = x.data;
   if (typeof x === 'string') { const t = B58.test(x) ? unb58(x) : Uint8Array.from(atob(x), (c) => c.charCodeAt(0)); return t; }
@@ -256,7 +256,7 @@ async function runPayment(id) {
         if (typeof w.signTransaction === 'function') { // the wallet signs, then our server checks it and sends it
           let raw = null, said = '';
           try { const got = await w.signTransaction(tx); raw = signedBytes(got, tx); if (!raw) said = 'It answered in a form we don\'t know: ' + shape(got); }
-          catch (e) { if (isNo(e)) { await api('pay-no', { id, index: n.index }); toast('You rejected it in the wallet. Nothing moved.'); return; } said = String(e?.message || e || 'No reason given').slice(0, 200); }
+          catch (e) { said = String(e?.message || e || 'No reason given').slice(0, 200); if (isNo(e)) { await api('pay-no', { id, index: n.index, text: said }); toast('You rejected it in the wallet. Nothing moved.'); return; } }
           if (raw) {
             say('Signed. Sending it to Xeris.');
             try { const c = await api('pay-send', { id, index: n.index, signed: b64(raw) }); if (!c.sent) { toast(`Xeris refused it: ${c.said}`, 'alert-circle'); return; } waitText = 'Sent. Waiting for Xeris to confirm.'; }
@@ -341,8 +341,7 @@ const DRAW = {
       <div><span class="lab">Then do this with the TWAX</span>${chips('after', AFTER, simState.after)}</div>`,
       burn: () => twax,
       give: () => `${twax}<div><span class="lab">How to split it</span>${chips('mode', { share: 'By how much they hold', equal: 'Same for everyone' }, simState.mode)}</div>
-      ${field('Smallest holding that counts (optional)', 'minHold', { cls: 'n', optional: true, value: simState.minHold, attrs: 'inputmode="decimal" autocomplete="off" placeholder="0"', after: '<span>TWAX</span>', help: 'Leaves out wallets holding less than this.' })}
-      ${d.real ? `<div><span class="lab">Holders in each confirmation</span>${chips('batch', [['1', 'One'], ['7', 'Up to 7']], simState.batch)}<p class="help">One is the safe way. Up to 7 is faster, but we don\'t know yet if the wallet accepts it.</p></div>` : ''}`,
+      ${field('Smallest holding that counts (optional)', 'minHold', { cls: 'n', optional: true, value: simState.minHold, attrs: 'inputmode="decimal" autocomplete="off" placeholder="0"', after: '<span>TWAX</span>', help: 'Leaves out wallets holding less than this.' })}`,
     }[k]();
     view.innerHTML = `<div class="seg" role="group" aria-label="What to practise">${Object.entries({ buyback: 'Buy back', burn: 'Burn', give: 'Give away' }).map(([v, t]) => `<button type="button" data-kind="${v}" aria-pressed="${k === v}">${t}</button>`).join('')}</div><h1>${H[0]}</h1><p class="why">${H[1]}</p>
     ${d.pause ? `<div class="only stop">${ic('x-lock')}<div><b>Everything is paused</b><p>By ${esc(d.pause.by)}, ${time(d.pause.at)}.${d.pause.why ? ` ${esc(d.pause.why)}` : ''}</p></div></div>` : ''}

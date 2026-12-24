@@ -12,7 +12,8 @@ const PER_TX = 16; // Xeris allows 16 instructions in one transaction
 const MAX_BYTES = 1232; // the standard size limit wallets enforce, which is reached first
 
 const wrap = (amount) => Buffer.concat([u32(13), u64(amount)]);
-const swap = (method, amount, minOut) => Buffer.concat([u32(4), bytes(ENV.twaxPool), bytes(method), bytes(Buffer.concat([u64(amount), u64(minOut)]))]);
+// Xeris takes swap numbers as 16 raw bytes or as text. Its wallet only signs the text form, spelled exactly like this.
+const swap = (method, amount, minOut) => { u64(amount); u64(minOut); return Buffer.concat([u32(4), bytes(ENV.twaxPool), bytes(method), bytes(`{"amount":${amount},"min_output":${minOut}}`)]); };
 const transfer = (from, to, amount) => Buffer.concat([u32(1), bytes(ENV.tokenId), who(from), who(to), u64(amount)]);
 
 // Each function returns a list of transactions, and each transaction is a list of instructions.

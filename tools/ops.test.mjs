@@ -220,7 +220,8 @@ test('the transaction builder matches Xeris\'s own developer kit, byte for byte'
   const A = '7DxiQGJWerDKtvzAuqtdCvrVXU6UhhNuoBmba96EBnTC', B = 'C9NLxqAWmvKDqL1hcYjnpyjRAqx4M1K1wm5t9mAv2dws';
   // fingerprints made with github.com/ZZachWWins/xeris-sdk, src/instructions/core.js, on 24 December 2026
   const [w] = tx.wrapXrs(1000000000000n), [s] = tx.swapXrs({ amount: 1000000000000n, minOut: 356511151676215n, twaxIsA: true });
-  assert.equal(sha(w), '8561742a329affa757b8685d'); assert.equal(sha(s), 'a753b9416e269838f3f0ae37');
+  assert.equal(sha(w), '8561742a329affa757b8685d'); assert.equal(sha(s), 'b99514265a8d82482bbc12a0');
+  assert.ok(s.toString().endsWith('{"amount":1000000000000,"min_output":356511151676215}'), 'the only spelling the Xeris wallet signs');
   assert.equal(sha(tx.burn({ from: A, amount: 250000000000000n })[0][0]), '0f68650b9ed3001c08945ce8');
   assert.equal(sha(tx.giveaway({ from: A, parts: [{ to: B, amount: 4670001n }] })[0][0]), '0abb375f851514580fce7a43');
   const parts = Array.from({ length: 33 }, (_, i) => ({ to: B.slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], amount: 1n }));

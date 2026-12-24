@@ -50,7 +50,7 @@ On the preview site a real payment can't be above 5 XRS or 10,000 TWAX, whatever
 
 - **The phone lost connection:** open Treasury and press **Check now**. It looks for the payment on the chain. It offers it again only after about 12 minutes, when Xeris can no longer accept the first one.
 - **Buybacks need two confirmations:** one wraps the XRS so it can be traded, the next buys the TWAX.
-- **Giveaways:** one holder in each confirmation, the way Xeris's own kit works. "Up to 7" can be chosen, but it hasn't been proven with the real wallet yet. At 7, 120 holders need 18 confirmations. Holders whose payment fails are tried once more, and nobody is paid twice.
+- **Giveaways:** one holder in each confirmation, the way Xeris's own kit works. The Xeris wallet signs one action at a time, so 120 holders need 120 confirmations. Holders whose payment fails are tried once more, and nobody is paid twice.
 - **Something goes wrong in the wallet:** the dashboard shows what the wallet said. If a confirmation can't be checked any more, the payment ends as "Ended early" and is never offered again. Look at the wallet on the Xeris explorer first.
 - **A swap fails halfway:** the XRS stays in the wallet as wrapped XRS. The next buyback uses it first.
 
