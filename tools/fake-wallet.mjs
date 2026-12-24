@@ -20,7 +20,8 @@ function run(d) {
 }
 function send(raw) {
   const m = raw.subarray(65); let o = 4 + 64 + 32; const len = () => { let n = 0, s = 0, b; do { b = m[o++]; n |= (b & 127) << s; s += 7; } while (b & 128); return n; };
-  const out = []; for (let n = len(); n; n--) { o++; const accounts = len(); o += accounts; const l = len(); out.push(run(m.subarray(o, o + l))); o += l; }
+  const out = []; const count = len(); if (count > 1 && !process.env.WALLET_TAKES_MANY) throw new Error('This wallet handles one instruction at a time');
+  for (let n = count; n; n--) { o++; const accounts = len(); o += accounts; const l = len(); out.push(run(m.subarray(o, o + l))); o += l; }
   xrs -= X / 1000n; const signature = b58(me.sign(m));
   txs.set(signature, { signature, from: me.a, block_slot: ++slot, status: 'included', born: Date.now(), ...out[0], instructions: out.map((_, index) => ({ index, status: 'confirmed' })) });
   return signature;
@@ -30,7 +31,8 @@ http.createServer(async (q, s) => {
   let b = ''; for await (const c of q) b += c;
   let r = null; const now = Date.now(); if (now % 4000 < 200) slot++;
   for (const t of txs.values()) if (now - t.born > 2500) t.status = 'confirmed';
-  if (q.url === '/wallet/address') r = { address: wallets[Number(b)].a };
+  if (q.method === 'POST' && b.includes('getLatestBlockhash')) r = { jsonrpc: '2.0', id: 1, result: { value: { blockhash: b58(Buffer.from(String(slot).padStart(64, '0'), 'hex')) } } };
+  else if (q.url === '/wallet/address') r = { address: wallets[Number(b)].a };
   else if (q.url === '/wallet/sign') { const x = JSON.parse(b); r = { sig: wallets[x.w].sign(Buffer.from(x.m, 'base64')).toString('base64') }; }
   else if (q.url === '/wallet/send') r = { sig: send(Buffer.from(b, 'base64')) };
   else if (q.url.startsWith('/token/accounts/')) r = { address: q.url.slice(16), native_xrs: xrs, token_accounts: [{ token_id: TWAX, balance: twax }, { token_id: 'xrs_native', balance: wrapped }] };

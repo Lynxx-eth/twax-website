@@ -17,15 +17,16 @@ const transfer = (from, to, amount) => Buffer.concat([u32(1), bytes(ENV.tokenId)
 
 // Each function returns a list of transactions, and each transaction is a list of instructions.
 // Xeris can finish part of a transaction, so results must be checked instruction by instruction.
-// `wrapped` is wrapped XRS already in the wallet, for example after a swap that failed. It is used first.
-const buyback = ({ amount, minOut, twaxIsA, wrapped = 0n }) => [[...(amount > wrapped ? [wrap(amount - wrapped)] : []), swap(twaxIsA ? 'swap_b_to_a' : 'swap_a_to_b', amount, minOut)]];
+// A buyback is two transactions, like on Xeris's own DEX: wrap the XRS, then swap it.
+const wrapXrs = (amount) => [wrap(amount)];
+const swapXrs = ({ amount, minOut, twaxIsA }) => [swap(twaxIsA ? 'swap_b_to_a' : 'swap_a_to_b', amount, minOut)];
 const burn = ({ from, amount }) => [[Buffer.concat([u32(2), bytes(ENV.tokenId), who(from), u64(amount)])]];
-function giveaway({ from, parts }) {
+function giveaway({ from, parts, each = PER_TX }) { // each: most holders in one transaction
   if (new Set(parts.map((p) => p.to)).size !== parts.length) throw new Error('someone is listed twice');
   const all = parts.map((p) => transfer(from, p.to, p.amount)), out = [];
   for (const ix of all) {
     const now = out.at(-1);
-    if (now && now.length < PER_TX && sizeOf([...now, ix]) <= MAX_BYTES) now.push(ix); else out.push([ix]);
+    if (now && now.length < Math.min(each, PER_TX) && sizeOf([...now, ix]) <= MAX_BYTES) now.push(ix); else out.push([ix]);
   }
   return out;
 }
@@ -54,4 +55,4 @@ function signedBy(address, msg, sig) {
     return !!raw && sig?.length === 64 && c.verify(null, msg, c.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), raw]), format: 'der', type: 'spki' }), sig);
   } catch (_) { return false; }
 }
-module.exports = { buyback, burn, giveaway, message, unsigned, signedBy, unb58 };
+module.exports = { wrapXrs, swapXrs, burn, giveaway, message, unsigned, signedBy, unb58 };

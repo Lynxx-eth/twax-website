@@ -1,6 +1,7 @@
 // Read-only monitoring of Xeris mainnet, plus TWAX's own validator status.
 // Every value carries where it came from. Anything that can't be read is null, never guessed.
 const { ENV, guardHost, getTokens } = require('./xeris');
+const { unb58 } = require('./tx');
 const EXPLORER = guardHost(process.env.XERIS_EXPLORER_API, 'https://explorer-api.xerisweb.com', 'XERIS_EXPLORER_API');
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const addr = (v) => (v && ADDR.test(v.trim()) ? v.trim() : null);
@@ -24,7 +25,7 @@ async function read(base, path, ms = 6000) {
   try {
     const r = await fetch(base + path, { signal: ctl.signal, redirect: 'error', headers: { accept: 'application/json' } });
     const text = await r.text();
-    if (!r.ok || text.length > 4e6) return { ok: false, ms: Date.now() - t0 };
+    if (!r.ok || text.length > 4e6) return { ok: false, status: r.status, ms: Date.now() - t0 };
     return { ok: true, ms: Date.now() - t0, j: exact(text) };
   } catch (_) { return { ok: false, ms: Date.now() - t0 }; } finally { clearTimeout(t); }
 }
@@ -160,13 +161,25 @@ const readTreasury = (address) => (!address ? Promise.resolve({ set: false, xrs:
   return { set: true, address, xrs: ok ? big(r.j.native_xrs) : null, twax: ok ? big(has(ENV.tokenId)) : null, wrapped: ok ? big(has('xrs_native')) : null, at: Date.now() };
 }));
 
+// The way Xeris's own kit asks for the block hash. It may come back in either of two spellings.
+async function officialHash() {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+  try {
+    const r = await fetch(EXPLORER, { method: 'POST', signal: ctl.signal, redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getLatestBlockhash', params: [] }) });
+    const h = String((await r.json())?.result?.value?.blockhash || '');
+    return /^[0-9a-f]{64}$/i.test(h) ? h.toLowerCase() : unb58(h, 32)?.toString('hex') || null;
+  } catch (_) { return null; } finally { clearTimeout(t); }
+}
 // For payments, always read fresh. Null means unknown, never "no".
-async function latestBlock() {
-  const b = (await read(EXPLORER, '/v2/blocks?page=1&page_size=100')).j?.data?.[0];
+async function latestBlock(forTx = false) {
+  const [blocks, hash] = await Promise.all([read(EXPLORER, '/v2/blocks?page=1&page_size=100'), forTx ? officialHash() : null]);
+  const b = blocks.j?.data?.[0];
+  if (b && forTx) console.log(JSON.stringify({ ops: 'blockhash', official: !!hash, known: !!hash && blocks.j.data.slice(0, 5).some((x) => x.hash === hash) }));
+  if (b && hash) b.hash = hash;
   return b && /^[0-9a-f]{64}$/i.test(b.hash) && Date.now() - Number(b.poh_timestamp) < 60000 ? { hash: b.hash, slot: Number(b.slot) } : null;
 }
-async function readTx(sig) { const r = await read(EXPLORER, `/v2/tx/${sig}`); return { ok: r.ok, tx: r.j?.success ? r.j.data : null }; }
-async function recentFrom(address) { const r = await read(EXPLORER, `/v2/account/${address}/transactions?page=1&page_size=50`); return Array.isArray(r.j?.data) ? r.j.data.filter((t) => t.from === address) : null; }
+async function readTx(sig) { const r = await read(EXPLORER, `/v2/tx/${sig}`); return { tx: r.j?.success ? r.j.data : null, missing: r.status === 404 || r.j?.error === 'Transaction not found' }; } // missing isn't proof: Xeris only keeps full details for about an hour
+async function recentFrom(address) { const r = await read(EXPLORER, `/v2/account/${address}/transactions?page=1&page_size=50`); return Array.isArray(r.j?.data) ? Object.assign(r.j.data.filter((t) => t.from === address), { full: r.j.data.length >= 50 ? Math.min(...r.j.data.map((t) => Number(t.block_slot))) : 0 }) : null; }
 
 // Seven separate facts. A running process is never treated as proof of the later ones.
 // `first` holds the three facts our own server reports; the other four come from the chain.

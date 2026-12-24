@@ -11,13 +11,14 @@ def fake(kind, arg):
     if kind == 'address': return call('address', str(state['w']))['address']
     if kind == 'sign': return call('sign', json.dumps({'w': state['w'], 'm': arg}))['sig']
     if state['no']: return 'REJECT'
+    if state.get('odd'): return 'ODD'
     s = call('send', arg)['sig']; return 'LOST' if state['lose'] else s
 def wallet(pg):
     pg.context.expose_function('__w', fake)
     pg.add_init_script("""const e=(u)=>btoa(String.fromCharCode(...u));window.xeris={isXeris:true,isConnected:false,publicKey:null,
       async connect(){const a=await __w('address','');this.isConnected=true;return{publicKey:this.publicKey={toString:()=>a}}},async disconnect(){this.isConnected=false},
       async signMessage(m){return{signature:Uint8Array.from(atob(await __w('sign',e(m))),c=>c.charCodeAt(0))}},
-      async signAndSendTransaction(t){const r=await __w('send',e(t.serialize({requireAllSignatures:false,verifySignatures:false})));if(r==='REJECT')throw Object.assign(new Error('User rejected the request'),{code:4001});if(r==='LOST')throw new Error('Network request failed');return{signature:r}}}""")
+      async signAndSendTransaction(t){const r=await __w('send',e(t.serialize({requireAllSignatures:false,verifySignatures:false})));if(r==='REJECT')throw Object.assign(new Error('User rejected the request'),{code:4001});if(r==='LOST')throw new Error('Network request failed');if(r==='ODD')throw new Error('Unsupported instruction <b>x</b>');return{signature:r}}}""")
 '''
 tail = '''
     A = account(a, 'lynxx'); a.click('[data-p=buybacks]'); a.wait_for_selector('#won'); shot(a, 'w1-connect', False); fits(a, 'connect')
@@ -36,6 +37,7 @@ tail = '''
     state['lose'] = True; go('burn', '700'); a.locator('.s-paid').nth(2-1).wait_for(timeout=60000); print('answer lost, found on chain:', last()); state['lose'] = False
     go('give', '9,000'); a.locator('.s-paid').nth(3-1).wait_for(timeout=60000); print('giveaway:', last())
     go('buyback', '1,000', 'amountXrs'); a.locator('.s-paid').nth(4-1).wait_for(timeout=60000); print('buyback:', last()); print('wallet:', a.inner_text('.wal').replace('\\n', ' ')[:120]); fits(a, 'after payments')
+    state['odd'] = True; go('burn', '20'); a.wait_for_selector('#paynote >> text=/The wallet said/'); a.wait_for_timeout(400); print('wallet error shown:', a.inner_text('#paynote')); shot(a, 'w7-error', False); fits(a, 'wallet error'); state['odd'] = False
     a.set_viewport_size({'width': 320, 'height': 640}); fits(a, '320 treasury')
     g = page(**phone); g.goto(BASE + '/ops'); g.wait_for_selector('[name=password]'); g.fill('[name=username]', 'lynxx'); g.fill('[name=password]', 'correct horse battery 9'); g.fill('[name=code]', code(A)); g.click('button[type=submit]'); g.wait_for_selector('.stw'); g.click('[data-p=buybacks]'); g.wait_for_selector('.wal'); print('in Safari:', g.inner_text('.wal').replace('\\n', ' ')); shot(g, 'w6-safari', False); fits(g, 'safari')
     print('errors:', errs); b.close()

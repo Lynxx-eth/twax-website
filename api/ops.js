@@ -80,7 +80,7 @@ const proposals = async () => Object.values(await store.hashAll('proposals')).fi
 const withExpiry = (p) => (p.status === 'proposed' && Date.now() - p.at > DAY ? { ...p, status: 'expired' } : p);
 const kindOf = (p) => p.kind || 'buyback';
 // Practice and real buybacks are counted apart. A real one counts from the moment it might go through.
-const approvedHistory = (ps, live) => ps.filter((p) => kindOf(p) === 'buyback' && !!p.live === !!live && (live ? p.status === 'paid' || p.steps?.some((s) => s.state === 'asked') : p.status === 'approved')).map((p) => ({ amountXrs: p.sim.amountXrs, at: p.decidedAt || p.at }));
+const approvedHistory = (ps, live) => ps.filter((p) => kindOf(p) === 'buyback' && !!p.live === !!live && (live ? p.status === 'paid' || p.unsure || p.steps?.some((s) => s.state === 'asked') : p.status === 'approved')).map((p) => ({ amountXrs: p.sim.amountXrs, at: p.decidedAt || p.at }));
 
 const SOFT = new Set(['rpc', 'explorer', 'pool', 'treasury', 'stale']);
 async function monitor() {
@@ -122,7 +122,7 @@ async function linkOf(ctx) {
   const [l, w] = await Promise.all([store.getObj(linkKey(ctx)), getWallets()]);
   return l && l.u === ctx.user.id && w.treasury && l.address === w.treasury ? l.address : null; // stops counting if the treasury changes
 }
-const publicPay = (p) => (!p.live ? p : { ...p, steps: p.steps.map((s) => ({ n: s.n, state: s.state, sig: s.sig || null, good: s.good ?? null })) });
+const publicPay = (p) => (!p.live ? p : { ...p, steps: p.steps.map((s) => ({ n: s.n, state: s.state, part: s.part || null, sig: s.sig || null, said: s.said || null, good: s.good ?? null })) });
 
 const KINDS = { buyback: 'buyback', burn: 'burn', give: 'giveaway' };
 const AFTER = { later: 'Decide later', hold: 'Hold it', burn: 'Burn it', give: 'Give it away' };
@@ -132,7 +132,7 @@ async function runSim(input, live = false, more = {}) {
   if (kind !== 'buyback') {
     const [treasury, policy, pause, extra] = await Promise.all([readTreasury(), getPolicy(), getPause(), kind === 'burn' ? net.readSupply() : net.readHolders()]);
     const base = { amountTwax: input.amountTwax, treasury, policy: policy.rules, paused: !!pause };
-    const r = kind === 'burn' ? sim.burn({ ...base, supply: extra }) : sim.giveaway({ ...base, mode: input.mode, minHold: input.minHold, holders: extra, exclude: [treasury.address, ENV.creator] });
+    const r = kind === 'burn' ? sim.burn({ ...base, supply: extra }) : sim.giveaway({ ...base, mode: input.mode, minHold: input.minHold, batch: input.batch, holders: extra, exclude: [treasury.address, ENV.creator] });
     need(!r.error, 400, r.error);
     if (r.parts) more.parts = r.parts;
     return { ...r.result, live, policyVersion: policy.version };
@@ -146,25 +146,40 @@ async function runSim(input, live = false, more = {}) {
 const gist = (s) => (s.kind === 'burn' ? `burn ${s.amountTwax} TWAX` : s.kind === 'give' ? `give ${s.amountTwax} TWAX to ${s.people} holders` : `spend ${s.amountXrs} XRS${s.after && s.after !== 'later' ? `, then ${AFTER[s.after].toLowerCase()}` : ''}`);
 
 /* ---- one careful change to one real payment ---- */
-const tally = (p) => (p.kind === 'give' ? `${p.steps.reduce((n, x) => n + (x.good?.length || 0), 0)} of ${p.sim.people} holders were paid` : 'Nothing moved');
+const tally = (p) => (p.kind === 'give' ? `${p.steps.reduce((n, x) => n + (x.good?.length || 0), 0)} of ${p.sim.people} holders were paid` : p.steps.some((x) => x.good?.length && !x.skipped) ? 'The XRS is wrapped but not swapped. It is still in the wallet' : 'Nothing moved');
+// true while a rejected or lost confirmation leaves nothing half done
+const untouched = (p) => (p.steps.length === 1 || p.kind === 'buyback') && !p.steps.some((x) => x.good?.length && !x.skipped);
 function end(ctx, p, status, words) { p.status = status; p.endedAt = Date.now(); (ctx.ended ||= []).push(...logCmds(ctx, `${p.kind}.${status}`, `REAL ${KINDS[p.kind]} ${p.id} ${words}.`)); }
 // Looks for a step's transaction on the chain: by its signature if we have one, otherwise among the
 // wallet's latest. Returns null when Xeris can't be read, so nothing is concluded from silence.
 async function findPayment(p, i) {
   const s = p.steps[i], want = { from: p.wallet, n: s.n, first: s.first, exact: s.exact };
-  if (s.sig && !(await proposals()).some((q) => q.id !== p.id && q.steps?.some((x) => x.sig === s.sig))) { const v = pay.judge((await net.readTx(s.sig)).tx, want); if (v.state !== 'wrong') return v; }
+  const others = await proposals();
+  if (s.sig && !others.some((q) => q.id !== p.id && q.steps?.some((x) => x.sig === s.sig))) {
+    const t = await net.readTx(s.sig); if (!t.tx && !t.missing) return null;
+    const v = t.tx && pay.judge(t.tx, want); if (v && v.state !== 'wrong') return v;
+  }
   const seen = await net.recentFrom(p.wallet);
   if (!seen) return null;
-  const msg = Buffer.from(s.msg, 'base64');
+  const msg = Buffer.from(s.msg, 'base64'), base = (t) => String(t).replace(/^(sent|received):/, '').split(':')[0];
   // a transaction that already belongs to another step or payment is never counted twice
-  const used = new Set((await proposals()).flatMap((q) => (q.steps || []).filter((_, k) => q.id !== p.id || k !== i).map((x) => x.sig)));
-  const rows = seen.filter((r) => Number(r.block_slot) > s.slot && !used.has(r.signature))
-    .map((r) => { const raw = txs.unb58(r.signature, 64); return { sig: r.signature, exact: !!raw && txs.signedBy(p.wallet, msg, raw) }; }).sort((a, b) => b.exact - a.exact).slice(0, 4);
-  for (const r of rows) {
-    const v = pay.judge((await net.readTx(r.sig)).tx, { ...want, exact: r.exact });
-    if (r.exact || !['unknown', 'wrong'].includes(v.state)) { s.sig = r.sig; s.exact = r.exact; return v.state === 'wrong' ? { state: 'unknown' } : v; }
+  const used = new Set(others.flatMap((q) => (q.steps || []).filter((_, k) => q.id !== p.id || k !== i).map((x) => x.sig)));
+  const all = seen.filter((r) => Number(r.block_slot) > s.slot && !used.has(r.signature))
+    .map((r) => { const raw = txs.unb58(r.signature, 64); return { ...r, sig: r.signature, exact: !!raw && txs.signedBy(p.wallet, msg, raw) }; })
+    .filter((r) => r.exact || base(r.tx_type) === base(s.first.type)).sort((a, b) => b.exact - a.exact);
+  let maybe = all.length > 6 || seen.full > s.slot; // something we couldn't look at might be ours
+  for (const r of all.slice(0, 6)) {
+    const t = await net.readTx(r.sig);
+    if (!t.tx && !t.missing) return null;
+    if (!t.tx) { // too old for full details, so the wallet's own list is all that's left
+      if (r.exact && s.n === 1 && ['confirmed', 'failed'].includes(r.status)) { s.sig = r.sig; s.exact = true; return r.status === 'confirmed' ? { state: 'done', good: [0] } : { state: 'failed', good: [] }; }
+      maybe = true; continue;
+    }
+    const v = pay.judge(t.tx, { ...want, exact: r.exact });
+    if (r.exact || !['unknown', 'wrong'].includes(v.state)) { s.sig = r.sig; s.exact = r.exact; return v.state === 'wrong' ? { state: 'unknown', maybe: true } : v; }
+    if (v.state === 'unknown') maybe = true;
   }
-  return { state: 'unknown' };
+  return { state: 'unknown', maybe };
 }
 async function payStep(ctx, b, change, anyWallet = false) {
   allow(ctx, 'solo');
@@ -414,6 +429,7 @@ const POST = {
     need(a, 409, 'That took too long. Connect again.');
     const sig = Buffer.from(String(b.signature || '').slice(0, 200), 'base64');
     need(txs.signedBy(a.address, Buffer.from(a.message), sig), 400, 'The wallet\'s signature doesn\'t match. Connect again.');
+    console.log(JSON.stringify({ ops: 'wallet.can', methods: (Array.isArray(b.methods) ? b.methods : []).slice(0, 40).map((x) => String(x).replace(/[^\w.]/g, '').slice(0, 40)) }));
     const first = !(await getWallets()).treasury;
     if (first) await freshCode(ctx, b.code);
     need(await store.run('GETDEL', k), 409, 'That was already used. Connect again.');
@@ -449,9 +465,9 @@ const POST = {
       const more = {}, s = await runSim(b, true, more);
       if (s.verdict !== 'clear') { await log(ctx, `${s.kind}.blocked`, `Tried a real ${KINDS[s.kind]} (${gist(s)}), but it was refused: ${s.checks.filter((c) => c.state !== 'pass').map((c) => c.label.toLowerCase()).join(', ')}.`); throw new Refuse(409, 'Not every rule passes, so nothing was sent.'); }
       const id = auth.newId(6), now = Date.now(), cmds = [];
-      let steps = [{ state: 'todo' }];
+      let steps = s.kind === 'buyback' ? [{ state: 'todo', n: 1, part: 'wrap' }, { state: 'todo', n: 1, part: 'swap' }] : [{ state: 'todo' }];
       if (s.kind === 'give') {
-        const g = pay.groups(wallet, more.parts.map((x) => ({ to: x.to, amount: String(x.amount) })));
+        const g = pay.groups(wallet, more.parts.map((x) => ({ to: x.to, amount: String(x.amount) })), Number(s.batch));
         steps = g.map((x) => ({ state: 'todo', n: x.length }));
         cmds.push(['SET', 'pay:' + id, JSON.stringify(g)]);
       }
@@ -475,23 +491,26 @@ const POST = {
         p.steps[i] = { ...rest, ...was, state: 'asked' };
         const late = await findPayment(p, i);
         need(late, 503, 'Xeris isn\'t answering properly, so nothing was sent. Try again in a minute.');
-        if (late.state !== 'unknown' || p.steps[i].sig) return { found: true }; // saved as "being checked"
+        if (late.state !== 'unknown' || late.maybe || p.steps[i].sig) return { found: true }; // saved as "being checked"
         p.steps[i] = { ...rest };
       }
       net._clear();
-      const [block, t] = await Promise.all([net.latestBlock(), net.readTreasury(p.wallet)]);
+      const [block, t] = await Promise.all([net.latestBlock(true), net.readTreasury(p.wallet)]);
       need(block && t.xrs != null, 503, 'Xeris isn\'t answering properly, so nothing was sent. Try again in a minute.');
       const a = { from: p.wallet };
       if (p.kind === 'buyback') {
         const amount = sim.parseUnits(p.sim.amountXrs), pool = await net.readPool();
         const minOut = sim.parseUnits(p.sim.minTwaxOut);
         need(pool.ok && sim.quote({ amount, rx: pool.rx, rt: pool.rt, feeBps: pool.feeBps }).out >= minOut, 409, 'The price moved past your slippage limit. Stop this one and start again.');
-        Object.assign(a, { amount: String(amount), minOut: String(minOut), twaxIsA: pool.twaxIsA, wrapped: String(t.wrapped ?? 0n) });
+        const have = t.wrapped ?? 0n;
+        if (p.steps[i].part === 'wrap' && have >= amount) { p.steps[i] = { state: 'done', n: 1, part: 'wrap', good: [0], skipped: true }; return { skipped: true }; } // enough is wrapped already
+        if (p.steps[i].part !== 'wrap') need(have >= amount, 409, 'The wrapped XRS hasn\'t arrived yet. Wait a few seconds and press Continue.');
+        Object.assign(a, { part: p.steps[i].part || 'swap', amount: String(p.steps[i].part === 'wrap' ? amount - have : amount), minOut: String(minOut), twaxIsA: pool.twaxIsA });
       } else if (p.kind === 'burn') a.amount = String(sim.parseUnits(p.sim.amountTwax));
       else a.parts = (await store.getObj('pay:' + p.id))[i];
       const { list, first } = pay.plan(p.kind, a), msg = txs.message(p.wallet, list, block.hash);
-      p.steps[i] = { ...p.steps[i], state: 'asked', n: list.length, first, msg: msg.toString('base64'), slot: block.slot, askedAt: Date.now(), sig: null };
-      return { tx: txs.unsigned(msg).toString('base64'), index: i, total: p.steps.length };
+      p.steps[i] = { ...p.steps[i], state: 'asked', n: list.length, first, msg: msg.toString('base64'), slot: block.slot, askedAt: Date.now(), sig: null, said: null };
+      return { tx: txs.unsigned(msg).toString('base64'), index: i, total: p.steps.length, part: p.steps[i].part || null };
     });
   },
   // The wallet's answer. The signature is checked here, and the result is read from the chain.
@@ -504,12 +523,21 @@ const POST = {
       return {};
     }, true);
   },
+  // Keeps what the wallet app said when something went wrong, so it can be read later.
+  async 'pay-said'(ctx, b) {
+    return payStep(ctx, b, async (p) => {
+      const s = p.steps[b.index]; need(s?.state === 'asked', 409, 'That step isn\'t waiting for an answer.');
+      s.said = String(b.text || '').replace(/[^\x20-\x7e]/g, ' ').slice(0, 200);
+      console.log(JSON.stringify({ ops: 'wallet.said', kind: p.kind, part: s.part || null, text: s.said }));
+      return {};
+    }, true);
+  },
   // The owner pressed "reject" in the wallet, so nothing was signed.
   async 'pay-no'(ctx, b) {
     return payStep(ctx, b, async (p) => {
       const s = p.steps[b.index]; need(s?.state === 'asked' && !s.sig, 409, 'That step can\'t be taken back. We\'ll check it on Xeris.');
-      p.steps[b.index] = { state: 'todo', n: s.n, retry: s.retry };
-      if (p.steps.length === 1) end(ctx, p, 'cancelled', 'was rejected in the wallet. Nothing moved');
+      p.steps[b.index] = { state: 'todo', n: s.n, retry: s.retry, part: s.part };
+      if (untouched(p)) end(ctx, p, 'cancelled', 'was rejected in the wallet. Nothing moved');
       return {};
     }, true);
   },
@@ -529,21 +557,26 @@ const POST = {
       if (v.state === 'unknown') {
         const now = await net.latestBlock();
         if (!now || now.slot <= s.slot + pay.LIFE) return { state: 'waiting' };
-        if (s.sig && s.exact && (await net.readTx(s.sig)).tx) return { state: 'waiting' }; // it's in a block, just not settled
-        p.steps[i] = { state: 'todo', n: s.n, retry: s.retry, was: { n: s.n, first: s.first, slot: s.slot, msg: s.msg } }; // too old for Xeris to accept, so it can never go through
-        if (p.steps.length === 1) end(ctx, p, 'cancelled', 'never reached Xeris. Nothing moved');
+        if (s.sig && s.exact) { const t = await net.readTx(s.sig); if (t.tx || !t.missing) return { state: 'waiting' }; } // it's in a block, just not settled
+        if (v.maybe) { // it may have gone through, so it is never offered again
+          p.steps[i] = { state: 'unsure', n: s.n, part: s.part, sig: s.sig, said: s.said, good: [] }; p.unsure = true;
+          end(ctx, p, 'stopped', 'ended because one confirmation couldn\'t be checked. Look at the wallet in the Xeris explorer before paying again');
+          return { state: 'unsure' };
+        }
+        p.steps[i] = { state: 'todo', n: s.n, retry: s.retry, part: s.part, said: s.said, was: { n: s.n, first: s.first, slot: s.slot, msg: s.msg } }; // too old for Xeris to accept, so it can never go through
+        if (untouched(p)) end(ctx, p, 'cancelled', 'never reached Xeris. Nothing moved');
         return { state: 'gone' };
       }
-      p.steps[i] = { state: v.state, n: s.n, sig: s.sig, good: v.good };
+      p.steps[i] = { state: v.state, n: s.n, part: s.part, sig: s.sig, good: v.good };
       net._clear(); // so the new balance shows straight away
       if (v.state !== 'done') {
         if (p.kind === 'give') { // only the holders who weren't paid are offered again, once
           const lists = await store.getObj('pay:' + p.id), left = lists[i].filter((_, k) => !v.good.includes(k));
           if (!s.retry && left.length) { p.steps.push({ state: 'todo', n: left.length, retry: true }); lists.push(left); ctx.extra = [['SET', 'pay:' + p.id, JSON.stringify(lists)]]; }
-        } else end(ctx, p, 'failed', p.kind === 'buyback' && v.good.length ? 'didn\'t finish: the swap failed after the XRS was wrapped. The XRS is still in the wallet and the next buyback uses it first' : 'failed on Xeris. Only the network fee was spent');
+        } else end(ctx, p, 'failed', p.kind === 'buyback' && p.steps.some((x) => x.good?.length) ? 'didn\'t finish: the swap failed after the XRS was wrapped. The XRS is still in the wallet and the next buyback uses it first' : 'failed on Xeris. Only the network fee was spent');
       }
       if (p.status === 'paying' && !p.steps.some((x) => ['todo', 'asked'].includes(x.state))) {
-        const all = p.steps.reduce((n, x) => n + (x.good?.length || 0), 0) >= (p.kind === 'give' ? p.sim.people : p.steps[0].n);
+        const all = p.steps.reduce((n, x) => n + (x.good?.length || 0), 0) >= (p.kind === 'give' ? p.sim.people : p.steps.reduce((n, x) => n + x.n, 0));
         end(ctx, p, all ? 'paid' : 'stopped', all ? `finished and confirmed on Xeris: ${gist(p.sim)}` : `ended early. ${tally(p)}`);
       }
       return { state: v.state };

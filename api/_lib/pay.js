@@ -18,13 +18,13 @@ const words = (l) => l.map((x) => ({ ...x, amount: BigInt(x.amount) }));
 // what the explorer should show for the first instruction of each kind
 function plan(kind, a) {
   if (kind === 'burn') return { list: tx.burn({ from: a.from, amount: BigInt(a.amount) })[0], first: { type: 'token_burn', amount: a.amount, token: ENV.tokenId } };
-  if (kind === 'give') return { list: tx.giveaway({ from: a.from, parts: words(a.parts) })[0], first: { type: 'token_transfer', amount: a.parts[0].amount, to: a.parts[0].to, token: ENV.tokenId } };
-  const amount = BigInt(a.amount), wrapped = BigInt(a.wrapped || 0), method = a.twaxIsA ? 'swap_b_to_a' : 'swap_a_to_b';
-  return { list: tx.buyback({ amount, minOut: BigInt(a.minOut), twaxIsA: a.twaxIsA, wrapped })[0], first: amount > wrapped ? { type: 'wrap_xrs', amount: String(amount - wrapped) } : { type: 'contract_call:' + method, pool: ENV.twaxPool } };
+  if (kind === 'give') return { list: tx.giveaway({ from: a.from, parts: words(a.parts), each: a.parts.length })[0], first: { type: 'token_transfer', amount: a.parts[0].amount, to: a.parts[0].to, token: ENV.tokenId } };
+  if (a.part === 'wrap') return { list: tx.wrapXrs(BigInt(a.amount)), first: { type: 'wrap_xrs', amount: a.amount } };
+  return { list: tx.swapXrs({ amount: BigInt(a.amount), minOut: BigInt(a.minOut), twaxIsA: a.twaxIsA }), first: { type: a.twaxIsA ? 'contract_call:swap_b_to_a' : 'contract_call:swap_a_to_b', pool: ENV.twaxPool, args: { amount: a.amount, min_output: a.minOut } } };
 }
 // groups of holders that fit in one transaction each
-function groups(from, parts) {
-  const sizes = tx.giveaway({ from, parts: words(parts) }).map((t) => t.length), out = [];
+function groups(from, parts, each) {
+  const sizes = tx.giveaway({ from, parts: words(parts), each }).map((t) => t.length), out = [];
   let i = 0; for (const n of sizes) out.push(parts.slice(i, i += n));
   return out;
 }
@@ -33,7 +33,8 @@ function judge(row, { from, n, first, exact }) {
   if (!row) return { state: 'unknown' };
   const same = row.from === from && Array.isArray(row.instructions) && row.instructions.length === n && row.tx_type === first.type
     && (first.amount === undefined || String(row.amount) === String(first.amount)) && (first.to === undefined || row.to === first.to)
-    && (first.token === undefined || row.details?.token_id === first.token) && (first.pool === undefined || row.details?.contract_id === first.pool);
+    && (first.token === undefined || row.details?.token_id === first.token) && (first.pool === undefined || row.details?.contract_id === first.pool)
+    && (!first.args || Object.entries(first.args).every(([k, v]) => String(row.details?.args?.[k]) === v));
   if (row.from !== from || (!exact && !same)) return { state: 'wrong' };
   if (!['confirmed', 'failed', 'partial'].includes(row.status)) return { state: 'unknown' }; // "included" only means it's in a block
   const ix = Array.isArray(row.instructions) ? row.instructions : [];

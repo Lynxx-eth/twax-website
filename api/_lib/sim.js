@@ -134,7 +134,7 @@ function burn({ amountTwax, supply, now = Date.now(), ...x }) {
   const checks = moveChecks({ amount, word: 'burn', fees: NET_FEE, ...x });
   return { result: { kind: 'burn', amountTwax: fmt(amount), supplyBefore: fmt(supply), supplyAfter: fmt(supply - amount), supplyPct: (Number(amount) / Number(supply)) * 100, networkFeeXrs: fmt(NET_FEE), checks, verdict: verdictOf(checks), quotedAt: now, live: false } };
 }
-function giveaway({ amountTwax, mode, minHold, holders, exclude = [], now = Date.now(), ...x }) {
+function giveaway({ amountTwax, mode, minHold, batch, holders, exclude = [], now = Date.now(), ...x }) {
   const amount = parseUnits(amountTwax), min = parseUnits(String(minHold ?? '').trim() || '0');
   if (amount === null || amount === 0n) return { error: 'Enter how much TWAX to give away, like 100,000.' };
   if (min === null) return { error: 'Enter the smallest holding that counts, or leave it empty.' };
@@ -149,10 +149,11 @@ function giveaway({ amountTwax, mode, minHold, holders, exclude = [], now = Date
   const sent = out.reduce((s, h) => s + h.amount, 0n);
   const sorted = [...out].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.address < b.address ? -1 : 1));
   const parts = sorted.map((h) => ({ to: h.address, amount: h.amount }));
-  const txs = BigInt(tx.giveaway({ from: ENV.creator, parts }).length); // how many times the wallet has to confirm
+  const each = Number(batch) === 7 ? 7 : 1; // one holder per confirmation is what Xeris's own kit does
+  const txs = BigInt(tx.giveaway({ from: ENV.creator, parts, each }).length); // how many times the wallet has to confirm
   const checks = moveChecks({ amount, word: 'giveaway', fees: txs * NET_FEE, ...x });
   const top = Number((sorted.slice(0, 5).reduce((s, h) => s + h.amount, 0n) * 10000n) / sent) / 100;
-  return { parts, result: { kind: 'give', amountTwax: fmt(amount), mode, minHold: fmt(min), holders: holders.list.length, people: out.length, skipped: holders.list.length - out.length, sentTwax: fmt(sent), leftTwax: fmt(amount - sent), biggest: fmt(sorted[0].amount), smallest: fmt(sorted[sorted.length - 1].amount), top5Pct: top,
+  return { parts, result: { kind: 'give', amountTwax: fmt(amount), mode, batch: String(each), minHold: fmt(min), holders: holders.list.length, people: out.length, skipped: holders.list.length - out.length, sentTwax: fmt(sent), leftTwax: fmt(amount - sent), biggest: fmt(sorted[0].amount), smallest: fmt(sorted[sorted.length - 1].amount), top5Pct: top,
     sample: sorted.slice(0, 5).map((h) => ({ address: h.address, amount: fmt(h.amount) })), listHash: require('node:crypto').createHash('sha256').update(out.map((h) => `${h.address}:${h.amount}`).sort().join('\n')).digest('hex'),
     transactions: Number(txs), networkFeeXrs: fmt(txs * NET_FEE), checks, verdict: verdictOf(checks), quotedAt: now, live: false } };
 }

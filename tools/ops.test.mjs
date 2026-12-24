@@ -216,7 +216,7 @@ test('the transaction builder matches Xeris\'s own developer kit, byte for byte'
   const tx = createRequire(import.meta.url)('../api/_lib/tx.js'), sha = (b) => auth.sha(b).slice(0, 24);
   const A = '7DxiQGJWerDKtvzAuqtdCvrVXU6UhhNuoBmba96EBnTC', B = 'C9NLxqAWmvKDqL1hcYjnpyjRAqx4M1K1wm5t9mAv2dws';
   // fingerprints made with github.com/ZZachWWins/xeris-sdk, src/instructions/core.js, on 24 December 2026
-  const [[w, s]] = tx.buyback({ amount: 1000000000000n, minOut: 356511151676215n, twaxIsA: true });
+  const [w] = tx.wrapXrs(1000000000000n), [s] = tx.swapXrs({ amount: 1000000000000n, minOut: 356511151676215n, twaxIsA: true });
   assert.equal(sha(w), '8561742a329affa757b8685d'); assert.equal(sha(s), 'a753b9416e269838f3f0ae37');
   assert.equal(sha(tx.burn({ from: A, amount: 250000000000000n })[0][0]), '0f68650b9ed3001c08945ce8');
   assert.equal(sha(tx.giveaway({ from: A, parts: [{ to: B, amount: 4670001n }] })[0][0]), '0abb375f851514580fce7a43');
@@ -271,12 +271,13 @@ test('burn: exact numbers, limits and approval by a second person', async () => 
 test('giveaway: fair split, nothing over-sent, right people left out', async () => {
   const o = people.otto.c, U = sim.parseUnits;
   const e = (await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal' })).sim;
-  assert.equal(e.people, 4, 'the launch wallet is left out'); assert.equal(e.biggest, '250'); assert.equal(e.smallest, '250'); assert.equal(e.transactions, 1);
+  assert.equal(e.people, 4, 'the launch wallet is left out'); assert.equal(e.biggest, '250'); assert.equal(e.smallest, '250'); assert.equal(e.transactions, 4, 'one holder in each confirmation');
+  assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal', batch: '7' })).sim.transactions, 1);
   const h = (await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'share' })).sim;
   assert.ok(U(h.sentTwax) <= U('1000') && U(h.sentTwax) + U(h.leftTwax) === U('1000')); assert.equal(h.sample[0].address, HOLDERS[3][0]);
   assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal', minHold: '5000000' })).sim.people, 2);
   for (const x of [{ mode: 'x' }, { mode: 'equal', minHold: 'abc' }, { mode: 'equal', minHold: '900000000' }, { mode: 'equal', amountTwax: '0' }]) assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', ...x })).status, 400);
-  assert.equal(sim.giveaway({ amountTwax: '100', mode: 'equal', holders: { ok: true, list: Array.from({ length: 33 }, (_, i) => ({ address: HOLDERS[0][0].slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], balance: 5n })) } }).result.transactions, 5);
+  assert.equal(sim.giveaway({ amountTwax: '100', mode: 'equal', batch: '7', holders: { ok: true, list: Array.from({ length: 33 }, (_, i) => ({ address: HOLDERS[0][0].slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], balance: 5n })) } }).result.transactions, 5);
   net._clear(); delete R[`/v2/token/lp_twax-0mjttf5aik/holders?after=${HOLDERS[2][0]}`];
   assert.equal((await o.post('simulate', { kind: 'give', amountTwax: '1000', mode: 'equal' })).status, 400, 'an incomplete holder list is never used');
   assert.equal((await o.post('simulate', { kind: 'constructor', amountTwax: '1' })).status, 400);
@@ -396,7 +397,7 @@ test('connect wallet: administrators only, one message, one use, and it must be 
   assert.equal((await b.post('login', { username: 'boss', password: 'correct horse battery 9', code: code(people.boss) })).status, 200);
   await P('resume', { code: code(people.boss) }); for (const [r, n] of [['operator', 'pat'], ['finance', 'finn'], ['viewer', 'vic']]) await join(b, r, n);
   await P('wallet', { which: 'treasury', address: '', code: code(people.boss) });
-  for (const who of ['pat', 'finn', 'vic']) for (const a of ['wallet-ask', 'wallet-prove', 'pay-start', 'pay-next', 'pay-sent', 'pay-no', 'pay-check', 'pay-stop']) assert.equal((await people[who].c.post(a, { address: W.address, id: 'x' })).status, 403, `${who} ${a}`);
+  for (const who of ['pat', 'finn', 'vic']) for (const a of ['wallet-ask', 'wallet-prove', 'pay-start', 'pay-next', 'pay-sent', 'pay-no', 'pay-check', 'pay-stop', 'pay-said']) assert.equal((await people[who].c.post(a, { address: W.address, id: 'x' })).status, 403, `${who} ${a}`);
   assert.equal((await P('wallet-ask', { address: 'not-an-address' })).status, 400);
   const a = await P('wallet-ask', { address: W.address }); assert.equal(a.needsCode, true); assert.match(a.message, /not a payment/);
   const sign = (w, m) => w.sign(Buffer.from(m)).toString('base64');
@@ -456,18 +457,38 @@ test('if the phone loses the answer, the payment is found on the chain and never
   R = {}; slot += 500; assert.equal((await P('pay-check', { id: t.id })).state, 'waiting', 'silence from Xeris proves nothing'); chain();
   R = routes(); chain(); assert.equal((await P('pay-no', { id: t.id, index: 0 })).status, 200); assert.equal((await row(t.id)).status, 'cancelled');
 });
+test('coming back hours later never repeats a payment that went through', async () => {
+  // Xeris forgets a transaction's details after about an hour, but still lists it for the wallet
+  const start = async (amt) => { wipe(); chain(); const s = await P('pay-start', { kind: 'burn', amountTwax: String(amt), key: key() }); assert.equal(s.status, 200, s.error); return { id: s.id, n: await P('pay-next', { id: s.id }) }; };
+  const forgetDetails = (sig) => { slot += 5000; chain(); R['/v2/tx/' + sig] = JSON.stringify({ success: false, error: 'Transaction not found' }); };
+  let s = await start(4000), { sig } = signTx(s.n.tx); land(sig, BURN(4000), 1); await P('pay-sent', { id: s.id, index: 0, signature: sig }); forgetDetails(sig);
+  assert.equal((await P('pay-check', { id: s.id })).payment, 'paid');
+  s = await start(4100); const other = b58(crypto.randomBytes(64)); land(other, BURN(4100), 1); forgetDetails(other); // the wallet signed it differently, so we can't be sure
+  assert.equal((await P('pay-check', { id: s.id })).payment, 'stopped'); assert.equal((await row(s.id)).unsure, true); assert.equal((await P('pay-next', { id: s.id })).status, 409);
+  s = await start(4200); sig = signTx(s.n.tx).sig; await P('pay-sent', { id: s.id, index: 0, signature: sig }); slot += 5000; chain(); delete R[`/v2/account/${W.address}/transactions?page=1&page_size=50`];
+  assert.equal((await P('pay-check', { id: s.id })).state, 'waiting', 'no list, no conclusion'); chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'cancelled');
+});
 test('a real buyback: limits, wrapped XRS, slippage and a half-finished swap', async () => {
   wipe(); rows.clear(); chain(); const buy = (x) => P('pay-start', { amountXrs: x, slippagePct: 1, key: key() });
   assert.equal((await buy('5001')).status, 409); chain({ xrs: 100n * X9 }); assert.equal((await buy('1000')).status, 409, 'not enough XRS'); chain();
   const s = await buy('1000'); assert.equal(s.status, 200, s.error); assert.match((await row(s.id)).sim.after, /later/);
   opt = { rx: 1700000n * X9 }; R = routes(opt); chain(); assert.equal((await P('pay-next', { id: s.id })).status, 409, 'the price moved past the limit');
-  opt = {}; R = routes(); chain(); const n = await P('pay-next', { id: s.id }), { sig } = signTx(n.tx);
-  await P('pay-sent', { id: s.id, index: 0, signature: sig }); land(sig, WRAP(1000), 2, 'partial', [1]); chain({ xrs: 19000n * X9, wrapped: 1000n * X9 });
+  opt = {}; R = routes(); chain();
+  const POOL = 'lp_twax-0mjttf5aik_xrs_pool', SWAP = (sim) => ({ type: 'contract_call:swap_b_to_a', to: POOL, details: { contract_id: POOL, args: { amount: Number(sim.amountXrs) * 1e9, min_output: Number(String(sim.minTwaxOut).replace('.', '')) } } });
+  const has = (m, id) => m.includes(Buffer.from(id, 'hex'));
+  // first confirmation: only the wrap. Second: only the swap. Never both in one.
+  const n = await P('pay-next', { id: s.id }), a = signTx(n.tx); assert.equal(n.part, 'wrap'); assert.equal(n.total, 2); assert.ok(!a.m.includes('swap_b_to_a'));
+  await P('pay-sent', { id: s.id, index: 0, signature: a.sig }); land(a.sig, WRAP(1000), 1); chain({ xrs: 19000n * X9 });
+  assert.equal((await P('pay-check', { id: s.id })).payment, 'paying'); assert.equal((await P('pay-next', { id: s.id })).status, 409, 'no swap until the wrapped XRS shows up');
+  chain({ xrs: 19000n * X9, wrapped: 1000n * X9 }); const c = await P('pay-next', { id: s.id }), z = signTx(c.tx); assert.equal(c.part, 'swap'); assert.ok(z.m.includes('swap_b_to_a'));
+  await P('pay-said', { id: s.id, index: 1, text: 'Bad thing <b>\u0000' + 'x'.repeat(900) }); assert.equal((await row(s.id)).steps[1].said.length, 200);
+  await P('pay-sent', { id: s.id, index: 1, signature: z.sig }); land(z.sig, SWAP((await row(s.id)).sim), 1, 'failed'); chain({ xrs: 19000n * X9, wrapped: 1000n * X9 });
   assert.equal((await P('pay-check', { id: s.id })).payment, 'failed', 'never called a success'); assert.equal((await row(s.id)).status, 'failed');
-  const t = await buy('1000'), m = await P('pay-next', { id: t.id }), z = signTx(m.tx); assert.equal(m.status, 200, m.error);
-  assert.ok(!z.m.includes(Buffer.from('0d000000', 'hex')), 'XRS that is already wrapped isn\'t wrapped again');
-  await P('pay-sent', { id: t.id, index: 0, signature: z.sig }); land(z.sig, { type: 'contract_call:swap_b_to_a', to: 'lp_twax-0mjttf5aik_xrs_pool', details: { contract_id: 'lp_twax-0mjttf5aik_xrs_pool' } }, 1); chain();
-  assert.equal((await P('pay-check', { id: t.id })).payment, 'paid');
+  // the next one uses the XRS that is already wrapped, and is found on the chain even if the phone loses the answer
+  const u = await buy('1000'); assert.equal((await P('pay-next', { id: u.id })).skipped, true); const m = await P('pay-next', { id: u.id }); assert.equal(m.part, 'swap', m.error);
+  land(b58(crypto.randomBytes(64)), { ...SWAP((await row(u.id)).sim), details: { contract_id: POOL, args: { amount: 5, min_output: 1 } } }, 1); chain(); assert.equal((await P('pay-check', { id: u.id })).state, 'waiting', 'another trade from the same wallet isn\'t ours');
+  land(signTx(m.tx).sig, SWAP((await row(u.id)).sim), 1); chain(); assert.equal((await P('pay-check', { id: u.id })).payment, 'paid');
+  const v = await buy('2'); await P('pay-next', { id: v.id }); await P('pay-no', { id: v.id, index: 0 }); assert.equal((await row(v.id)).status, 'cancelled', 'rejecting the first one ends it');
   const day = (await P('simulate', { amountXrs: '10', slippagePct: 1 })).sim.checks.find((c) => c.id === 'daily').detail; assert.match(day, /^10 XRS/, 'practice and real are counted apart');
   assert.equal((await buy('4500')).status, 200); assert.equal((await P('pay-stop', { id: (await people.boss.c.get('buybacks')).proposals.find((p) => p.status === 'paying').id })).status, 200);
   await P('policy', { rules: { ...RULES, dailyXrs: '5000' }, code: code(people.boss) }); assert.equal((await buy('4500')).status, 409, 'the finished real buyback counts');
@@ -476,7 +497,7 @@ test('a real buyback: limits, wrapped XRS, slippage and a half-finished swap', a
 test('a real giveaway: several confirmations, and only unpaid holders are tried again', async () => {
   wipe(); rows.clear(); R = routes(); const many = Array.from({ length: 17 }, (_, i) => [HOLDERS[0][0].slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], 5n * X9]);
   R['/v2/token/lp_twax-0mjttf5aik/holders'] = JSON.stringify({ holder_count: 17, holders: many.map(([a, b]) => ({ address: a, balance: Number(b) })), next_after: null, success: true, token_id: 'lp_twax-0mjttf5aik' }); chain();
-  const s = await P('pay-start', { kind: 'give', amountTwax: '1700', mode: 'equal', key: key() }); assert.equal(s.status, 200, s.error);
+  const s = await P('pay-start', { kind: 'give', amountTwax: '1700', mode: 'equal', batch: '7', key: key() }); assert.equal(s.status, 200, s.error);
   assert.deepEqual((await row(s.id)).steps.map((x) => x.n), [7, 7, 3]);
   const paid = [], go = async (status = 'confirmed', bad = []) => {
     const n = await P('pay-next', { id: s.id }); assert.equal(n.status, 200, n.error); const { m, sig } = signTx(n.tx);
@@ -506,7 +527,7 @@ test('nonsense sent to every action is refused cleanly, never a crash', async ()
   process.env.OPS_REAL_PAYMENTS = 'on'; wipe(); chain();
   const src = require('node:fs').readFileSync('api/ops.js', 'utf8'), acts = [...new Set([...src.matchAll(/^  async '?([a-z-]+)'?\(ctx, b/gm)].map((m) => m[1]))]; assert.ok(acts.length > 25);
   const junk = [null, '', '0', -1, 1e99, true, [], [[]], {}, { a: 1 }, 'x'.repeat(5000), '__proto__', '<script>', '\u0000', '../..', '1; DROP'];
-  const fields = ['id', 'index', 'signature', 'address', 'which', 'code', 'kind', 'amountTwax', 'amountXrs', 'slippagePct', 'mode', 'minHold', 'key', 'decision', 'rules', 'role', 'token', 'ticket', 'username', 'password', 'why', 'note', 'after'];
+  const fields = ['id', 'index', 'signature', 'address', 'which', 'code', 'kind', 'amountTwax', 'amountXrs', 'slippagePct', 'mode', 'minHold', 'key', 'decision', 'rules', 'role', 'token', 'ticket', 'username', 'password', 'why', 'note', 'after', 'text', 'methods', 'batch'];
   for (const a of acts) if (!['logout', 'logout-all'].includes(a)) for (const j of junk) {
     const r = await P(a, Object.fromEntries(fields.map((f) => [f, j]))); assert.ok(r.status < 500, `${a} with ${JSON.stringify(j)?.slice(0, 20)} gave ${r.status}`);
   }
