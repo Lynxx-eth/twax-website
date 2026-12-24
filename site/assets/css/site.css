@@ -127,7 +127,7 @@ p{margin:0 0 1em;max-width:68ch}
 .mmenu[data-open]{pointer-events:auto}
 .mmenu[data-open] .bl{transform:scaleY(1)}
 .mmenu .bl:nth-child(2){transition-delay:.03s}.mmenu .bl:nth-child(3){transition-delay:.06s}.mmenu .bl:nth-child(4){transition-delay:.09s}.mmenu .bl:nth-child(5){transition-delay:.12s}.mmenu .bl:nth-child(6){transition-delay:.15s}
-.mmenu nav{position:absolute;inset:86px var(--gut) 24px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.mmenu nav{position:absolute;inset:86px var(--gut) 24px;display:flex;flex-direction:column;gap:2px;overflow:auto;scrollbar-width:none}
 .mmenu nav a{font-family:var(--display);font-size:clamp(28px,8vw,44px);line-height:1.15;padding:4px 0;opacity:0;transform:translateY(20px);transition:opacity .3s,transform .5s var(--ease);display:flex;gap:14px;align-items:baseline}
 .mmenu nav a small{font:600 13px var(--mono);color:var(--gold)}
 .mmenu[data-open] nav a{opacity:1;transform:none;transition-delay:calc(.18s + var(--i)*.035s)}
