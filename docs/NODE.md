@@ -1,6 +1,6 @@
 # Running a Xeris node for TWAX
 
-**Status: ready to use, not used yet.** The scripts were checked for errors and for refusing unsafe input. They have not run a real node, because the node's source (`github.com/ZZachWWins/xeriscointestnet`, linked from the official docs) is not public. Everything below comes from https://xerisweb.com/docs/node, read on 23 December 2026. Read that page again before you start.
+**Status: ready to use, not used yet.** The scripts were checked for errors and for refusing unsafe input. The whole setup was rehearsed with stand-in programs. It has not run a real node, because the node's source (`github.com/ZZachWWins/xeriscointestnet`, linked from the official docs) is not public. Everything below comes from https://xerisweb.com/docs/node, read on 24 December 2026. Read that page again before you start.
 
 ## Before you spend money
 
@@ -21,15 +21,28 @@ Xeris hasn't published a recommended size. The node can use up to 512 GiB of dis
 
 If your provider has its own firewall page, set the same rules there too.
 
-## Install (testnet)
+## Install
+
+Everything Xeris sends goes in one file. Everything else is one command.
 
 ```
-sudo ./tools/node/install.sh --binary ./xrs-node --sha256 <checksum from Xeris>
-sudo systemctl enable --now twax-xrs-node
-./tools/node/health.sh
+cd tools/node
+cp xeris.conf.example xeris.conf     # fill in what Xeris sent
+./setup.sh --check                   # lists what is still missing. Changes nothing
+sudo ./setup.sh                      # checks, builds if needed, installs, starts, connects the dashboard
+./health.sh
+sudo ./backup.sh /media/usb
+sudo ./register.sh                   # after it has caught up: prepares the stake and the second key
 ```
 
-If SSH isn't on port 22, add `--ssh-port`, or the firewall will lock you out. The script makes a user with no login, checks the program's checksum, closes the private ports and sets restart limits. For mainnet it also needs `--mainnet --xeris-approved-in-writing` and the producer list.
+| Script | What it does |
+| --- | --- |
+| `setup.sh` | Refuses to start until the program matches Xeris's checksum. For mainnet it also needs the approval and the producer list. Builds from source only at the exact approved commit |
+| `install.sh` | Used by `setup.sh`. Makes a user with no login, closes the private ports, sets restart limits |
+| `register.sh` | Won't run until the node has caught up. Xeris's tool prints the two commands. **You send them, the script never does** |
+| `report.sh` | Sends the server's health to the dashboard every 2 minutes |
+
+If SSH isn't on port 22, set `SSH_PORT` first, or the firewall will lock you out.
 
 ## Every day
 
@@ -66,4 +79,8 @@ The node has two sets: `keypair.json` and `dilithium3_*.bin`. Both live in `/var
 
 ## Connecting it to the dashboard
 
-Set `TWAX_VALIDATOR_ADDRESS` (the public address) in Vercel. The Validator page then checks registration, approval and blocks made. Showing processor, memory and disk needs a small reporting service on the server. Build that when the server exists.
+1. On the dashboard's **Validator** page, press **Make a server key** and copy it.
+2. `setup.sh` asks for it. The first figures appear within 2 minutes.
+3. After registering, press **Add validator address** and paste the node's public address.
+
+You then see whether the node is running, connected and caught up, plus processor, memory and disk. You get an alert if it goes quiet for 10 minutes, stops, falls behind, or runs low on disk. If the server may be hacked, press **Disconnect**.

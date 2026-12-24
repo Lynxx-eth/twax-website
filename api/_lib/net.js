@@ -4,8 +4,16 @@ const { ENV, guardHost, getTokens } = require('./xeris');
 const EXPLORER = guardHost(process.env.XERIS_EXPLORER_API, 'https://explorer-api.xerisweb.com', 'XERIS_EXPLORER_API');
 const ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const addr = (v) => (v && ADDR.test(v.trim()) ? v.trim() : null);
-const VALIDATOR = addr(process.env.TWAX_VALIDATOR_ADDRESS);
-const TREASURY = addr(process.env.TWAX_TREASURY_ADDRESS);
+// Public addresses can be saved on the dashboard. One set in Vercel wins and can't be changed there.
+const FIXED = { treasury: addr(process.env.TWAX_TREASURY_ADDRESS), validator: addr(process.env.TWAX_VALIDATOR_ADDRESS) };
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+// a real address is exactly 32 bytes, which catches most missing or extra letters
+function realAddress(v) {
+  const a = addr(String(v || '')); if (!a) return null;
+  let n = 0n; for (const ch of a) n = n * 58n + BigInt(B58.indexOf(ch));
+  const zeros = a.match(/^1*/)[0].length, len = n === 0n ? 0 : Math.ceil(n.toString(16).length / 2);
+  return zeros + len === 32 ? a : null;
+}
 const ROSTER_SIZE = 3; // Xeris mainnet runs three fixed producers during its federated beta
 
 // Big integers are kept as text so no digits are lost.
@@ -126,7 +134,7 @@ function networkState(n) {
   return { state: 'ONLINE', why: n.roster ? `All ${n.roster.length} producers are making blocks.` : 'Blocks are being made normally.' };
 }
 
-function alertsFor({ chain, state, pool, treasury, baseline, oldPoolXrs, oldPrice, priceAt, fails, lastTick }) {
+function alertsFor({ node = [], chain, state, pool, treasury, baseline, oldPoolXrs, oldPrice, priceAt, fails, lastTick }) {
   const a = [];
   const add = (id, level, title, text) => a.push({ id, level, title, text });
   if (!chain.rpc.ok) add('rpc', 'high', 'Xeris server not answering', 'The main Xeris server didn\'t answer the last check.');
@@ -142,36 +150,36 @@ function alertsFor({ chain, state, pool, treasury, baseline, oldPoolXrs, oldPric
   if (fails >= 5) add('signin', 'high', 'Repeated failed sign-ins', `${fails} wrong sign-ins in 15 minutes. If it wasn't your team, someone may be guessing passwords.`);
   if (lastTick && Date.now() - lastTick > 45 * 6e4) add('watch', 'medium', 'Automatic checks stopped', `The last one ran ${Math.round((Date.now() - lastTick) / 6e4)} minutes ago. Look at Schedules in Vercel.`);
   if (treasury.set && treasury.xrs === null) add('treasury', 'medium', 'Treasury can\'t be read', 'The treasury balance is unknown right now.');
-  return a;
+  return [...a, ...node];
 }
 
-const readTreasury = () => (!TREASURY ? Promise.resolve({ set: false, xrs: null }) : shared('treasury', 15000, async () => {
-  const r = await read(ENV.rpc, `/token/accounts/${TREASURY}`);
-  const ok = r.ok && r.j?.address === TREASURY;
+const readTreasury = (address) => (!address ? Promise.resolve({ set: false, xrs: null }) : shared('treasury:' + address, 15000, async () => {
+  const r = await read(ENV.rpc, `/token/accounts/${address}`);
+  const ok = r.ok && r.j?.address === address;
   const t = ok ? (r.j.token_accounts || []).find((x) => x.token_id === ENV.tokenId) : null;
-  return { set: true, address: TREASURY, xrs: ok ? big(r.j.native_xrs) : null, twax: ok ? big(t?.balance ?? 0) : null, at: Date.now() };
+  return { set: true, address, xrs: ok ? big(r.j.native_xrs) : null, twax: ok ? big(t?.balance ?? 0) : null, at: Date.now() };
 }));
 
 // Seven separate facts. A running process is never treated as proof of the later ones.
-async function twaxValidator(chain) {
+// `first` holds the three facts our own server reports; the other four come from the chain.
+async function twaxValidator(chain, address, first) {
   const step = (id, label, state, evidence) => ({ id, label, state, evidence });
-  const noNode = 'No node server is connected yet.';
-  if (!VALIDATOR) return { address: null, headline: 'Not registered', steps: [
-    step('process', 'Node running', 'none', noNode), step('connected', 'Connected to the network', 'none', 'Starts once the node is running.'), step('synced', 'Caught up with the chain', 'none', 'Starts once the node is connected.'),
+  const running = first[0].state === 'yes';
+  if (!address) return { address: null, headline: running ? 'Node running, not registered' : 'Not registered', steps: [...first,
     step('registered', 'Registered', 'no', 'TWAX has no validator address yet.'),
     step('eligible', 'Allowed to produce blocks', chain.roster ? 'no' : 'unknown', chain.roster ? `Xeris lists ${chain.roster.length} producers. TWAX is not one of them.` : 'The Xeris producer list can\'t be read right now.'),
     step('active', 'Active', 'no', 'Needs a registered validator first.'), step('producer', 'Producing blocks', 'no', 'Needs a registered validator first.')] };
-  const acc = (await read(EXPLORER, `/v2/account/${VALIDATOR}`)).j?.data;
-  const inRoster = chain.roster?.find((v) => v.address === VALIDATOR);
-  const recent = chain.blocks.filter((b) => b.by === VALIDATOR).length;
+  const acc = (await read(EXPLORER, `/v2/account/${address}`)).j?.data;
+  const inRoster = chain.roster?.find((v) => v.address === address);
+  const recent = chain.blocks.filter((b) => b.by === address).length;
   const known = !!acc;
   const yn = (b) => (b ? 'yes' : 'no');
-  const steps = [step('process', 'Node running', 'unknown', noNode), step('connected', 'Connected to the network', 'unknown', noNode), step('synced', 'Caught up with the chain', 'unknown', noNode),
+  const steps = [...first,
     step('registered', 'Registered', known ? yn(acc.is_validator) : 'unknown', known ? `The explorer reports ${xrs(acc.stake)?.toLocaleString('en-US')} XRS staked.` : 'The explorer didn\'t answer.'),
     step('eligible', 'Allowed to produce blocks', chain.roster ? yn(inRoster) : 'unknown', chain.roster ? (inRoster ? 'TWAX is on the Xeris producer list.' : 'TWAX is not on the Xeris producer list.') : 'The producer list can\'t be read.'),
     step('active', 'Active', chain.blocks.length ? yn(recent) : 'unknown', `${recent} of the last ${chain.blocks.length} blocks.`),
     step('producer', 'Producing blocks', known ? yn(Number(acc.blocks_proposed) > 0) : 'unknown', known ? `${Number(acc.blocks_proposed).toLocaleString('en-US')} blocks made in total.` : 'The explorer didn\'t answer.')];
-  const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : 'Not registered') : 'Unknown';
-  return { address: VALIDATOR, headline, steps };
+  const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : running ? 'Node running, not registered' : 'Not registered') : 'Unknown';
+  return { address, headline, steps };
 }
-module.exports = { readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
+module.exports = { FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };

@@ -1,0 +1,19 @@
+[Unit]
+Description=Send TWAX node health to the dashboard
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=xrs
+Group=xrs
+EnvironmentFile=/etc/twax-xrs/report.env
+ExecStart=/usr/local/bin/twax-node-report
+TimeoutStartSec=60
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=

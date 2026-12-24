@@ -104,7 +104,7 @@ test('odd action names are refused', async () => {
 test('each role can do only its own actions', async () => {
   const boss = people.boss.c;
   await join(boss, 'viewer', 'vera'); await join(boss, 'operator', 'otto'); await join(boss, 'finance', 'fina');
-  const denied = { vera: ['propose', 'decide', 'policy', 'pause', 'resume', 'invite', 'role', 'remove', 'uninvite'], otto: ['policy', 'resume', 'invite', 'role', 'remove', 'uninvite'], fina: ['invite', 'role', 'remove', 'uninvite'] };
+  const denied = { vera: ['propose', 'decide', 'policy', 'pause', 'resume', 'invite', 'role', 'remove', 'uninvite', 'wallet', 'node-key', 'node-off'], otto: ['policy', 'resume', 'invite', 'role', 'remove', 'uninvite', 'wallet', 'node-key', 'node-off'], fina: ['invite', 'role', 'remove', 'uninvite', 'wallet', 'node-key', 'node-off'] };
   for (const [n, acts] of Object.entries(denied)) for (const a of acts) assert.equal((await people[n].c.post(a, { decision: 'approve', id: 'x', key: 'abcdefgh1', rules: RULES, role: 'admin', code: '000000' })).status, 403, `${n} ${a}`);
   assert.equal((await people.vera.c.get('activity')).status, 403);
   assert.equal((await people.fina.c.get('team')).status, 403);
@@ -130,7 +130,7 @@ test('monitoring shows live values, and says so when it can\'t', async () => {
   store._mem.delete([...store._mem.keys()].find((k) => k.endsWith(':fails')));
   let o = await c.get('overview');
   assert.equal(o.state.state, 'ONLINE'); assert.equal(o.chain.height, 780337); assert.deepEqual(o.chain.producers, { total: 3, active: 3 }); assert.equal(o.alerts.length, 0);
-  assert.ok(Math.abs(o.pool.priceXrs - 0.002766731410959188) < 1e-15); assert.equal(o.node.connected, false); assert.equal(o.prices.length, 2);
+  assert.ok(Math.abs(o.pool.priceXrs - 0.002766731410959188) < 1e-15); assert.equal(o.node, null); assert.equal(o.prices.length, 2);
   store._mem.delete([...store._mem.keys()].find((k) => k.endsWith(':sampled')));
   net._clear(); R = routes({ blockAge: 90 }); o = await c.get('overview');
   assert.equal(o.state.state, 'DEGRADED'); assert.ok(o.alerts.some((a) => a.id === 'stall'));
@@ -193,6 +193,66 @@ test('approval is refused if the price moved too far', async () => {
   net._clear(); opt = { rx: 1700000000000000n }; R = routes(opt);
   const r = await people.fina.c.post('decide', { id: p.id, decision: 'approve', code: code(people.fina) });
   assert.equal(r.status, 409); assert.match(r.error, /price moved/);
+});
+test('an administrator acts alone in one step, but the rules still hold', async () => {
+  for (const k of store._mem.keys()) if (k.endsWith(':proposals')) store._mem.delete(k);
+  net._clear(); opt = {}; R = routes();
+  const b = people.boss.c, k = key(), ask = { amountXrs: '4000', slippagePct: 1, key: k };
+  const one = await b.post('propose', ask); assert.equal(one.status, 200, one.error); assert.equal(one.done, true);
+  assert.equal((await b.post('propose', ask)).id, one.id, 'a double tap is one action');
+  const p = (await b.get('buybacks')).proposals; assert.equal(p.length, 1);
+  assert.equal(p[0].status, 'approved'); assert.equal(p[0].decidedBy, 'boss'); assert.equal(p[0].live, false); assert.equal(p[0].txHash, null);
+  assert.equal((await b.post('propose', { ...ask, amountXrs: '5001', key: key() })).status, 409, 'over the limit');
+  const many = await Promise.all([1, 2, 3].map(() => b.post('propose', { ...ask, amountXrs: '5000', key: key() })));
+  assert.equal(many.filter((x) => x.status === 200).length, 1, 'tapping fast can\'t pass the 24-hour limit');
+  for (const kind of ['burn', 'give']) assert.equal((await b.post('propose', { kind, amountTwax: '1000', mode: 'equal', key: key() })).done, true);
+  const w = await people.otto.c.post('propose', { amountXrs: '1', slippagePct: 1, key: key() }); assert.equal(w.done, false);
+  assert.equal((await b.post('decide', { id: w.id, decision: 'approve' })).status, 200, 'no code needed');
+  await people.otto.c.post('pause', {}); assert.equal((await b.post('propose', { kind: 'burn', amountTwax: '1', key: key() })).status, 409);
+  await b.post('resume', { code: code(people.boss) });
+  for (const x of store._mem.keys()) if (x.endsWith(':proposals')) store._mem.delete(x);
+});
+test('the transaction builder matches Xeris\'s own developer kit, byte for byte', () => {
+  const tx = createRequire(import.meta.url)('../api/_lib/tx.js'), sha = (b) => auth.sha(b).slice(0, 24);
+  const A = '7DxiQGJWerDKtvzAuqtdCvrVXU6UhhNuoBmba96EBnTC', B = 'C9NLxqAWmvKDqL1hcYjnpyjRAqx4M1K1wm5t9mAv2dws';
+  // fingerprints made with github.com/ZZachWWins/xeris-sdk, src/instructions/core.js, on 24 December 2026
+  const [[w, s]] = tx.buyback({ amount: 1000000000000n, minOut: 356511151676215n, twaxIsA: true });
+  assert.equal(sha(w), '8561742a329affa757b8685d'); assert.equal(sha(s), 'a753b9416e269838f3f0ae37');
+  assert.equal(sha(tx.burn({ from: A, amount: 250000000000000n })[0][0]), '0f68650b9ed3001c08945ce8');
+  assert.equal(sha(tx.giveaway({ from: A, parts: [{ to: B, amount: 4670001n }] })[0][0]), '0abb375f851514580fce7a43');
+  const parts = Array.from({ length: 33 }, (_, i) => ({ to: B.slice(0, -1) + '123456789ABCDEFGHJKLMNPQRSTUVWXYZ'[i], amount: 1n }));
+  assert.deepEqual(tx.giveaway({ from: A, parts }).map((t) => t.length), [16, 16, 1]);
+  assert.throws(() => tx.giveaway({ from: A, parts: [parts[0], parts[0]] })); assert.throws(() => tx.burn({ from: A, amount: 0n })); assert.throws(() => tx.burn({ from: 'x', amount: 1n }));
+});
+test('wallet addresses: public ones only, admin only, with a code', async () => {
+  const b = people.boss.c, A = '7DxiQGJWerDKtvzAuqtdCvrVXU6UhhNuoBmba96EBnTC', set = (address, which = 'treasury') => b.post('wallet', { which, address, code: code(people.boss) });
+  for (const x of ['abandon ability able about above absent absorb abstract absurd abuse access accident', A.slice(0, -2), A + 'a', 'x'.repeat(88), '1'.repeat(44)]) assert.equal((await set(x)).status, 400, x);
+  assert.match((await set('one two three four')).error, /Never paste/);
+  assert.equal((await b.post('wallet', { which: 'treasury', address: A, code: '000000' })).status, 400);
+  assert.equal((await set(A)).status, 200); assert.equal((await b.get('buybacks')).treasury.address, A);
+  assert.equal((await set(PRODUCERS[0], 'validator')).status, 200); assert.equal((await b.get('validator')).twax.address, PRODUCERS[0]);
+  assert.equal((await b.get('buybacks')).treasury.address, A, 'saving one keeps the other');
+  await set(''); await set('', 'validator'); assert.equal((await b.get('buybacks')).treasury.set, false); assert.equal((await b.get('validator')).twax.address, null);
+});
+test('node server: only the right key can report, and the reports are judged honestly', async () => {
+  const b = people.boss.c, h = createRequire(import.meta.url)('../api/node.js'), srv = http.createServer((q, s) => h(q, s)); await new Promise((k) => srv.listen(0, '127.0.0.1', k));
+  const send = async (k, body, method = 'POST') => { forget(); return (await fetch(`http://127.0.0.1:${srv.address().port}/`, { method, headers: { authorization: 'Bearer ' + k }, body: method === 'POST' ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined })).status; };
+  const good = { net: 'testnet', running: true, rpc: true, height: 1000, ref: 1005, cpu: 12, mem: 40, disk: 50, up: 3600, keys: true };
+  const row = [...store._mem.keys()].find((k) => k.endsWith(':users')).replace('users', 'node'), state = async () => Object.fromEntries((await b.get('validator')).twax.steps.map((s) => [s.id, s.state]));
+  assert.equal(await send('a'.repeat(43), good), 401, 'before any key exists');
+  const { key: K } = await b.post('node-key', { code: code(people.boss) }); assert.ok(K.length >= 40); assert.ok(![...store._mem.values()].some((v) => JSON.stringify(v.v).includes(K)), 'the key itself is never stored');
+  assert.equal(await send('b'.repeat(43), good), 401); assert.equal(await send(K, '{bad'), 400); assert.equal(await send(K, { ...good, net: 'x' }), 400); assert.equal(await send(K, 'x'.repeat(3000)), 413); assert.equal(await send(K, null, 'GET'), 405);
+  assert.equal(await send(K, good), 200); let s = await state(); assert.deepEqual([s.process, s.connected, s.synced], ['yes', 'unknown', 'yes'], 'one report can\'t prove blocks are arriving');
+  assert.equal(await send(K, { ...good, height: 1010, ref: 1012, cpu: 999, disk: '<img>' }), 200); s = await state(); assert.equal(s.connected, 'yes'); assert.notEqual(s.registered, 'yes'); assert.notEqual(s.eligible, 'yes');
+  const v = (await b.get('validator')).server; assert.equal(v.cpu, null); assert.equal(v.disk, null); assert.equal(v.behind, 2);
+  assert.equal(await send(K, { ...good, height: 1011, ref: 1500, disk: 91 }), 200); assert.equal((await state()).synced, 'no');
+  let ids = (await b.get('overview')).alerts.map((a) => a.id); assert.ok(ids.includes('node:behind') && ids.includes('node:disk'));
+  await send(K, { ...good, running: false }); s = await state(); assert.equal(s.process, 'no'); assert.equal(s.synced, 'no');
+  await send(K, good); store._mem.set(row, { v: JSON.stringify({ ...JSON.parse(store._mem.get(row).v), at: Date.now() - 11 * 6e4 }), exp: 0 });
+  assert.equal((await state()).process, 'unknown', 'an old report proves nothing'); assert.ok((await b.get('overview')).alerts.some((a) => a.id === 'node:silent'));
+  const { key: K2 } = await b.post('node-key', { code: code(people.boss) }); assert.equal(await send(K, good), 401, 'the old key stops'); assert.equal(await send(K2, good), 200);
+  assert.equal((await b.post('node-off', { code: code(people.boss) })).status, 200); assert.equal(await send(K2, good), 401); assert.equal((await state()).process, 'none');
+  srv.close();
 });
 const last = () => tg.at(-1)?.text || '';
 const sample = () => { store._mem.delete([...store._mem.keys()].find((k) => k.endsWith(':sampled'))); net._clear(); };

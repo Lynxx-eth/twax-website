@@ -10,7 +10,9 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 | A stolen session | HttpOnly, Secure, SameSite=Strict cookie. 30 minutes idle, 8 hours at most. A fresh code for sensitive actions. Sign out everywhere | A thief on an unlocked phone can look, and can pause |
 | Another website sending requests as you | Origin check and a header other sites can't send | |
 | A role doing more than it should | Every action checks the role on the server, with a test for each | A bad administrator. Keep them few |
-| One person moving treasury funds alone | Nobody can approve their own request. No code here signs or sends anything | A person who controls two accounts |
+| One person moving treasury funds alone | Nothing here signs or sends. The spending rules and pause apply to everyone. Every action is logged and sent to Telegram, if connected | **Administrators act alone, by the owner's choice.** Whoever takes over an administrator's account could act as them. Before real money: the wallet must ask its owner to confirm each payment |
+| A fake node report | A long random key that can only send reports. Only its fingerprint is stored. Numbers outside the normal range are dropped | A hacked node server could lie about its own health, but not about the four facts read from the chain |
+| Someone pasting a seed phrase | The address box refuses it on the phone, before anything is sent | |
 | A leaked database | Passwords are mixed with a server secret that isn't in the database. Authenticator keys are encrypted | Names and the activity log would be readable |
 | Text that turns into code on the page | All data is escaped, and only this site's own scripts can run | |
 | The server being tricked into calling a bad address | Only `https` on `xerisweb.com`, and Telegram's own address | |
@@ -23,7 +25,6 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 - [ ] Make the GitHub repository private
 - [ ] Two-step sign-in on GitHub, Vercel and Upstash
 - [ ] Delete `OPS_SETUP_CODE` in Vercel after creating the live administrator
-- [ ] At least two people, so approvals work
 
 ## Before real money
 

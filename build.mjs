@@ -2,6 +2,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 // The only inline script on the site. Its hash goes into the Content Security Policy.
 // Browsers were once told to keep our own scripts and styles for 7 days, so updates didn't show up.
@@ -235,6 +236,11 @@ for (const f of walk('site')) {
     for (const m of txt.matchAll(/\son[a-z]+="/g)) problems.push(`${f}: inline event handler would be blocked by the CSP`);
     for (const m of txt.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) if (!/rel="[^"]*noopener/.test(m[0])) problems.push(`${f}: target=_blank link without rel=noopener`);
   }
+}
+// a typing slip in a script would leave the page blank, so every script must at least parse
+for (const f of [...walk('site/assets/js'), ...walk('api')]) {
+  const r = spawnSync(process.execPath, ['--check', `--input-type=${f.startsWith('api') ? 'commonjs' : 'module'}`, '-'], { input: readFileSync(f, 'utf8'), encoding: 'utf8' });
+  if (r.status !== 0) problems.push(`${f}: ${(r.stderr || '').split('\n').find((l) => /Error:/.test(l)) || 'does not parse'}`);
 }
 const vj = JSON.parse(readFileSync('vercel.json', 'utf8'));
 const cspHeader = vj.headers.flatMap((h) => h.headers).find((h) => h.key === 'Content-Security-Policy');

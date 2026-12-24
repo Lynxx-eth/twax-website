@@ -1,6 +1,6 @@
 # TWAX Operations dashboard
 
-Private dashboard at `/ops`. It is not linked from the public site. It reads Xeris mainnet, shows TWAX's validator status, and lets the team practise buybacks, burns and giveaways. **It cannot sign, send or spend anything:** there is no code in this repository that creates a transaction.
+Private dashboard at `/ops`. It is not linked from the public site. It reads Xeris mainnet, shows TWAX's validator status, and lets the team practise buybacks, burns and giveaways. **It cannot sign, send or spend anything.** `api/_lib/tx.js` can build the instructions a wallet would sign, but nothing uses it yet.
 
 ## Set up (once per environment)
 
@@ -18,13 +18,14 @@ Preview and Production keep separate accounts and records, so each is set up onc
 | Viewer | See the dashboard |
 | Operator | Propose simulations, pause, see activity |
 | Finance approver | Approve, set rules, pause and resume, see activity |
-| Administrator | Everything above, plus the team |
+| Administrator | Everything above, plus the team, wallet addresses and the node server. **Acts alone, in one tap** |
 
-Nobody can approve their own proposal, whatever their role.
+An administrator's action is done straight away, with no second person and no code. The spending rules and the pause still apply. Operators and finance approvers need someone else to approve theirs.
 
 ## How it is built
 
-- `api/ops.js`: the only endpoint. Checks the session and role on every action.
+- `api/ops.js`: everything the dashboard does. Checks the session and role on every action.
+- `api/node.js`: takes health reports from our node server, and nothing else. `api/_lib/node.js` judges them.
 - `api/_lib/auth.js`: scrypt passwords mixed with a server secret, one-time authenticator codes (RFC 6238), sessions stored on the server, invites that work once.
 - `api/_lib/net.js`: reads the Xeris node and explorer. `api/_lib/sim.js`: the simulator, in whole base units. `api/_lib/store.js`: Redis. `api/_lib/notify.js`: Telegram.
 - `src/ops.html`, `site/assets/css/ops.css`, `site/assets/js/pages/ops.js`: the screens.
@@ -33,14 +34,14 @@ Nobody can approve their own proposal, whatever their role.
 
 **Updates.** Our own scripts and styles are re-checked on every visit, and an open dashboard reloads itself after a new version is published, unless a pop-up is open.
 
-Protection: HttpOnly, Secure, SameSite=Strict cookie; same-origin and header checks on every change; limits on sign-in tries; a fresh code for approvals, rules, team changes and resuming; 30 minutes idle and 8 hours maximum; changes saved together with their log entry; upstream addresses limited to `https` on `xerisweb.com`.
+Protection: HttpOnly, Secure, SameSite=Strict cookie; same-origin and header checks on every change; limits on sign-in tries; a fresh code for rules, team changes, wallet addresses, node keys and resuming, and for approvals by anyone who isn't an administrator; 30 minutes idle and 8 hours maximum; changes saved together with their log entry; upstream addresses limited to `https` on `xerisweb.com`.
 
 ## What it does not do yet
 
 - **Message your phone until Telegram is connected.** See below.
-- **Server figures** (processor, memory, disk, uptime): need a node server.
-- **Validator:** Xeris mainnet accepts only its fixed producers. Set `TWAX_VALIDATOR_ADDRESS` once Xeris approves TWAX.
-- **Real buybacks:** need a treasury wallet, a decision on the bought TWAX, a secure signer and an independent security review.
+- **Server figures** (processor, memory, disk): appear by themselves once a node server is connected. See [NODE.md](NODE.md).
+- **Validator:** Xeris mainnet accepts only its fixed producers. Once Xeris approves TWAX, add the address on the Validator page.
+- **Real buybacks:** need the treasury wallet connected for signing and an independent security review. The instructions are already built and match Xeris's own developer kit.
 
 ## Alerts on your phone, day and night
 

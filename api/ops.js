@@ -1,11 +1,13 @@
 // The operations dashboard API: /api/ops?do=<action>
 // Everything except sign-in and first-time setup needs a session, and every action checks the
 // role on the server. There is no action here that can sign, send or spend anything.
+// Administrators act alone. Everyone else needs someone with the right role to approve.
 const store = require('./_lib/store');
 const auth = require('./_lib/auth');
 const net = require('./_lib/net');
 const sim = require('./_lib/sim');
 const notify = require('./_lib/notify');
+const node = require('./_lib/node');
 const { ENV } = require('./_lib/xeris');
 const { randomUUID } = require('node:crypto');
 
@@ -66,6 +68,8 @@ async function freshCode(ctx, code) {
 const allow = (ctx, what) => need(auth.can(ctx.user, what), 403, 'Your role can\'t do this.');
 
 /* ---- shared reads ---- */
+const getWallets = async () => { const s = (await store.getObj('wallets')) || {}; return { treasury: net.FIXED.treasury || s.treasury || null, validator: net.FIXED.validator || s.validator || null }; };
+const readTreasury = async () => net.readTreasury((await getWallets()).treasury);
 const getPause = () => store.getObj('pause');
 const getPolicy = async () => (await store.getObj('policy')) || { version: 0, rules: sim.PRESET, preset: true };
 const proposals = async () => Object.values(await store.hashAll('proposals')).filter(Boolean).sort((a, b) => b.at - a.at);
@@ -75,7 +79,7 @@ const approvedHistory = (ps) => ps.filter((p) => p.status === 'approved' && kind
 
 const SOFT = new Set(['rpc', 'explorer', 'pool', 'treasury', 'stale']);
 async function monitor() {
-  const [chain, pool, treasury] = await Promise.all([net.readChain(), net.readPool(), net.readTreasury()]);
+  const [chain, pool, treasury] = await Promise.all([net.readChain(), net.readPool(), readTreasury()]);
   const state = net.networkState(chain);
   let samples = [], open = {}, baseline = null;
   samples = await store.list('samples', 288);
@@ -83,8 +87,8 @@ async function monitor() {
   if (!baseline && chain.roster?.length) { baseline = chain.roster.map((v) => v.address); await store.run('SET', 'roster', JSON.stringify({ list: baseline, at: Date.now() }), 'NX'); }
   const old = [...samples].reverse().find((s) => s.pool && Date.now() - s.at <= DAY * 1.1);
   const oldP = [...samples].reverse().find((s) => s.price && Date.now() - s.at <= DAY * 1.1);
-  const [prices, fails, lastTick] = await Promise.all([net.readPrices(), store.run('GET', 'fails'), store.run('GET', 'tick')]);
-  const alerts = net.alertsFor({ chain, state, pool, treasury, baseline, oldPoolXrs: old?.pool, oldPrice: oldP?.price, priceAt: prices.at(-1)?.[0], fails: Number(fails) || 0, lastTick: Number(lastTick) || 0 });
+  const [prices, fails, lastTick, server] = await Promise.all([net.readPrices(), store.run('GET', 'fails'), store.run('GET', 'tick'), store.getObj('node')]);
+  const alerts = net.alertsFor({ node: node.alerts(server), chain, state, pool, treasury, baseline, oldPoolXrs: old?.pool, oldPrice: oldP?.price, priceAt: prices.at(-1)?.[0], fails: Number(fails) || 0, lastTick: Number(lastTick) || 0 });
   // At most one saved reading every 5 minutes, whoever triggers it.
   if (await store.run('SET', 'sampled', '1', 'NX', 'EX', 290)) {
     open = await store.hashAll('alerts');
@@ -102,7 +106,7 @@ async function monitor() {
     await store.tx(cmds);
     await tell(ctx);
   } else open = await store.hashAll('alerts');
-  return { chain, pool, treasury, state, samples, prices, lastTick: Number(lastTick) || null, alerts: alerts.map((a) => ({ ...a, since: open[a.id]?.since || Date.now() })) };
+  return { server, chain, pool, treasury, state, samples, prices, lastTick: Number(lastTick) || null, alerts: alerts.map((a) => ({ ...a, since: open[a.id]?.since || Date.now() })) };
 }
 const poolView = (p) => ({ ok: p.ok, id: p.id, tokenId: p.tokenId, xrs: p.ok ? Number(p.rx) / 1e9 : null, twax: p.ok ? Number(p.rt) / 1e9 : null, feePct: p.ok ? p.feeBps / 100 : null, priceXrs: p.priceXrs, xrsUsd: p.xrsUsd, at: p.at });
 const treasuryView = (t) => ({ set: t.set, address: t.address || null, xrs: t.xrs == null ? null : Number(t.xrs) / 1e9, twax: t.twax == null ? null : Number(t.twax) / 1e9 });
@@ -113,14 +117,14 @@ async function runSim(input) {
   const kind = input.kind || 'buyback';
   need(Object.hasOwn(KINDS, kind), 400, 'That request could not be read.');
   if (kind !== 'buyback') {
-    const [treasury, policy, pause, extra] = await Promise.all([net.readTreasury(), getPolicy(), getPause(), kind === 'burn' ? net.readSupply() : net.readHolders()]);
+    const [treasury, policy, pause, extra] = await Promise.all([readTreasury(), getPolicy(), getPause(), kind === 'burn' ? net.readSupply() : net.readHolders()]);
     const base = { amountTwax: input.amountTwax, treasury, policy: policy.rules, paused: !!pause };
     const r = kind === 'burn' ? sim.burn({ ...base, supply: extra }) : sim.giveaway({ ...base, mode: input.mode, minHold: input.minHold, holders: extra, exclude: [treasury.address, ENV.creator] });
     need(!r.error, 400, r.error);
     return { ...r.result, policyVersion: policy.version };
   }
   const amount = sim.parseUnits(input.amountXrs);
-  const [pool, treasury, policy, pause, ps, official] = await Promise.all([net.readPool(), net.readTreasury(), getPolicy(), getPause(), proposals(), amount ? net.officialQuote(amount) : null]);
+  const [pool, treasury, policy, pause, ps, official] = await Promise.all([net.readPool(), readTreasury(), getPolicy(), getPause(), proposals(), amount ? net.officialQuote(amount) : null]);
   const r = sim.simulate({ amountXrs: input.amountXrs, slippagePct: input.slippagePct, pool, treasury, policy: policy.rules, paused: !!pause, history: approvedHistory(ps), official });
   need(!r.error, 400, r.error);
   return { ...r.result, kind, after: Object.hasOwn(AFTER, String(input.after)) ? input.after : 'later', policyVersion: policy.version };
@@ -158,21 +162,21 @@ const GET = {
     const { roster, blocks, ...c } = m.chain;
     return { at: m.chain.at, state: m.state, alerts: m.alerts, chain: { ...c, producers: roster ? { total: roster.length, active: roster.filter((v) => v.recent).length } : null },
       blocks: blocks.slice(0, 48).map((b) => ({ slot: b.slot, at: b.at, by: roster ? roster.findIndex((v) => v.address === b.by) : -1, tx: b.tx })),
-      pool: poolView(m.pool), prices: m.prices, watch: { telegram: notify.ready(), lastTick: m.lastTick }, history: m.samples.map(({ at, state, ms }) => ({ at, state, ms })), node: { connected: false } };
+      pool: poolView(m.pool), prices: m.prices, watch: { telegram: notify.ready(), lastTick: m.lastTick }, history: m.samples.map(({ at, state, ms }) => ({ at, state, ms })), node: node.view(m.server) };
   },
   async trades() { const t = await net.readTrades(); return { at: Date.now(), known: t.ok, total: t.total || null, trades: t.list }; },
   async validator() {
-    const chain = await net.readChain();
-    return { at: chain.at, twax: await net.twaxValidator(chain), roster: chain.roster, window: chain.blocks.length };
+    const [chain, server, hasKey, w] = await Promise.all([net.readChain(), store.getObj('node'), store.run('GET', 'nodekey'), getWallets()]);
+    return { at: chain.at, twax: await net.twaxValidator(chain, w.validator, node.steps(server, !!hasKey)), server: node.view(server), hasKey: !!hasKey, fixed: !!net.FIXED.validator, roster: chain.roster, window: chain.blocks.length };
   },
   async buybacks() {
-    const [pool, treasury, policy, pause, ps] = await Promise.all([net.readPool(), net.readTreasury(), getPolicy(), getPause(), proposals()]);
-    return { at: Date.now(), pool: poolView(pool), treasury: treasuryView(treasury), policy, pause, fields: sim.POLICY, preset: sim.PRESET, proposals: ps.slice(0, 50).map(withExpiry), live: false,
+    const [pool, treasury, policy, pause, ps] = await Promise.all([net.readPool(), readTreasury(), getPolicy(), getPause(), proposals()]);
+    return { at: Date.now(), pool: poolView(pool), treasury: treasuryView(treasury), policy, pause, fields: sim.POLICY, preset: sim.PRESET, fixed: !!net.FIXED.treasury, proposals: ps.slice(0, 50).map(withExpiry), live: false,
       gate: [
         { label: 'Token and pool confirmed on Xeris mainnet', done: pool.ok, note: pool.ok ? 'Checked live just now.' : 'The pool can\'t be read right now.' },
         { label: 'Spending rules saved', done: !policy.preset, note: policy.preset ? 'The preset rules are on. The owner still has to agree them.' : `Version ${policy.version}, saved by ${policy.by}.` },
         { label: 'Treasury wallet chosen', done: treasury.set, note: treasury.set ? 'Address is set. Ownership still needs proof.' : 'The owner decides which wallet pays.' },
-        { label: 'Two people named: one proposes, one approves', done: Object.values(await store.hashAll('users')).filter((u) => auth.can(u, 'approve')).length >= 2, note: 'Nobody can approve their own buyback.' },
+        { label: 'Who can act is decided', done: true, note: 'Administrators act alone, within the rules. Everyone else needs an approval.' },
         { label: 'What happens to bought TWAX', done: false, note: 'Hold, burn or give away can be picked on each buyback. The owner still has to agree the plan.' },
         { label: 'Secure signing wallet', done: false, note: 'Not built. The dashboard can\'t spend anything.' },
       ] };
@@ -273,12 +277,20 @@ const POST = {
     // the same tap sent twice makes one proposal
     const id = auth.newId(6);
     if (!(await store.run('SET', `idem:${ctx.user.id}:${b.key}`, id, 'NX', 'EX', 86400))) return { id: await store.run('GET', `idem:${ctx.user.id}:${b.key}`), repeated: true };
-    try {
+    const solo = auth.can(ctx.user, 'solo'); // administrators don't wait for anyone, but the rules still apply
+    const save = async () => {
       const s = await runSim(b); // worked out again here, never taken from the browser
       if (s.verdict === 'blocked') { await log(ctx, `${s.kind}.blocked`, `Tried to ${gist(s)}, but a rule blocked it: ${s.checks.filter((c) => c.state === 'fail').map((c) => c.label.toLowerCase()).join(', ')}.`); throw new Refuse(409, 'A rule blocks this. Change the amount and try again.'); }
-      const p = { id, at: Date.now(), by: ctx.user.id, kind: s.kind, status: 'proposed', live: false, note, sim: s, txHash: null };
-      await store.tx([['HSET', 'proposals', id, JSON.stringify(p)], ...logCmds(ctx, `${s.kind}.proposed`, `Practice ${KINDS[s.kind]} ${id} is waiting for approval: ${gist(s)}.`)]);
-      return { id };
+      const now = Date.now();
+      const p = { id, at: now, by: ctx.user.id, kind: s.kind, status: solo ? 'approved' : 'proposed', live: false, note, sim: s, txHash: null, ...(solo ? { decidedBy: ctx.user.id, decidedAt: now } : {}) };
+      await store.tx([['HSET', 'proposals', id, JSON.stringify(p)], ...(solo ? logCmds(ctx, `${s.kind}.approved`, `Practice ${KINDS[s.kind]} ${id} done: ${gist(s)}. Nothing moved.`) : logCmds(ctx, `${s.kind}.proposed`, `Practice ${KINDS[s.kind]} ${id} is waiting for approval: ${gist(s)}.`))]);
+      return { id, done: solo };
+    };
+    try {
+      if (!solo) return await save();
+      const r = await store.withLock('proposals', save); // one at a time, so the daily limits can't be passed by tapping twice
+      need(r, 409, 'Another one is being saved. Try again.');
+      return r;
     } catch (e) { await store.run('DEL', `idem:${ctx.user.id}:${b.key}`).catch(() => {}); throw e; }
   },
   async decide(ctx, b) {
@@ -289,8 +301,8 @@ const POST = {
     const p0 = await read();
     need(p0.status === 'proposed', 409, `This one is already ${p0.status}.`);
     if (d === 'cancel') need(p0.by === ctx.user.id, 403, 'Only the person who proposed it can cancel it.');
-    else need(p0.by !== ctx.user.id, 403, 'You proposed this, so someone else has to decide.');
-    if (d === 'approve') { need(!(await getPause()), 409, 'Everything is paused.'); await freshCode(ctx, b.code); }
+    else need(p0.by !== ctx.user.id || auth.can(ctx.user, 'solo'), 403, 'You proposed this, so someone else has to decide.');
+    if (d === 'approve') { need(!(await getPause()), 409, 'Everything is paused.'); if (!auth.can(ctx.user, 'solo')) await freshCode(ctx, b.code); }
     const ok = await store.withLock('proposals', async () => {
       const p = await read();
       need(p.status === 'proposed', 409, `This one is already ${p.status}.`);
@@ -313,6 +325,35 @@ const POST = {
     need(await store.underLimit('testalert', 5, 600), 429, 'Too many tests. Wait 10 minutes.');
     need(await notify.send([`Test alert from ${ctx.user.id}. If you can read this, alerts work.`]), 502, 'Telegram refused the message. Check the bot token and chat ID, and that you pressed Start in the bot.');
     await log(ctx, 'alerts.test', 'Sent a test alert to Telegram.');
+    return {};
+  },
+  // Saves a public address only. A private key or seed phrase is never asked for and would be refused.
+  async wallet(ctx, b) {
+    allow(ctx, 'team');
+    need(b.which === 'treasury' || b.which === 'validator', 400, 'That request could not be read.');
+    need(!net.FIXED[b.which], 409, 'This address is set in Vercel. Change it there.');
+    const raw = String(b.address || '').trim(), address = raw ? net.realAddress(raw) : null;
+    if (raw && !address) throw new Refuse(400, /\s/.test(raw) || raw.length > 60 ? 'That isn\'t a public address. Never paste a seed phrase or private key here.' : 'That isn\'t a valid Xeris address. Copy it again from the wallet.', { field: 'address' });
+    await freshCode(ctx, b.code);
+    const ok = await store.withLock('wallets', async () => {
+      const old = (await store.getObj('wallets')) || {};
+      await store.tx([['SET', 'wallets', JSON.stringify({ ...old, [b.which]: address })], ...logCmds(ctx, 'team.wallet', address ? `The ${b.which} address is now ${address}.` : `The ${b.which} address was removed.`)]);
+      return true;
+    });
+    need(ok, 409, 'Someone else is changing this. Try again.');
+    return {};
+  },
+  async 'node-key'(ctx, b) {
+    allow(ctx, 'team');
+    await freshCode(ctx, b.code);
+    const key = auth.newId(32);
+    await store.tx([['SET', 'nodekey', auth.sha(key)], ['DEL', 'node'], ...logCmds(ctx, 'team.node', 'Made a new report key for the node server. Any older key stopped working.')]);
+    return { key };
+  },
+  async 'node-off'(ctx, b) {
+    allow(ctx, 'team');
+    await freshCode(ctx, b.code);
+    await store.tx([['DEL', 'nodekey'], ['DEL', 'node'], ...logCmds(ctx, 'team.node', 'Disconnected the node server.')]);
     return {};
   },
   async policy(ctx, b) {

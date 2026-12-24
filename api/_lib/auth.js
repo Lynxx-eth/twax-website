@@ -17,7 +17,7 @@ const ROLES = {
   viewer: { name: 'Viewer', can: [] },
   operator: { name: 'Operator', can: ['propose', 'pause', 'activity'] },
   finance: { name: 'Finance approver', can: ['propose', 'approve', 'policy', 'pause', 'resume', 'activity'] },
-  admin: { name: 'Administrator', can: ['propose', 'approve', 'policy', 'pause', 'resume', 'activity', 'team'] },
+  admin: { name: 'Administrator', can: ['propose', 'approve', 'policy', 'pause', 'resume', 'activity', 'team', 'solo'] }, // solo: acts without a second person
 };
 const can = (user, what) => !!ROLES[user?.role]?.can.includes(what);
 

@@ -1,0 +1,29 @@
+# Copy this file to xeris.conf and fill in what Xeris sends you. Then run:
+#   ./setup.sh --check     shows what is still missing. Changes nothing.
+#   sudo ./setup.sh        installs, starts and connects the node to the dashboard.
+# Public details only. Never put a private key or seed phrase in this file.
+
+# testnet for practice, mainnet once Xeris approves TWAX
+NETWORK=testnet
+
+# FROM XERIS: the node program and the staking tool, with the SHA-256 checksums Xeris gives you
+NODE_PROGRAM=
+NODE_SHA256=
+WALLET_PROGRAM=
+WALLET_SHA256=
+
+# OR, if Xeris gives you the source code instead: the folder, and the exact commit they approved
+NODE_SOURCE=
+NODE_COMMIT=
+
+# FROM XERIS, mainnet only: the three producers, each as publickey@ip:4000, with commas between them
+PRODUCERS=
+# FROM XERIS, mainnet only: who approved TWAX and when, like "Name, 14 January 2027"
+APPROVAL=
+# FROM XERIS: how much XRS to stake. The network minimum is 1000
+STAKE_XRS=1000
+
+# Already known. Change them only if Xeris says so
+SEED=138.197.116.81
+SSH_PORT=22
+DASHBOARD=https://twax-website.vercel.app
