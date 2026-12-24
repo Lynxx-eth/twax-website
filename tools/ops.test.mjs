@@ -6,11 +6,14 @@ import { createRequire } from 'node:module';
 import { routes, answer, PRODUCERS, HOLDERS, SIG } from './fixtures.mjs';
 const require = createRequire(import.meta.url);
 const tg = []; let tgOk = true, tgSrv;
+const subs = []; let reply = [200, '{"status":"accepted"}'];
 let R, opt = {}, node, api, base, ops, auth, store, net, sim;
 const SETUP = 'setup-code-for-tests-1';
 
 before(async () => {
-  node = http.createServer((q, s) => { const b = answer(q.url, R, opt); s.writeHead(b ? 200 : 404); s.end(b || ''); });
+  node = http.createServer(async (q, s) => {
+    if (q.method === 'POST' && q.url === '/submit') { let x = ''; for await (const c of q) x += c; subs.push(JSON.parse(x).tx_base64); if (reply === 'drop') return q.socket.destroy(); s.writeHead(reply[0]); return s.end(reply[1]); }
+    const b = answer(q.url, R, opt); s.writeHead(b ? 200 : 404); s.end(b || ''); });
   await new Promise((k) => node.listen(0, '127.0.0.1', k));
   tgSrv = http.createServer(async (q, s) => { let b = ''; for await (const c of q) b += c; tg.push({ url: q.url, ...JSON.parse(b) }); s.writeHead(tgOk ? 200 : 403); s.end('{}'); });
   await new Promise((k) => tgSrv.listen(0, '127.0.0.1', k));
@@ -397,7 +400,7 @@ test('connect wallet: administrators only, one message, one use, and it must be 
   assert.equal((await b.post('login', { username: 'boss', password: 'correct horse battery 9', code: code(people.boss) })).status, 200);
   await P('resume', { code: code(people.boss) }); for (const [r, n] of [['operator', 'pat'], ['finance', 'finn'], ['viewer', 'vic']]) await join(b, r, n);
   await P('wallet', { which: 'treasury', address: '', code: code(people.boss) });
-  for (const who of ['pat', 'finn', 'vic']) for (const a of ['wallet-ask', 'wallet-prove', 'pay-start', 'pay-next', 'pay-sent', 'pay-no', 'pay-check', 'pay-stop', 'pay-said']) assert.equal((await people[who].c.post(a, { address: W.address, id: 'x' })).status, 403, `${who} ${a}`);
+  for (const who of ['pat', 'finn', 'vic']) for (const a of ['wallet-ask', 'wallet-prove', 'pay-start', 'pay-next', 'pay-sent', 'pay-no', 'pay-check', 'pay-stop', 'pay-said', 'pay-send']) assert.equal((await people[who].c.post(a, { address: W.address, id: 'x' })).status, 403, `${who} ${a}`);
   assert.equal((await P('wallet-ask', { address: 'not-an-address' })).status, 400);
   const a = await P('wallet-ask', { address: W.address }); assert.equal(a.needsCode, true); assert.match(a.message, /not a payment/);
   const sign = (w, m) => w.sign(Buffer.from(m)).toString('base64');
@@ -456,6 +459,27 @@ test('if the phone loses the answer, the payment is found on the chain and never
   chain(); assert.equal((await P('pay-check', { id: t.id })).state, 'waiting', 'the earlier burn of the same size isn\'t counted again');
   R = {}; slot += 500; assert.equal((await P('pay-check', { id: t.id })).state, 'waiting', 'silence from Xeris proves nothing'); chain();
   R = routes(); chain(); assert.equal((await P('pay-no', { id: t.id, index: 0 })).status, 200); assert.equal((await row(t.id)).status, 'cancelled');
+});
+test('the wallet signs and we send: only our own transaction, once, and a clear refusal ends it', async () => {
+  const start = async (amt) => { wipe(); rows.clear(); chain(); const s = await P('pay-start', { kind: 'burn', amountTwax: String(amt), key: key() }); assert.equal(s.status, 200, s.error); return { id: s.id, n: await P('pay-next', { id: s.id }) }; };
+  const signed = (m, w = W) => Buffer.concat([Buffer.from([1]), w.sign(m), m]).toString('base64'), send = (id, tx) => P('pay-send', { id, index: 0, signed: tx });
+  subs.length = 0; let s = await start(100); const m = signTx(s.n.tx).m, evil = Buffer.from(m); evil[evil.length - 3] ^= 1;
+  for (const [x, why] of [['', 'nothing'], [s.n.tx, 'not signed'], [signed(m, OTHER), 'another wallet'], [signed(evil), 'a changed amount'], [signed(Buffer.concat([m, Buffer.from([0])])), 'extra bytes']]) assert.equal((await send(s.id, x)).status, 400, why);
+  assert.equal(subs.length, 0, 'none of those reached Xeris');
+  const two = await Promise.all([send(s.id, signed(m)), send(s.id, signed(m))]); assert.equal(two.filter((x) => x.sent).length, 1); assert.deepEqual(subs, [signed(m)], 'sent once, exactly as signed');
+  assert.equal((await P('pay-no', { id: s.id, index: 0 })).status, 409, 'can\'t be taken back once sent');
+  land(signTx(s.n.tx).sig, BURN(100), 1); chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'paid');
+  // a clear no
+  s = await start(101); reply = [200, '{"error":"insufficient funds <b>"}']; let r = await send(s.id, signed(signTx(s.n.tx).m)); assert.equal(r.sent, false); assert.match(r.said, /insufficient/); assert.equal((await row(s.id)).status, 'cancelled');
+  // no clear answer: it may have arrived, so only the chain decides
+  for (const x of ['drop', [502, 'Bad gateway'], [429, 'slow down'], [400, '{"error":"already in pool"}']]) { s = await start(102); reply = x; r = await send(s.id, signed(signTx(s.n.tx).m)); assert.equal(r.sent, true); assert.equal((await row(s.id)).status, 'paying'); assert.equal((await P('pay-check', { id: s.id })).state, 'waiting'); }
+  reply = [200, '{"status":"accepted"}'];
+  // a wallet may use a newer block hash, and nothing else. The waiting time then starts from now.
+  s = await start(103); slot += 60; chain(); const fresh = Buffer.from(signTx(s.n.tx).m); Buffer.from(String(slot).padStart(64, '0'), 'hex').copy(fresh, 68); r = await send(s.id, signed(fresh)); assert.equal(r.sent, true, r.error);
+  slot += 150; chain(); assert.equal((await P('pay-check', { id: s.id })).state, 'waiting'); slot += 30; chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'cancelled');
+  // the wallet couldn't sign: ends straight away, with its reason kept
+  s = await start(104); await P('pay-no', { id: s.id, index: 0, text: 'Unsupported' }); const p = await row(s.id); assert.equal(p.status, 'cancelled'); assert.equal(p.steps[0].said, 'Unsupported');
+  s = await start(105); await P('pause', {}); assert.equal((await send(s.id, signed(signTx(s.n.tx).m))).status, 409); await P('resume', { code: code(people.boss) });
 });
 test('coming back hours later never repeats a payment that went through', async () => {
   // Xeris forgets a transaction's details after about an hour, but still lists it for the wallet
@@ -527,7 +551,7 @@ test('nonsense sent to every action is refused cleanly, never a crash', async ()
   process.env.OPS_REAL_PAYMENTS = 'on'; wipe(); chain();
   const src = require('node:fs').readFileSync('api/ops.js', 'utf8'), acts = [...new Set([...src.matchAll(/^  async '?([a-z-]+)'?\(ctx, b/gm)].map((m) => m[1]))]; assert.ok(acts.length > 25);
   const junk = [null, '', '0', -1, 1e99, true, [], [[]], {}, { a: 1 }, 'x'.repeat(5000), '__proto__', '<script>', '\u0000', '../..', '1; DROP'];
-  const fields = ['id', 'index', 'signature', 'address', 'which', 'code', 'kind', 'amountTwax', 'amountXrs', 'slippagePct', 'mode', 'minHold', 'key', 'decision', 'rules', 'role', 'token', 'ticket', 'username', 'password', 'why', 'note', 'after', 'text', 'methods', 'batch'];
+  const fields = ['id', 'index', 'signature', 'address', 'which', 'code', 'kind', 'amountTwax', 'amountXrs', 'slippagePct', 'mode', 'minHold', 'key', 'decision', 'rules', 'role', 'token', 'ticket', 'username', 'password', 'why', 'note', 'after', 'text', 'methods', 'batch', 'signed'];
   for (const a of acts) if (!['logout', 'logout-all'].includes(a)) for (const j of junk) {
     const r = await P(a, Object.fromEntries(fields.map((f) => [f, j]))); assert.ok(r.status < 500, `${a} with ${JSON.stringify(j)?.slice(0, 20)} gave ${r.status}`);
   }

@@ -204,6 +204,42 @@ const loadWeb3 = () => (web3 ||= new Promise((ok, no) => { const t = document.cr
 const wait = (ms) => new Promise((k) => setTimeout(k, ms));
 const say = (t) => { payNote = t; const e = $('#paynote'); if (e) e.textContent = t; };
 let paying = false, waitText = 'Checking Xeris.';
+// Some wallets send the payment themselves instead of only signing it.
+async function letWalletSend(w, tx, id, n) {
+  let sent = null, said = '';
+  try { sent = await w.signAndSendTransaction(tx); }
+  catch (e) { said = String(e?.message || e || 'No reason given').slice(0, 200); }
+  const raw = sent?.signature ?? sent, signature = typeof raw === 'string' ? raw : raw ? toB58(toBytes(raw)) : '';
+  if (signature) await api('pay-sent', { id, index: n.index, signature }).catch((e) => { said = e.message; });
+  else said ||= 'The wallet answered without a signature: ' + shape(sent);
+  if (said) await api('pay-said', { id, index: n.index, text: said }).catch(() => {});
+  waitText = said ? `The wallet said: "${said}" Checking Xeris to be sure nothing was sent.` : 'Sent. Waiting for Xeris to confirm.';
+}
+const shape = (v) => { try { return v && typeof v === 'object' ? `object with ${Object.keys(v).slice(0, 12).join(', ')}` : typeof v; } catch (_) { return 'unreadable'; } };
+// Wallets hand back a signed transaction in different forms. Returns its bytes, or null.
+function signedBytes(v, tx) {
+  const list = (x) => { if (x?.type === 'Buffer') x = x.data; const u = x instanceof Uint8Array || Array.isArray(x) ? Uint8Array.from(x) : x && typeof x === 'object' && '0' in x ? Uint8Array.from(Object.values(x)) : null; return u; };
+  const size = 65 + tx.serializeMessage().length; // we know how long the right answer is
+  const whole = (u) => (u && u.length === size && u[0] === 1 && u.subarray(1, 65).some(Boolean) ? u : null);
+  const text = (t) => { // base64, hex or base58: whichever gives a transaction of the right size
+    for (const read of [() => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), () => Uint8Array.from(t.match(/../g), (h) => parseInt(h, 16)), () => (/^[1-9A-HJ-NP-Za-km-z]+$/.test(t) ? unb58(t) : null)]) { try { const u = whole(read()); if (u) return u; } catch (_) {} }
+    return null;
+  };
+  const join = (sig) => { const m = tx.serializeMessage(), u = new Uint8Array(65 + m.length); u[0] = 1; u.set(sig, 1); u.set(m, 65); return u; };
+  for (const c of [v, v?.signedTransaction, v?.signedTx, v?.transaction, v?.rawTransaction, v?.serializedTransaction, v?.tx, v?.tx_base64, v?.result]) {
+    if (!c) continue;
+    let u = null;
+    if (typeof c === 'string') u = text(c);
+    else if (typeof c.serialize === 'function') { try { u = whole(Uint8Array.from(c.serialize({ requireAllSignatures: false, verifySignatures: false }))); } catch (_) {} }
+    else u = whole(list(c));
+    if (u) return u;
+  }
+  for (const c of [v?.signature, v?.signatures?.[0]?.signature, v?.signatures?.[0], v, tx.signature]) { // only the signature
+    if (!c) continue;
+    try { const u = toBytes(c); if (u.length === 64 && u.some(Boolean)) return join(u); } catch (_) {}
+  }
+  return null;
+}
 // Asks the wallet to confirm each transaction in turn, then waits for Xeris to say what happened.
 async function runPayment(id) {
   if (paying) return; paying = true;
@@ -216,17 +252,22 @@ async function runPayment(id) {
       if (n.skipped) continue;
       if (!n.found) {
         say(n.total > 1 ? `Confirm in your wallet: ${n.index + 1} of ${n.total}.${n.part ? { wrap: ' This one wraps the XRS so it can be traded.', swap: ' This one buys the TWAX.' }[n.part] : ''}` : 'Confirm it in your wallet.');
-        let sent = null, said = '';
-        try { sent = await w.signAndSendTransaction(Transaction.from(Uint8Array.from(atob(n.tx), (c) => c.charCodeAt(0)))); }
-        catch (e) {
-          if (isNo(e)) { await api('pay-no', { id, index: n.index }); toast('You rejected it in the wallet. Nothing moved.'); return; }
-          said = String(e?.message || e || 'No reason given').slice(0, 200);
-        }
-        const raw = sent?.signature ?? sent, signature = typeof raw === 'string' ? raw : raw ? toB58(toBytes(raw)) : '';
-        if (signature) await api('pay-sent', { id, index: n.index, signature }).catch((e) => { said = e.message; });
-        else said ||= 'The wallet answered without a signature: ' + (() => { try { return JSON.stringify(sent)?.slice(0, 120) || 'nothing'; } catch (_) { return typeof sent; } })();
-        if (said) await api('pay-said', { id, index: n.index, text: said }).catch(() => {});
-        waitText = said ? `The wallet said: "${said}" Checking Xeris to be sure nothing was sent.` : 'Sent. Waiting for Xeris to confirm.';
+        const tx = Transaction.from(Uint8Array.from(atob(n.tx), (c) => c.charCodeAt(0)));
+        if (typeof w.signTransaction === 'function') { // the wallet signs, then our server checks it and sends it
+          let raw = null, said = '';
+          try { const got = await w.signTransaction(tx); raw = signedBytes(got, tx); if (!raw) said = 'It answered in a form we don\'t know: ' + shape(got); }
+          catch (e) { if (isNo(e)) { await api('pay-no', { id, index: n.index }); toast('You rejected it in the wallet. Nothing moved.'); return; } said = String(e?.message || e || 'No reason given').slice(0, 200); }
+          if (raw) {
+            say('Signed. Sending it to Xeris.');
+            try { const c = await api('pay-send', { id, index: n.index, signed: b64(raw) }); if (!c.sent) { toast(`Xeris refused it: ${c.said}`, 'alert-circle'); return; } waitText = 'Sent. Waiting for Xeris to confirm.'; }
+            catch (e) { said = e.message; }
+          }
+          if (said) { // taking it back only works if it was never sent, and the server checks that
+            const back = await api('pay-no', { id, index: n.index, text: said }).then(() => true, () => false);
+            if (back) { toast(`Nothing was sent. ${said}`, 'alert-circle'); return; }
+            waitText = 'The answer got lost. Checking Xeris before anything else happens.';
+          }
+        } else await letWalletSend(w, tx, id, n);
       }
       if (!(await settle(id))) return;
     }
@@ -252,7 +293,7 @@ function walletCard(d) {
   ${w ? `<div class="acts">${d.linked ? '<button class="btn btn-ghost" id="woff">Disconnect</button>' : '<button class="btn btn-gold" id="won">Connect wallet</button>'}</div>` : `<p>To connect it, open the Xeris Wallet app, tap <b>Browser</b>, and go to this address:</p><div class="linkbox">${esc(location.host)}/ops</div><div class="acts"><button class="btn btn-ghost" data-copy="${esc(location.origin)}/ops">Copy address</button></div>`}
   <p class="wbusy" id="wbusy" role="status"${walletBusy ? '' : ' hidden'}>${esc(walletBusy)}</p></section>`;
 }
-const said = (p) => { const x = p.steps.findLast((s) => s.said); return x ? ` The wallet said: "${x.said}"` : ''; };
+const said = (p) => { const x = p.steps.findLast((s) => s.said); return x ? ` ${x.by || 'The wallet'} said: "${x.said}"` : ''; };
 const isReal = (d) => d.real && d.linked && can('solo') && !!findWallet();
 const DRAW = {
   overview(d) {

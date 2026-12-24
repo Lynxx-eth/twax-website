@@ -122,7 +122,7 @@ async function linkOf(ctx) {
   const [l, w] = await Promise.all([store.getObj(linkKey(ctx)), getWallets()]);
   return l && l.u === ctx.user.id && w.treasury && l.address === w.treasury ? l.address : null; // stops counting if the treasury changes
 }
-const publicPay = (p) => (!p.live ? p : { ...p, steps: p.steps.map((s) => ({ n: s.n, state: s.state, part: s.part || null, sig: s.sig || null, said: s.said || null, good: s.good ?? null })) });
+const publicPay = (p) => (!p.live ? p : { ...p, steps: p.steps.map((s) => ({ n: s.n, state: s.state, part: s.part || null, sig: s.sig || null, said: s.said || null, by: s.by || null, good: s.good ?? null })) });
 
 const KINDS = { buyback: 'buyback', burn: 'burn', give: 'giveaway' };
 const AFTER = { later: 'Decide later', hold: 'Hold it', burn: 'Burn it', give: 'Give it away' };
@@ -509,11 +509,41 @@ const POST = {
       } else if (p.kind === 'burn') a.amount = String(sim.parseUnits(p.sim.amountTwax));
       else a.parts = (await store.getObj('pay:' + p.id))[i];
       const { list, first } = pay.plan(p.kind, a), msg = txs.message(p.wallet, list, block.hash);
-      p.steps[i] = { ...p.steps[i], state: 'asked', n: list.length, first, msg: msg.toString('base64'), slot: block.slot, askedAt: Date.now(), sig: null, said: null };
+      p.steps[i] = { ...p.steps[i], state: 'asked', n: list.length, first, msg: msg.toString('base64'), slot: block.slot, askedAt: Date.now(), sig: null, said: null, until: null };
       return { tx: txs.unsigned(msg).toString('base64'), index: i, total: p.steps.length, part: p.steps[i].part || null };
     });
   },
-  // The wallet's answer. The signature is checked here, and the result is read from the chain.
+  // The wallet signed it. Check it, save it, and only then hand it to Xeris, once.
+  async 'pay-send'(ctx, b) {
+    let raw;
+    const live = (p) => { const s = p.steps[b.index]; need(s?.state === 'asked', 409, 'That step isn\'t waiting for an answer.'); return s; };
+    await payStep(ctx, b, async (p) => {
+      const s = live(p);
+      need(pay.on(), 409, 'Real payments are switched off.');
+      need(!(await getPause()), 409, 'Everything is paused.');
+      need(!s.sig, 409, 'That one was already sent.');
+      raw = Buffer.from(typeof b.signed === 'string' ? b.signed.slice(0, 4000) : '', 'base64');
+      const got = txs.readSigned(raw, Buffer.from(s.msg, 'base64'));
+      need(got, 400, 'The wallet signed something different from what we asked, so nothing was sent.');
+      need(txs.signedBy(p.wallet, got.msg, got.sig), 400, 'The wallet\'s signature doesn\'t match, so nothing was sent.');
+      if (got.newHash) { // the wallet picked a newer block, so it can go through for longer
+        const now = await net.latestBlock(); need(now, 503, 'Xeris isn\'t answering properly, so nothing was sent. Try again in a minute.');
+        s.msg = got.msg.toString('base64'); s.until = now.slot + pay.LIFE;
+      }
+      s.sig = txs.b58(got.sig); s.exact = true;
+      return {};
+    });
+    const out = await net.submit(raw);
+    if (out.state === 'refused') return { sent: false, said: out.text, ...(await payStep(ctx, b, async (p) => {
+      const s = live(p); s.said = out.text;
+      const t = await net.readTx(s.sig); if (t.tx || !t.missing) return { sent: true }; // it may be there after all, so the normal check decides
+      p.steps[b.index] = { state: 'todo', n: s.n, retry: s.retry, part: s.part, said: out.text, by: 'Xeris', was: { n: s.n, first: s.first, slot: s.slot, until: s.until, msg: s.msg } };
+      if (untouched(p)) end(ctx, p, 'cancelled', 'was refused by Xeris. Nothing moved');
+      return {};
+    }, true)) };
+    return { sent: true };
+  },
+  // For wallets that send by themselves. The signature is checked here, and the result is read from the chain.
   async 'pay-sent'(ctx, b) {
     return payStep(ctx, b, async (p) => {
       const s = p.steps[b.index]; need(s?.state === 'asked', 409, 'That step isn\'t waiting for an answer.');
@@ -532,12 +562,14 @@ const POST = {
       return {};
     }, true);
   },
-  // The owner pressed "reject" in the wallet, so nothing was signed.
+  // The owner rejected it, or the wallet couldn't sign it. Either way nothing was sent.
   async 'pay-no'(ctx, b) {
     return payStep(ctx, b, async (p) => {
       const s = p.steps[b.index]; need(s?.state === 'asked' && !s.sig, 409, 'That step can\'t be taken back. We\'ll check it on Xeris.');
       p.steps[b.index] = { state: 'todo', n: s.n, retry: s.retry, part: s.part };
-      if (untouched(p)) end(ctx, p, 'cancelled', 'was rejected in the wallet. Nothing moved');
+      const text = typeof b.text === 'string' ? b.text.replace(/[^\x20-\x7e]/g, ' ').slice(0, 200) : '';
+      if (text) { p.steps[b.index].said = text; console.log(JSON.stringify({ ops: 'wallet.said', kind: p.kind, part: s.part || null, text })); }
+      if (untouched(p)) end(ctx, p, 'cancelled', text ? 'wasn\'t signed by the wallet. Nothing moved' : 'was rejected in the wallet. Nothing moved');
       return {};
     }, true);
   },
@@ -556,14 +588,14 @@ const POST = {
       if (!v) return { state: 'waiting' };
       if (v.state === 'unknown') {
         const now = await net.latestBlock();
-        if (!now || now.slot <= s.slot + pay.LIFE) return { state: 'waiting' };
+        if (!now || now.slot <= (s.until || s.slot + pay.LIFE)) return { state: 'waiting' };
         if (s.sig && s.exact) { const t = await net.readTx(s.sig); if (t.tx || !t.missing) return { state: 'waiting' }; } // it's in a block, just not settled
         if (v.maybe) { // it may have gone through, so it is never offered again
           p.steps[i] = { state: 'unsure', n: s.n, part: s.part, sig: s.sig, said: s.said, good: [] }; p.unsure = true;
           end(ctx, p, 'stopped', 'ended because one confirmation couldn\'t be checked. Look at the wallet in the Xeris explorer before paying again');
           return { state: 'unsure' };
         }
-        p.steps[i] = { state: 'todo', n: s.n, retry: s.retry, part: s.part, said: s.said, was: { n: s.n, first: s.first, slot: s.slot, msg: s.msg } }; // too old for Xeris to accept, so it can never go through
+        p.steps[i] = { state: 'todo', n: s.n, retry: s.retry, part: s.part, said: s.said, was: { n: s.n, first: s.first, slot: s.slot, until: s.until, msg: s.msg } }; // too old for Xeris to accept, so it can never go through
         if (untouched(p)) end(ctx, p, 'cancelled', 'never reached Xeris. Nothing moved');
         return { state: 'gone' };
       }

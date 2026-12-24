@@ -11,6 +11,7 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 | Another website sending requests as you | Origin check and a header other sites can't send | |
 | A role doing more than it should | Every action checks the role on the server, with a test for each | A bad administrator. Keep them few |
 | A stolen administrator account | The dashboard holds no keys. Every payment needs a confirmation in the owner's wallet, on their phone. The spending rules, the pause and the log apply to everyone | **Administrators act alone, by the owner's choice.** Someone with both the account and the unlocked phone can spend up to the limits |
+| The wallet signs something else, or a payment is sent twice | The wallet only signs. The server checks every byte matches what it wrote (only the recent block hash may differ), saves the signature, then sends it once. A lost answer is looked up on the chain, never sent again | |
 | A different wallet connected | The wallet must sign a one-time message, and must match the treasury | |
 | Paying twice | One payment at a time. The server never repeats a step that might still go through. Each transaction counts once | If a wallet app changes the transaction and the owner approves an old request much later, check Xeris before continuing |
 | A browser faking a result | The server checks the signature itself and reads the result from the chain | The explorer is run by Xeris, so we rely on it |

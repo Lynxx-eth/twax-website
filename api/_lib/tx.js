@@ -55,4 +55,12 @@ function signedBy(address, msg, sig) {
     return !!raw && sig?.length === 64 && c.verify(null, msg, c.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), raw]), format: 'der', type: 'spki' }), sig);
   } catch (_) { return false; }
 }
-module.exports = { wrapXrs, swapXrs, burn, giveaway, message, unsigned, signedBy, unb58 };
+// Reads what the wallet signed. It must be the transaction we wrote. The only thing a wallet may
+// change is the recent block hash (bytes 68 to 100), which has no effect on who is paid or how much.
+function readSigned(raw, ours) {
+  if (raw.length !== 65 + ours.length || raw[0] !== 1) return null;
+  const msg = raw.subarray(65), plain = (m) => { const c = Buffer.from(m); c.fill(0, 68, 100); return c; };
+  return plain(msg).equals(plain(ours)) ? { msg, sig: raw.subarray(1, 65), newHash: !msg.equals(ours) } : null;
+}
+function b58(b) { let n = BigInt('0x' + (b.toString('hex') || '0')), o = ''; while (n) { o = B58[Number(n % 58n)] + o; n /= 58n; } for (const x of b) { if (x) break; o = '1' + o; } return o; }
+module.exports = { readSigned, b58, wrapXrs, swapXrs, burn, giveaway, message, unsigned, signedBy, unb58 };

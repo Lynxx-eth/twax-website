@@ -2,6 +2,7 @@
 //
 // How it stays honest:
 //  - The server writes the exact transaction. The wallet's owner confirms it on their own device.
+//  - The wallet only signs. We check it signed exactly what we wrote, save that, then send it once.
 //  - A step is finished only when the Xeris explorer says so, never because the browser said so.
 //  - A step that might still go through is never offered again. A block hash works for about 150
 //    blocks, so an unsent transaction is only given up on after that.

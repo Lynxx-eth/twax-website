@@ -178,6 +178,20 @@ async function latestBlock(forTx = false) {
   if (b && hash) b.hash = hash;
   return b && /^[0-9a-f]{64}$/i.test(b.hash) && Date.now() - Number(b.poh_timestamp) < 60000 ? { hash: b.hash, slot: Number(b.slot) } : null;
 }
+// Hands one signed transaction to Xeris, once. Only a clear "no" counts as refused. No answer, or a
+// strange one, means it may have arrived, so the chain decides.
+async function submit(raw) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000);
+  try {
+    const r = await fetch(ENV.rpc + '/submit', { method: 'POST', signal: ctl.signal, redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tx_base64: raw.toString('base64') }) });
+    const body = (await r.text()).slice(0, 2000); let j = null; try { j = JSON.parse(body); } catch (_) {}
+    const no = j?.error || (/^rejected/i.test(j?.status || '') ? j.status : null), text = String(no && typeof no === 'object' ? no?.message || JSON.stringify(no) : no || body.replace(/<[^>]*>/g, ' ')).replace(/[^\x20-\x7e]/g, ' ').replace(/ +/g, ' ').trim().slice(0, 200);
+    console.log(JSON.stringify({ ops: 'submit', status: r.status, text }));
+    if (/already|duplicate/i.test(text)) return { state: 'sent' };
+    if (no ? r.status < 500 : r.status >= 400 && r.status < 500 && ![408, 425, 429].includes(r.status)) return { state: 'refused', text: text || `Error ${r.status}` };
+    return { state: r.ok ? 'sent' : 'unsure', text };
+  } catch (e) { console.log(JSON.stringify({ ops: 'submit', status: null, text: String(e?.name || 'error') })); return { state: 'unsure' }; } finally { clearTimeout(t); }
+}
 async function readTx(sig) { const r = await read(EXPLORER, `/v2/tx/${sig}`); return { tx: r.j?.success ? r.j.data : null, missing: r.status === 404 || r.j?.error === 'Transaction not found' }; } // missing isn't proof: Xeris only keeps full details for about an hour
 async function recentFrom(address) { const r = await read(EXPLORER, `/v2/account/${address}/transactions?page=1&page_size=50`); return Array.isArray(r.j?.data) ? Object.assign(r.j.data.filter((t) => t.from === address), { full: r.j.data.length >= 50 ? Math.min(...r.j.data.map((t) => Number(t.block_slot))) : 0 }) : null; }
 
@@ -203,4 +217,4 @@ async function twaxValidator(chain, address, first) {
   const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : running ? 'Node running, not registered' : 'Not registered') : 'Unknown';
   return { address, headline, steps };
 }
-module.exports = { latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
+module.exports = { submit, latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };

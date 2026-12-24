@@ -6,7 +6,7 @@ import { routes, answer, PRODUCERS } from './fixtures.mjs';
 const B = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz', X = 10n ** 9n, TWAX = 'lp_twax-0mjttf5aik', POOL = TWAX + '_xrs_pool';
 const b58 = (b) => { let n = BigInt('0x' + b.toString('hex')), o = ''; while (n) { o = B[Number(n % 58n)] + o; n /= 58n; } for (const x of b) { if (x) break; o = '1' + o; } return o; };
 const wallets = [0, 1].map(() => { const k = crypto.generateKeyPairSync('ed25519'); return { a: b58(k.publicKey.export({ format: 'der', type: 'spki' }).subarray(-32)), sign: (m) => crypto.sign(null, m, k.privateKey) }; });
-const me = wallets[0]; let xrs = 20000n * X, twax = 9000000n * X, wrapped = 0n, slot = 780337; const txs = new Map();
+const me = wallets[0]; let mode = '', xrs = 20000n * X, twax = 9000000n * X, wrapped = 0n, slot = 780337; const txs = new Map();
 // reads one Xeris instruction and applies it to the pretend balances
 function run(d) {
   let o = 4; const u64 = () => { const v = d.readBigUInt64LE(o); o += 8; return v; }, str = () => { const n = Number(u64()), s = d.subarray(o, o + n); o += n; return s; };
@@ -20,8 +20,7 @@ function run(d) {
 }
 function send(raw) {
   const m = raw.subarray(65); let o = 4 + 64 + 32; const len = () => { let n = 0, s = 0, b; do { b = m[o++]; n |= (b & 127) << s; s += 7; } while (b & 128); return n; };
-  const out = []; const count = len(); if (count > 1 && !process.env.WALLET_TAKES_MANY) throw new Error('This wallet handles one instruction at a time');
-  for (let n = count; n; n--) { o++; const accounts = len(); o += accounts; const l = len(); out.push(run(m.subarray(o, o + l))); o += l; }
+  const out = []; for (let n = len(); n; n--) { o++; const accounts = len(); o += accounts; const l = len(); out.push(run(m.subarray(o, o + l))); o += l; }
   xrs -= X / 1000n; const signature = b58(me.sign(m));
   txs.set(signature, { signature, from: me.a, block_slot: ++slot, status: 'included', born: Date.now(), ...out[0], instructions: out.map((_, index) => ({ index, status: 'confirmed' })) });
   return signature;
@@ -34,7 +33,8 @@ http.createServer(async (q, s) => {
   if (q.method === 'POST' && b.includes('getLatestBlockhash')) r = { jsonrpc: '2.0', id: 1, result: { value: { blockhash: b58(Buffer.from(String(slot).padStart(64, '0'), 'hex')) } } };
   else if (q.url === '/wallet/address') r = { address: wallets[Number(b)].a };
   else if (q.url === '/wallet/sign') { const x = JSON.parse(b); r = { sig: wallets[x.w].sign(Buffer.from(x.m, 'base64')).toString('base64') }; }
-  else if (q.url === '/wallet/send') r = { sig: send(Buffer.from(b, 'base64')) };
+  else if (q.url === '/wallet/mode') { mode = b; r = {}; }
+  else if (q.url === '/submit') { if (mode === 'refuse') r = { error: 'Blockhash not found' }; else { send(Buffer.from(JSON.parse(b).tx_base64, 'base64')); if (mode === 'lose') { s.writeHead(502); return s.end('bad gateway'); } r = { status: 'accepted' }; } }
   else if (q.url.startsWith('/token/accounts/')) r = { address: q.url.slice(16), native_xrs: xrs, token_accounts: [{ token_id: TWAX, balance: twax }, { token_id: 'xrs_native', balance: wrapped }] };
   else if (q.url.startsWith('/v2/tx/')) { const t = txs.get(q.url.slice(7)); if (t) r = { success: true, data: t }; }
   else if (q.url.startsWith(`/v2/account/${me.a}/transactions`)) r = { success: true, data: [...txs.values()].reverse() };
