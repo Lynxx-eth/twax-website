@@ -6,7 +6,7 @@ import { mountMarket, subscribe, TOKEN_ID, MAX_SUPPLY, SNAPSHOT } from '../marke
 
 const $ = (s, r = document) => r.querySelector(s);
 const DEX = 'https://dex.xerisweb.com/?network=mainnet';
-const LINKS = { bridge: DEX + '#bridge', swap: DEX + '#swap', launchpad: 'https://launchpad.xerisweb.com/coin/twax-0mjttf5aik', explorer: 'https://explorer.xerisweb.com/?network=mainnet', xeris: 'https://xerisweb.com' };
+const LINKS = { bridge: DEX + '#bridge', swap: DEX + '#swap', twax: DEX + '&coin=twax-0mjttf5aik#swap', launchpad: 'https://launchpad.xerisweb.com/coin/twax-0mjttf5aik', explorer: 'https://explorer.xerisweb.com/?network=mainnet', xeris: 'https://xerisweb.com' };
 const FAKE_ID = 'lp_twax-15xqcbru2s';
 const SNAP_MINTED = SNAPSHOT.supply / MAX_SUPPLY;
 const CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -48,7 +48,7 @@ document.addEventListener('click', async (e) => {
 const HELP = [
   ['My wallet says I can\'t pay the network fee', 'Fees on Xeris are paid in native XRS. Wrapped XRS and xUSDC can\'t pay them. Swap a little xUSDC for XRS, or keep about 0.01 XRS spare.'],
   ['My bridge or swap still says pending', 'Check <b>Activity</b> on the Xeris DEX before you try again. Paying twice won\'t make the first one faster.'],
-  ['I can\'t find TWAX in the DEX swap list', 'Buy on TWAX\'s own page on the Xeris Launchpad, launchpad.xerisweb.com/coin/twax-0mjttf5aik. The DEX only lists a launchpad coin once its pool is open.'],
+  ['I can\'t find TWAX in the DEX swap list', 'Buy on TWAX\'s own page on the Xeris Launchpad, launchpad.xerisweb.com/coin/twax-0mjttf5aik. On the DEX, look under <b>Trade coins</b> and match the full token ID, because another coin uses the same name.'],
   ['I see two coins called TWAX', 'Only ' + TOKEN_ID + ' is this project. The other, ' + FAKE_ID + ', copies the symbol.'],
   ['The swap fails unless I raise the slippage a lot', 'There isn\'t enough liquidity for that size right now. Lower the amount instead of raising the limit.'],
   ['TWAX isn\'t showing in my wallet', 'Search your Xeris address on the Xeris Explorer. If the swap went through, the TWAX is there even if the wallet hasn\'t refreshed.'],
@@ -103,7 +103,7 @@ const VIEWS = [
     <h3>Buy TWAX with XRS</h3>
     <div class="idbox"><code>${TOKEN_ID}</code><button type="button" data-copy="${TOKEN_ID}">${icon('clipboard-check')}Copy</button></div>
     <ul class="g-list">
-      <li>Open TWAX's own page on the <b>Xeris Launchpad</b>. New TWAX is minted there for each buy, so that's where to buy right now.</li>
+      <li>Open TWAX's own page on the <b>Xeris Launchpad</b>. All TWAX is already minted, so your buy comes from the TWAX/XRS pool.</li>
       <li>Check the page says <b>Together We Are ※eris</b> and <b>${TOKEN_ID}</b>, and the address bar says <b>launchpad.xerisweb.com</b>.</li>
       <li>Connect your Xeris wallet and enter how much XRS to spend.</li>
       <li>Check the TWAX you'll get, the fees and the price impact before you approve. Keep any slippage limit low.</li>
@@ -118,7 +118,7 @@ const VIEWS = [
     </div>
     ${ext(LINKS.launchpad, 'Buy TWAX on the Xeris Launchpad')}
     <div class="g-nav"><button class="btn btn-ghost" data-go="2" type="button">${icon('arrow-left')}Back</button><button class="btn btn-ghost" data-go="4" type="button">I bought TWAX${icon('arrow-right')}</button></div>
-    <p class="g-tip">If TWAX shows a quote in the <b>Launchpad coins</b> tab of the <a href="${LINKS.swap}" target="_blank" rel="noopener noreferrer">Xeris DEX swap</a>, you can buy it there too. Check the same token ID.</p>`,
+    <p class="g-tip">You can also buy it from the same pool on the <a href="${LINKS.twax}" target="_blank" rel="noopener noreferrer">Xeris DEX</a>. Check the same token ID there.</p>`,
   () => `
     <div class="done">${SUCC}<h3>Check it arrived</h3></div>
     <ul class="g-list">

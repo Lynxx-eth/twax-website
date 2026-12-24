@@ -20,7 +20,7 @@ form.addEventListener('submit', (e) => {
 const FAQ = [
   ['What is TWAX?', 'Together We Are Xeris: a community coin on Xeris Mainnet Beta with a hard cap of 1,000,000,000. It trades against XRS. The token ID is lp_twax-0mjttf5aik.'],
   ['Is TWAX made by Xeris?', 'No. TWAX is a community coin that launched on the Xeris Launchpad. Xeris runs the chain and the apps you buy through, but it does not run or endorse TWAX.'],
-  ['How many TWAX will exist?', 'At most 1,000,000,000, enforced on-chain. New TWAX is minted only by the Xeris Launchpad when someone buys, and never past the cap.'],
+  ['How many TWAX will exist?', '1,000,000,000, and no more. All of it has been minted, and the cap is enforced on-chain.'],
   ['Is there a presale or a wallet cap?', 'No. There is no presale, private sale or reserved allocation, and there never will be. There is also no per-wallet cap: the Version 2.0 plan for one was retired when TWAX launched on the launchpad.'],
   ['How do I buy TWAX?', 'With XRS, on TWAX\'s own page on the Xeris Launchpad: launchpad.xerisweb.com/coin/twax-0mjttf5aik. To get XRS, use the official Xeris DEX at dex.xerisweb.com. The Buy page walks you through every step.'],
   ['Which TWAX is the real one?', 'The real TWAX has the token ID lp_twax-0mjttf5aik and the name “Together We Are ※eris”. Another token on Xeris also uses the symbol TWAX (lp_twax-15xqcbru2s). It is not this project. Always match the full ID.'],

@@ -25,7 +25,7 @@ toc.addEventListener('click', (e) => {
 /* summary flipbook with page curl */
 const PAGES = [
   ['Status', '<span class="big">Live</span><p>TWAX trades on Xeris Mainnet Beta. Staking, rewards, burns and voting are planned, and marked that way.</p>', '#status'],
-  ['Supply', '<span class="big">1,000,000,000</span><p>The maximum, enforced on-chain. Only the Xeris Launchpad can mint, and only when someone buys.</p>', '#s2'],
+  ['Supply', '<span class="big">1,000,000,000</span><p>The maximum, enforced on-chain. All of it has been minted by the Xeris Launchpad.</p>', '#s2'],
   ['Buying', '<span class="big">TWAX/XRS</span><p>Buy with XRS on official Xeris apps. Match the token ID lp_twax-0mjttf5aik before you swap.</p>', '#s3'],
   ['Staking baskets', '<span class="big">50/50</span><p>Planned: every reward stream splits in half between buyback-and-burn and rewards or basket funding.</p>', '#s5'],
   ['Halving', '<span class="big">6 months</span><p>Planned: the reward rate halves every six months once a funded program starts. Burns speed up after month 36.</p>', '#s6'],
