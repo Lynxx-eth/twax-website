@@ -52,6 +52,17 @@ function sameSite(req) {
 }
 const ipOf = (req) => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
 
+// A first, very cheap limit kept in memory. Strangers who flood the page are turned away before they
+// can use up the storage plan. The real limits, shared by every server, are in the storage.
+const ANON = process.env.VERCEL ? 40 : Number(process.env.OPS_TEST_ANON) || Infinity, hits = new Map();
+function calm(ip) {
+  const now = Date.now(), h = hits.get(ip);
+  if (h && now - h.at < 60000) { h.n++; need(h.n <= ANON, 429, 'Too many requests. Wait a minute.'); return; }
+  if (hits.size > 5000) hits.clear();
+  hits.set(ip, { at: now, n: 1 });
+}
+let claimed = false; // once set up, it stays set up
+
 /* ---- activity log: saved together with the change it describes ---- */
 const entry = (ctx, act, detail) => JSON.stringify({ id: ctx.rid, at: Date.now(), who: ctx.user?.id || ctx.who || 'system', role: ctx.user?.role || null, act, detail });
 // these also go to the team's Telegram chat, if one is set up
@@ -220,7 +231,7 @@ const GET = {
     if (!store.ready()) missing.push('storage');
     if (!auth.secretOk()) missing.push('OPS_SECRET');
     if (missing.length) return { ready: false, missing };
-    const claimed = !!(await store.run('GET', 'claimed'));
+    claimed ||= !!(await store.run('GET', 'claimed'));
     return { ready: true, needsSetup: !claimed, setupCode: claimed ? undefined : auth.setupOk(), user: ctx.user ? auth.publicUser(ctx.user) : null, env: process.env.VERCEL_ENV || 'local' };
   },
   async overview() {
@@ -301,8 +312,10 @@ const OPEN_POST = {
   },
   async login(ctx, b, res) {
     const id = auth.cleanName(b.username).slice(0, 64);
-    const okIp = await store.underLimit('login:ip:' + ctx.ip, 20, 900), okPair = await store.underLimit(`login:${id}:${ctx.ip}`, 8, 900), okUser = await store.underLimit('login:u:' + id, 40, 900);
-    need(okIp && okPair && okUser, 429, 'Too many tries. Wait 15 minutes, then try again.');
+    const known = auth.knownDevice(ctx.req, id), wait = 'Too many tries. Wait 15 minutes, then try again.';
+    need(await store.underLimit('login:ip:' + ctx.ip, 20, 900), 429, wait);
+    need(await store.underLimit(`login:${id}:${ctx.ip}`, 8, 900), 429, wait);
+    need(await store.underLimit(known ? 'login:d:' + known : 'login:u:' + id, known ? 15 : 40, 900), 429, wait);
     const user = auth.NAME.test(id) ? await auth.getUser(id) : null;
     const pass = await auth.checkPassword(typeof b.password === 'string' ? b.password.slice(0, 200) : '', user?.hash); // takes the same time for unknown names
     const good = pass && (await auth.useCode(user, b.code));
@@ -323,12 +336,14 @@ const OPEN_POST = {
 const changeUser = async (ctx, id, act, detail, fn) => {
   const r = await store.withLock('users', async () => {
     const all = await store.hashAll('users');
-    const u = all[id];
+    const u = Object.hasOwn(all, id) ? all[id] : null;
     need(u, 404, 'That person isn\'t on the team.');
     const next = fn(u);
     const admins = Object.values({ ...all, [id]: next }).filter((x) => x?.role === 'admin').length;
     need(admins >= 1, 409, 'Keep at least one administrator.');
-    await store.tx([next ? ['HSET', 'users', id, JSON.stringify({ ...next, ver: u.ver + 1 })] : ['HDEL', 'users', id], ...logCmds(ctx, act, detail)]);
+    // someone who is removed or stops being an administrator can't leave a way back in
+    const theirs = next?.role === 'admin' ? [] : Object.values(await store.hashAll('invites')).filter((i) => i?.by === id).map((i) => ['HDEL', 'invites', i.id]);
+    await store.tx([next ? ['HSET', 'users', id, JSON.stringify({ ...next, ver: u.ver + 1 })] : ['HDEL', 'users', id], ...theirs, ...logCmds(ctx, act, detail)]);
     return true;
   });
   need(r, 409, 'Someone else is changing the team. Try again.');
@@ -337,6 +352,17 @@ const changeUser = async (ctx, id, act, detail, fn) => {
 const POST = {
   async logout(ctx, b, res) { await auth.endSession(ctx.req, res); await log(ctx, 'signout', 'Signed out.'); return {}; },
   async 'logout-all'(ctx, b, res) { await changeUser(ctx, ctx.user.id, 'signout.all', 'Signed out on every device.', (u) => u); await auth.endSession(ctx.req, res); return {}; },
+  async password(ctx, b, res) {
+    need(await store.underLimit('pw:' + ctx.user.id, 6, 900), 429, 'Too many tries. Wait 15 minutes.');
+    if (!(await auth.checkPassword(typeof b.current === 'string' ? b.current.slice(0, 200) : '', ctx.user.hash))) { await log(ctx, 'password.wrong', 'Tried to change their password, but the current one was wrong.'); throw new Refuse(400, 'That isn\'t your current password.', { field: 'current' }); }
+    const bad = auth.passwordProblem(b.password, ctx.user.id) || (b.password === b.current ? 'Pick a password you haven\'t used here.' : null);
+    if (bad) throw new Refuse(400, bad, { field: 'password' });
+    await freshCode(ctx, b.code);
+    const hash = await auth.hashPassword(b.password);
+    await changeUser(ctx, ctx.user.id, 'team.password', 'Changed their password. Every other device was signed out.', (u) => ({ ...u, hash }));
+    await auth.startSession(res, await auth.getUser(ctx.user.id));
+    return {};
+  },
   async simulate(ctx, b) { return { sim: await runSim(b) }; },
   async propose(ctx, b) {
     allow(ctx, 'propose');
@@ -469,7 +495,7 @@ const POST = {
       if (s.kind === 'give') {
         const g = pay.groups(wallet, more.parts.map((x) => ({ to: x.to, amount: String(x.amount) })), Number(s.batch));
         steps = g.map((x) => ({ state: 'todo', n: x.length }));
-        cmds.push(['SET', 'pay:' + id, JSON.stringify(g)]);
+        cmds.push(['SET', 'pay:' + id, JSON.stringify(g), 'EX', 90 * 86400]);
       }
       const p = { id, key: b.key, at: now, by: ctx.user.id, kind: s.kind, status: 'paying', live: true, note: '', sim: s, wallet, steps, decidedBy: ctx.user.id, decidedAt: now };
       await store.tx([['HSET', 'proposals', id, JSON.stringify(p)], ...cmds, ...logCmds(ctx, `${s.kind}.started`, `REAL ${KINDS[s.kind]} ${id} started: ${gist(s)}. Waiting for the wallet.`)]);
@@ -541,6 +567,8 @@ const POST = {
       if (untouched(p)) end(ctx, p, 'cancelled', 'was refused by Xeris. Nothing moved');
       return {};
     }, true)) };
+    // Xeris took it, so from here only the chain can say it didn't happen
+    if (out.state === 'sent') await payStep(ctx, b, async (p) => { live(p).accepted = true; return {}; }, true).catch(() => {});
     return { sent: true };
   },
   // For wallets that send by themselves. The signature is checked here, and the result is read from the chain.
@@ -590,8 +618,9 @@ const POST = {
         const now = await net.latestBlock();
         if (!now || now.slot <= (s.until || s.slot + pay.LIFE)) return { state: 'waiting' };
         if (s.sig && s.exact) { const t = await net.readTx(s.sig); if (t.tx || !t.missing) return { state: 'waiting' }; } // it's in a block, just not settled
-        if (v.maybe) { // it may have gone through, so it is never offered again
+        if (v.maybe || s.accepted) { // it may have gone through, so it is never offered again
           p.steps[i] = { state: 'unsure', n: s.n, part: s.part, sig: s.sig, said: s.said, good: [] }; p.unsure = true;
+          if (p.kind === 'give' && p.steps.some((x) => x.state === 'todo')) return { state: 'unsure' }; // the other holders can still be paid
           end(ctx, p, 'stopped', 'ended because one confirmation couldn\'t be checked. Look at the wallet in the Xeris explorer before paying again');
           return { state: 'unsure' };
         }
@@ -604,7 +633,7 @@ const POST = {
       if (v.state !== 'done') {
         if (p.kind === 'give') { // only the holders who weren't paid are offered again, once
           const lists = await store.getObj('pay:' + p.id), left = lists[i].filter((_, k) => !v.good.includes(k));
-          if (!s.retry && left.length) { p.steps.push({ state: 'todo', n: left.length, retry: true }); lists.push(left); ctx.extra = [['SET', 'pay:' + p.id, JSON.stringify(lists)]]; }
+          if (!s.retry && left.length) { p.steps.push({ state: 'todo', n: left.length, retry: true }); lists.push(left); ctx.extra = [['SET', 'pay:' + p.id, JSON.stringify(lists), 'EX', 90 * 86400]]; }
         } else end(ctx, p, 'failed', p.kind === 'buyback' && p.steps.some((x) => x.good?.length) ? 'didn\'t finish: the swap failed after the XRS was wrapped. The XRS is still in the wallet and the next buyback uses it first' : 'failed on Xeris. Only the network fee was spent');
       }
       if (p.status === 'paying' && !p.steps.some((x) => ['todo', 'asked'].includes(x.state))) {
@@ -677,14 +706,18 @@ const POST = {
 };
 
 module.exports = async (req, res) => {
-  const ctx = { req, rid: randomUUID(), ip: ipOf(req), url: new URL(req.url, 'http://x'), user: null };
+  const ctx = { req, rid: randomUUID(), ip: ipOf(req), user: null };
+  let act = '';
   res.setHeader('X-Request-Id', ctx.rid);
-  const act = ctx.url.searchParams.get('do') || '';
   try {
+    ctx.url = URL.canParse(req.url, 'http://x') ? new URL(req.url, 'http://x') : new URL('http://x/');
+    act = ctx.url.searchParams.get('do') || '';
+    if (!auth.hasCookie(req)) calm(ctx.ip);
     if (req.method === 'GET') {
       need(Object.hasOwn(GET, act), 404, 'No such page.');
       const live = store.ready() && auth.secretOk();
       if (live) ctx.user = await auth.currentUser(req, ctx.url.searchParams.get('auto') !== '1'); // automatic refreshes don't count as activity
+      if (live && !ctx.user && auth.hasCookie(req)) calm(ctx.ip); // a made-up session counts too
       if (act !== 'session') { need(live, 503, 'The dashboard isn\'t set up yet.'); need(ctx.user, 401, 'Sign in to continue.'); need(await store.underLimit('get:' + ctx.user.id, 240, 60), 429, 'Too many requests. Wait a minute.'); }
       return reply(res, 200, { ok: true, ...(await GET[act](ctx)), ...(ctx.user ? { build: BUILD } : {}) });
     }
@@ -695,6 +728,7 @@ module.exports = async (req, res) => {
     const b = await body(req);
     if (Object.hasOwn(OPEN_POST, act)) { const r = await OPEN_POST[act](ctx, b, res); await tell(ctx); return reply(res, 200, { ok: true, ...r }); }
     ctx.user = await auth.currentUser(req);
+    if (!ctx.user) calm(ctx.ip);
     need(ctx.user, 401, 'Sign in to continue.');
     need(await store.underLimit('post:' + ctx.user.id, 60, 60), 429, 'Too many requests. Wait a minute.');
     const r = await POST[act](ctx, b, res);
@@ -707,10 +741,22 @@ module.exports = async (req, res) => {
   }
 };
 
+// Once a day, clears out old practice runs and expired invites, so the dashboard stays fast. The
+// activity log keeps what happened. Real payments are kept much longer, and open ones always.
+async function tidy() {
+  if (!(await store.run('SET', 'tidied', '1', 'NX', 'EX', 86000))) return;
+  const now = Date.now(), gone = Object.values(await store.hashAll('invites')).filter((i) => i && i.exp < now).map((i) => ['HDEL', 'invites', i.id]);
+  await store.withLock('proposals', async () => {
+    const old = (await proposals()).filter((p, i) => i >= 300 && p.status !== 'paying' && now - p.at > (p.live ? 365 : 8) * DAY).slice(-300);
+    for (const p of old) gone.push(['HDEL', 'proposals', p.id], ...(p.live ? [['DEL', 'pay:' + p.id]] : []));
+    if (gone.length) await store.tx(gone);
+  });
+}
 // The scheduled check, used by api/watch.js.
 module.exports.check = async () => {
   if (!store.ready() || !auth.secretOk()) return null;
   await store.run('SET', 'tick', String(Date.now()));
   const m = await monitor();
+  await tidy().catch((e) => console.error(JSON.stringify({ ops: 'tidy.failed', kind: e.name })));
   return { state: m.state.state, alerts: m.alerts.length };
 };

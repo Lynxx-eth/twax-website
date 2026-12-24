@@ -25,7 +25,7 @@
 | Item | What's missing |
 | --- | --- |
 | Alerts on your phone | Your Telegram bot's token and chat ID in Vercel |
-| Real buybacks, burns and giveaways | Built on the preview: Connect wallet, one tap, confirm in the wallet, result read from the chain. **Switched off.** Tested with a pretend wallet only. Still needed: a try with the real Xeris Wallet app, an independent security check, then tiny real payments |
+| Real buybacks, burns and giveaways | Connect wallet, one tap, confirm in the wallet, result read from the chain. **Switched off on the live site.** On 24 December a real 2 XRS buyback and a real 100 TWAX giveaway worked on the preview, with the Xeris Wallet on iPhone. Burning is refused by the wallet itself. Still needed: an independent security check, then the owner's yes |
 
 ## Waiting for the owner
 
@@ -41,6 +41,8 @@
 3. The producer list with TWAX in it, and the stake
 4. Server size, and what "52 GB" meant
 5. 1,010 testnet XRS to practise
+6. The Xeris Wallet to allow burning TWAX from a website. Today it refuses every burn
+7. A way to pay many holders without confirming each one
 
 ## Left out by the specification
 

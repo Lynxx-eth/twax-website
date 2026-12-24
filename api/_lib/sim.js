@@ -112,6 +112,7 @@ function simulate({ amountXrs, slippagePct, pool, official, policy, history = []
   };
 }
 
+const MOST = 200; // holders in one giveaway
 const verdictOf = (checks) => (checks.some((k) => k.state === 'fail') ? 'blocked' : checks.some((k) => k.state === 'unknown') ? 'incomplete' : 'clear');
 const T = (v) => `${Number(fmt(v)).toLocaleString('en-US', { maximumFractionDigits: 0 })} TWAX`;
 // checks shared by burning and giving away
@@ -146,6 +147,7 @@ function giveaway({ amountTwax, mode, minHold, batch, holders, exclude = [], now
   const total = list.reduce((s, h) => s + h.balance, 0n), n = BigInt(list.length);
   const out = list.map((h) => ({ address: h.address, amount: mode === 'equal' ? amount / n : (amount * h.balance) / total })).filter((h) => h.amount > 0n);
   if (!out.length) return { error: 'That amount is too small to split between everyone.' };
+  if (out.length > MOST) return { error: `That's ${out.length.toLocaleString('en-US')} holders, and the wallet has to confirm each one. Raise the smallest holding to get to ${MOST} or fewer.` };
   const sent = out.reduce((s, h) => s + h.amount, 0n);
   const sorted = [...out].sort((a, b) => (b.amount > a.amount ? 1 : b.amount < a.amount ? -1 : a.address < b.address ? -1 : 1));
   const parts = sorted.map((h) => ({ to: h.address, amount: h.amount }));

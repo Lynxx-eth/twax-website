@@ -37,7 +37,7 @@ class Client {
     const h = { 'x-real-ip': this.ip, ...(this.cookie ? { cookie: this.cookie } : {}), ...(method === 'POST' ? { 'content-type': 'application/json', 'x-twax-ops': '1', origin: base } : {}), ...headers };
     for (const k of Object.keys(h)) if (h[k] === null) delete h[k];
     const r = await fetch(`${base}/api/ops?do=${act}`, { method, headers: h, body: method === 'POST' ? (typeof body === 'string' ? body : JSON.stringify(body || {})) : undefined });
-    const sc = r.headers.get('set-cookie'); if (sc) { this.lastSet = r.headers.getSetCookie(); this.cookie = this.lastSet.at(-1).split(';')[0]; }
+    const sc = r.headers.get('set-cookie'); if (sc) { this.lastSet = r.headers.getSetCookie(); this.jar ||= {}; for (const c of this.lastSet) { const [kv] = c.split(';'), i = kv.indexOf('='); this.jar[kv.slice(0, i)] = kv.slice(i + 1); } this.cookie = Object.entries(this.jar).filter(([, v]) => v).map(([k, v]) => `${k}=${v}`).join('; '); }
     return { status: r.status, h: r.headers, ...(await r.json()) };
   }
   get(a) { return this.req('GET', a); }
@@ -71,8 +71,8 @@ test('setup makes one administrator, once', async () => {
   assert.equal((await c.post('setup-finish', { ticket: s.ticket, username: 'boss', password: 'correct horse battery 9', code: '12' })).field, 'code');
   const r = await c.post('setup-finish', { ticket: s.ticket, username: 'Boss', password: 'correct horse battery 9', code: code(people.boss) });
   assert.equal(r.user.role, 'admin');
-  const set = c.lastSet.at(-1);
-  for (const f of ['__Host-', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) assert.ok(set.includes(f), f);
+  assert.equal(c.lastSet.length, 2);
+  for (const set of c.lastSet) for (const f of ['__Host-', 'HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/']) assert.ok(set.includes(f), f);
   assert.equal((await new Client().post('setup-start', { setupCode: SETUP })).status, 409);
   assert.equal((await new Client().post('setup-finish', { ticket: s.ticket, username: 'eve', password: 'correct horse battery 9', code: code(people.boss) })).status, 409);
 });
@@ -347,7 +347,7 @@ test('the activity log has the actions and no secrets', async () => {
   assert.ok(!JSON.stringify(await people.boss.c.get('team')).match(/hash|totp/));
 });
 test('automatic refreshes don\'t keep someone signed in', async () => {
-  const c = people.boss.c, k = [...store._mem.keys()].find((x) => x.endsWith(':sess:' + auth.sha(c.cookie.split('=')[1])));
+  const c = people.boss.c, k = [...store._mem.keys()].find((x) => x.endsWith(':sess:' + auth.sha(c.jar['__Host-twax_ops'])));
   const s = JSON.parse(store._mem.get(k).v), old = JSON.stringify({ ...s, seen: Date.now() - 120000 }), exp = Date.now() + 5000;
   store._mem.set(k, { v: old, exp }); await c.req('GET', 'overview&auto=1'); assert.equal(store._mem.get(k).exp, exp);
   await c.get('overview'); assert.ok(store._mem.get(k).exp > exp);
@@ -477,7 +477,7 @@ test('the wallet signs and we send: only our own transaction, once, and a clear 
   reply = [200, '{"status":"accepted"}'];
   // a wallet may use a newer block hash, and nothing else. The waiting time then starts from now.
   s = await start(103); slot += 60; chain(); const fresh = Buffer.from(signTx(s.n.tx).m); Buffer.from(String(slot).padStart(64, '0'), 'hex').copy(fresh, 68); r = await send(s.id, signed(fresh)); assert.equal(r.sent, true, r.error);
-  slot += 150; chain(); assert.equal((await P('pay-check', { id: s.id })).state, 'waiting'); slot += 30; chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'cancelled');
+  slot += 150; chain(); assert.equal((await P('pay-check', { id: s.id })).state, 'waiting'); slot += 30; chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'stopped');
   // the wallet couldn't sign: ends straight away, with its reason kept
   s = await start(104); await P('pay-no', { id: s.id, index: 0, text: 'Unsupported' }); const p = await row(s.id); assert.equal(p.status, 'cancelled'); assert.equal(p.steps[0].said, 'Unsupported');
   s = await start(105); await P('pause', {}); assert.equal((await send(s.id, signed(signTx(s.n.tx).m))).status, 409); await P('resume', { code: code(people.boss) });
@@ -559,3 +559,57 @@ test('nonsense sent to every action is refused cleanly, never a crash', async ()
   delete process.env.OPS_REAL_PAYMENTS;
 });
 test('the wallet library is the exact file published by its makers', () => assert.equal(crypto.createHash('sha256').update(require('node:fs').readFileSync('site/assets/vendor/solana-web3-1.98.4.min.js')).digest('hex'), '09cdbea951b2ed0e11bcbe3aeb1ee9f035f9fb51ed212aca645475ae82688cc3'));
+
+/* ---- added in the security check before launch ---- */
+const PW = 'correct horse battery 9';
+test('strangers guessing a username can\'t lock its owner out', async () => {
+  forget(); await join(people.boss.c, 'viewer', 'lena'); const mine = people.lena.c; await mine.post('logout', {}); forget();
+  store._mem.set('twax:local:rl:login:u:lena', { v: '40', exp: Date.now() + 9e5 }); // 40 wrong tries from all over
+  const k = auth.totp(people.lena.secret, Math.floor(Date.now() / 30000));
+  assert.equal((await new Client('5.5.5.5').post('login', { username: 'lena', password: PW, code: k })).status, 429, 'an unknown device waits');
+  assert.equal((await mine.post('login', { username: 'lena', password: PW, code: k })).status, 200, 'her own phone still gets in');
+  const thief = new Client('6.6.6.6'); thief.cookie = mine.cookie.split('; ').find((c) => c.includes('twax_dev')); forget();
+  assert.equal((await thief.get('overview')).status, 401, 'that cookie alone opens nothing');
+  assert.equal((await thief.post('login', { username: 'boss', password: PW, code: '000000' })).status, 401);
+});
+test('changing a password needs the old one and a code, and signs out other devices', async () => {
+  forget(); const c = people.lena.c, other = new Client(); await other.post('login', { username: 'lena', password: PW, code: code(people.lena) });
+  assert.equal((await other.get('overview')).status, 200);
+  assert.equal((await c.post('password', { current: 'wrong', password: 'a new long password 1', code: code(people.lena) })).field, 'current');
+  assert.equal((await c.post('password', { current: PW, password: 'short', code: code(people.lena) })).field, 'password');
+  assert.equal((await c.post('password', { current: PW, password: 'a new long password 1', code: '000000' })).status, 400);
+  assert.equal((await c.post('password', { current: PW, password: 'a new long password 1', code: code(people.lena) })).status, 200);
+  assert.equal((await c.get('overview')).status, 200, 'still signed in here'); assert.equal((await other.get('overview')).status, 401);
+  assert.equal((await new Client().post('login', { username: 'lena', password: PW, code: code(people.lena) })).status, 401);
+  assert.equal((await new Client().post('login', { username: 'lena', password: 'a new long password 1', code: code(people.lena) })).status, 200);
+});
+test('a removed administrator leaves no way back in', async () => {
+  forget(); const bad = await join(people.boss.c, 'admin', 'mallory');
+  const { token } = await bad.post('invite', { role: 'admin', code: code(people.mallory) }); assert.ok(token);
+  assert.equal((await people.boss.c.post('remove', { id: 'mallory', code: code(people.boss) })).status, 200);
+  assert.equal((await bad.get('overview')).status, 401); assert.equal((await new Client().post('invite-start', { token })).status, 400, 'their invite died with them');
+  for (const id of ['__proto__', 'constructor']) assert.equal((await people.boss.c.post('role', { id, role: 'admin', code: code(people.boss) })).status, 404);
+});
+test('broken addresses never crash it', async () => {
+  for (const url of ['//', '/api/ops?do=%', '/\\', '']) { const r = await new Promise((ok) => ops({ method: 'GET', url, headers: {} }, { setHeader() {}, end(b) { ok({ c: this.statusCode, b }); } })); assert.equal(r.c, 404, url); }
+});
+test('Xeris took a payment but it can\'t be found: never offered again', async () => {
+  process.env.OPS_REAL_PAYMENTS = 'on'; wipe(); rows.clear(); chain(); reply = [200, '{"status":"ok"}'];
+  if (await store.getObj('pause')) await P('resume', { code: code(people.boss) });
+  const a = await P('wallet-ask', { address: W.address }); await P('wallet-prove', { signature: W.sign(Buffer.from(a.message)).toString('base64'), code: code(people.boss) });
+  const s = await P('pay-start', { kind: 'burn', amountTwax: '77', key: key() }), n = await P('pay-next', { id: s.id }); assert.ok(n.tx, `${s.error} ${n.error}`); const m = signTx(n.tx).m;
+  assert.equal((await P('pay-send', { id: s.id, index: 0, signed: Buffer.concat([Buffer.from([1]), W.sign(m), m]).toString('base64') })).sent, true);
+  slot += 400; chain(); assert.equal((await P('pay-check', { id: s.id })).payment, 'stopped'); assert.equal((await row(s.id)).unsure, true); delete process.env.OPS_REAL_PAYMENTS;
+});
+test('old practice runs are cleared, real and open payments are kept', async () => {
+  const old = Date.now() - 30 * 864e5, put = (id, x) => store.run('HSET', 'proposals', id, JSON.stringify({ id, at: old, by: 'boss', kind: 'burn', status: 'approved', sim: { amountTwax: '1' }, ...x }));
+  for (let i = 0; i < 320; i++) await put('new' + i, { at: Date.now() - i });
+  await put('oldpractice', {}); await put('oldreal', { live: true, status: 'paid', steps: [] }); await put('oldopen', { live: true, status: 'paying', steps: [] });
+  await store.run('HSET', 'invites', 'dead', JSON.stringify({ id: 'dead', role: 'admin', by: 'boss', exp: 1 })); await store.run('DEL', 'tidied');
+  await ops.check(); const all = await store.hashAll('proposals'), inv = await store.hashAll('invites');
+  assert.ok(!all.oldpractice); assert.ok(all.oldreal && all.oldopen && all.new0); assert.ok(!inv.dead); await store.run('DEL', 'proposals');
+});
+test('a giveaway too big to confirm by hand is refused with a clear reason', () => {
+  const list = Array.from({ length: 201 }, (_, i) => ({ address: 'A'.repeat(40) + '123456789ABCDEFGH'[i % 17] + '123456789ABCDEFGH'[(i / 17) | 0], balance: 10n ** 12n }));
+  assert.match(sim.giveaway({ amountTwax: '1000', mode: 'equal', holders: { ok: true, list }, policy: RULES, treasury: { set: false } }).error, /201 holders.*200 or fewer/);
+});

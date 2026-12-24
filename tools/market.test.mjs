@@ -29,7 +29,7 @@ before(async () => {
   market = createRequire(import.meta.url)('../api/market.js');
 });
 after(() => server.close());
-beforeEach(() => { routes = good(); hits = []; });
+beforeEach(() => { routes = good(); hits = []; market._forget(); });
 async function call(method = 'GET') {
   const res = { setHeader() {}, end(b) { this.body = JSON.parse(b); } };
   await market({ method, url: '/api/market' }, res);
@@ -75,3 +75,13 @@ test('a dead node gives an error, not a made-up number', async () => {
   assert.equal(body.ok, false);
 });
 test('only GET is allowed', async () => assert.equal((await call('POST')).statusCode, 405));
+test('strange addresses share one reading, and the probe is off on the live site', async () => {
+  const many = await Promise.all(Array.from({ length: 20 }, (_, i) => new Promise((ok) => market({ method: 'GET', url: '/api/market?x=' + i }, { setHeader() {}, end(b) { ok(JSON.parse(b)); } }))));
+  assert.ok(many.every((m) => m.ok)); const n = hits.length; assert.ok(n < 20, `${n} requests for 20 visitors`);
+  process.env.VERCEL_ENV = 'production'; const p = await new Promise((ok) => market({ method: 'GET', url: '/api/market?probe=1' }, { setHeader() {}, end(b) { ok(JSON.parse(b)); } })); delete process.env.VERCEL_ENV;
+  assert.equal(p.results, undefined); assert.equal(p.ok, true); assert.equal(hits.length, n);
+});
+test('a very long coin list can\'t slow the price down', async () => {
+  routes['/tokens?after=lp_twax-0mjttf5ai'] = routes['/tokens?after=x1'] || Object.entries(routes).find(([k, v]) => k.startsWith('/tokens') && v.includes('"lp_twax-0mjttf5aik"'))[1];
+  assert.equal((await call()).body.token.id, 'lp_twax-0mjttf5aik'); assert.ok(!hits.includes('/tokens'), 'opens the list right at TWAX');
+});

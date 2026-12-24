@@ -64,8 +64,10 @@ function findNum(o, re, depth = 0) {
 
 // The node answers /tokens in pages with a next_after cursor. Read pages until every wanted
 // token is found, the list ends, or the time budget runs out.
-async function getTokens(wanted, budgetMs = 7500) {
+// The list is in alphabetical order and grows with every new coin, so it is first opened right at `near`.
+async function getTokens(wanted, budgetMs = 7500, near = null) {
   const end = Date.now() + budgetMs;
+  if (near) { const j = await getJSON(`/tokens?after=${encodeURIComponent(near.slice(0, -1))}`, Math.min(4000, budgetMs)); const t = list(j).filter((x) => wanted.includes(x?.token_id)); if (t.some((x) => x.token_id === near)) return new Map(t.map((x) => [x.token_id, x])); }
   const found = new Map(), seen = new Set();
   let after = null;
   for (let page = 0; page < 20; page++) {

@@ -85,7 +85,8 @@ const readChain = () => shared('chain', 5000, async () => {
 const readHolders = () => shared('holders', 60000, async () => {
   const found = new Map(), seen = new Set();
   let after = null, done = false, count = null;
-  for (let i = 0; i < 100 && !done; i++) {
+  const until = Date.now() + 6000; // the whole request has to finish within 10 seconds
+  for (let i = 0; i < 200 && !done && Date.now() < until; i++) {
     const r = await read(EXPLORER, `/v2/token/${ENV.tokenId}/holders${after ? `?after=${encodeURIComponent(after)}` : ''}`, 5000);
     if (!r.ok || r.j?.token_id !== ENV.tokenId || !Array.isArray(r.j.holders)) break;
     count = Number(r.j.holder_count);
@@ -98,7 +99,7 @@ const readHolders = () => shared('holders', 60000, async () => {
   return { ok: done && found.size > 0, count, list: [...found].map(([address, balance]) => ({ address, balance })), at: Date.now() };
 });
 async function readSupply() {
-  const t = (await getTokens([ENV.tokenId], 5000)).get(ENV.tokenId);
+  const t = (await getTokens([ENV.tokenId], 5000, ENV.tokenId)).get(ENV.tokenId);
   return t && t.current_supply != null ? big(t.current_supply) : null;
 }
 // Latest trades in the TWAX pool. The list says who and when; the block record says how much.

@@ -93,15 +93,19 @@ const publicUser = (u) => ({ id: u.id, role: u.role, roleName: ROLES[u.role]?.na
 /* ---- sessions ---- */
 const COOKIE = '__Host-twax_ops';
 const IDLE = 30 * 60, MAX = 8 * 3600;
+// Remembers a browser that has signed in before. It can't sign anyone in. It only means strangers who
+// keep guessing a username can't lock its real owner out.
+const DEVICE = '__Host-twax_dev';
+const knownDevice = (req, id) => { const d = readCookie(req, DEVICE), o = d && open(d, 'device'); return o?.u === id && Date.now() - o.at < 180 * 864e5 ? sha(d).slice(0, 32) : null; };
 const cookie = (v, age) => `${COOKIE}=${v}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${age}`;
-function readCookie(req) {
-  for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === COOKIE) return p.slice(i + 1).trim(); }
+function readCookie(req, name = COOKIE) {
+  for (const p of String(req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (p.slice(0, i).trim() === name) return p.slice(i + 1).trim(); }
   return null;
 }
 async function startSession(res, user) {
   const token = c.randomBytes(32).toString('base64url');
   await store.run('SET', 'sess:' + sha(token), JSON.stringify({ u: user.id, v: user.ver, at: Date.now(), seen: Date.now() }), 'EX', IDLE);
-  res.setHeader('Set-Cookie', cookie(token, MAX));
+  res.setHeader('Set-Cookie', [cookie(token, MAX), `${DEVICE}=${seal({ u: user.id, at: Date.now() }, 'device')}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${180 * 86400}`]);
 }
 async function currentUser(req, touch = true) {
   const token = readCookie(req);
@@ -124,4 +128,4 @@ async function endSession(req, res) {
 // names the current sign-in without revealing its token
 const sessionId = (req) => sha('link:' + readCookie(req)).slice(0, 40);
 
-module.exports = { sessionId, ROLES, can, seal, open, sha, same, secretOk, setupOk, setupMatches: (v) => setupOk() && same(v, SETUP), hashPassword, checkPassword, passwordProblem, newTotp, totp, matchStep, useCode, cleanName, NAME, getUser, publicUser, startSession, currentUser, endSession, newId: (n = 9) => c.randomBytes(n).toString('base64url') };
+module.exports = { knownDevice, hasCookie: (req) => !!readCookie(req), sessionId, ROLES, can, seal, open, sha, same, secretOk, setupOk, setupMatches: (v) => setupOk() && same(v, SETUP), hashPassword, checkPassword, passwordProblem, newTotp, totp, matchStep, useCode, cleanName, NAME, getUser, publicUser, startSession, currentUser, endSession, newId: (n = 9) => c.randomBytes(n).toString('base64url') };

@@ -6,10 +6,10 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 
 | Threat | What stops it | What is left |
 | --- | --- | --- |
-| Password guessing | 12+ characters, scrypt, an authenticator code that works once, limits by address and by account, an alert after 5 failures | Someone could lock an account out for 15 minutes on purpose |
+| Password guessing | 12+ characters, scrypt, an authenticator code that works once, limits by address and by account, an alert after 5 failures | Someone could make sign-in wait 15 minutes on a phone or browser you've never used before. Ones you've used keep working |
 | A stolen session | HttpOnly, Secure, SameSite=Strict cookie. 30 minutes idle, 8 hours at most. A fresh code for sensitive actions. Sign out everywhere | A thief on an unlocked phone can look, and can pause |
 | Another website sending requests as you | Origin check and a header other sites can't send | |
-| A role doing more than it should | Every action checks the role on the server, with a test for each | A bad administrator. Keep them few |
+| A role doing more than it should | Every action checks the role on the server, with a test for each | A bad administrator. Keep them few. Removing one also cancels the invites they made |
 | A stolen administrator account | The dashboard holds no keys. Every payment needs a confirmation in the owner's wallet, on their phone. The spending rules, the pause and the log apply to everyone | **Administrators act alone, by the owner's choice.** Someone with both the account and the unlocked phone can spend up to the limits |
 | The wallet signs something else, or a payment is sent twice | The wallet only signs. The server checks every byte matches what it wrote (only the recent block hash may differ), saves the signature, then sends it once. A lost answer is looked up on the chain, never sent again | |
 | A different wallet connected | The wallet must sign a one-time message, and must match the treasury | |
@@ -23,6 +23,8 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 | The server being tricked into calling a bad address | Only `https` on `xerisweb.com`, and Telegram's own address | |
 | Fake or look-alike tokens | Exact token and pool IDs, never the ticker. A second token called TWAX exists | |
 | Wrong or old data | Missing values show as unknown. Quotes are compared with the official node | If Xeris's servers lie, we repeat the lie |
+| A flood of requests | Strangers are turned away before they reach the storage. The price is read once and shared by every visitor | A very large attack needs Vercel's own protection: Firewall, Attack Challenge Mode |
+| Slowing down over time | Old practice runs and expired invites are cleared daily. The coin and holder lists can grow without breaking the page | |
 | A bad package or code change | Locked versions, no package scripts, automatic checks, 0 known problems on 23 December 2026 | Turn on branch protection and two-step sign-in on GitHub |
 
 ## Before going live
