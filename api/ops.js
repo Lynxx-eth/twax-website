@@ -13,10 +13,11 @@ const node = require('./_lib/node');
 const pay = require('./_lib/pay');
 const txs = require('./_lib/tx');
 const { ENV } = require('./_lib/xeris');
+const http = require('./_lib/http');
+const { Refuse, need, body, ipOf, calmer } = http;
+const cr = require('./_lib/creators');
 const { randomUUID } = require('node:crypto');
 
-class Refuse extends Error { constructor(code, msg, extra) { super(msg); this.code = code; this.extra = extra; } }
-const need = (ok, code, msg) => { if (!ok) throw new Refuse(code, msg); };
 // Lets an open dashboard notice that a newer one has been published.
 const BUILD = (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7);
 const DAY = 864e5;
@@ -29,44 +30,14 @@ function reply(res, code, obj) {
   res.setHeader('X-Robots-Tag', 'noindex');
   res.end(JSON.stringify(obj, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
 }
-async function body(req) {
-  need(/^application\/json\b/i.test(req.headers['content-type'] || ''), 415, 'Send JSON.');
-  need(Number(req.headers['content-length'] || 0) <= 16384, 413, 'That request is too large.');
-  let b;
-  try {
-    b = req.body; // Vercel has already read it; reading throws if the JSON is broken
-    if (b === undefined) {
-      let s = '';
-      for await (const ch of req) { s += ch; if (s.length > 16384) throw new Refuse(413, 'That request is too large.'); }
-      b = JSON.parse(s || '{}');
-    }
-  } catch (e) { throw e instanceof Refuse ? e : new Refuse(400, 'That request could not be read.'); }
-  need(b && typeof b === 'object' && !Array.isArray(b), 400, 'That request could not be read.');
-  return b;
-}
-// Blocks requests started by other websites: a header other sites can't send, plus a same-site Origin.
-function sameSite(req) {
-  need(req.headers['x-twax-ops'] === '1', 403, 'This request didn\'t come from the dashboard.');
-  let host = ''; try { host = new URL(req.headers.origin).host; } catch (_) {}
-  need(host && host === req.headers.host, 403, 'This request didn\'t come from the dashboard.');
-}
-const ipOf = (req) => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0] || req.socket?.remoteAddress || 'unknown').trim().slice(0, 64);
-
-// A first, very cheap limit kept in memory. Strangers who flood the page are turned away before they
-// can use up the storage plan. The real limits, shared by every server, are in the storage.
-const ANON = process.env.VERCEL ? 40 : Number(process.env.OPS_TEST_ANON) || Infinity, hits = new Map();
-function calm(ip) {
-  const now = Date.now(), h = hits.get(ip);
-  if (h && now - h.at < 60000) { h.n++; need(h.n <= ANON, 429, 'Too many requests. Wait a minute.'); return; }
-  if (hits.size > 5000) hits.clear();
-  hits.set(ip, { at: now, n: 1 });
-}
+const sameSite = (req) => http.sameSite(req, 'x-twax-ops', 'This request didn\'t come from the dashboard.');
+const calm = calmer(process.env.VERCEL ? 40 : Number(process.env.OPS_TEST_ANON) || Infinity);
 let claimed = false; // once set up, it stays set up
 
 /* ---- activity log: saved together with the change it describes ---- */
 const entry = (ctx, act, detail) => JSON.stringify({ id: ctx.rid, at: Date.now(), who: ctx.user?.id || ctx.who || 'system', role: ctx.user?.role || null, act, detail });
 // these also go to the team's Telegram chat, if one is set up
-const TELL = /^(alert\.|buyback\.|burn\.|give\.|policy\.|pause|resume|team\.|setup|signin\.burst)/;
+const TELL = /^(creators\.|alert\.|buyback\.|burn\.|give\.|policy\.|pause|resume|team\.|setup|signin\.burst)/;
 const logCmds = (ctx, act, detail) => {
   if (TELL.test(act)) (ctx.notes ||= []).push(`${ctx.user?.id ? ctx.user.id + ': ' : ''}${detail}`);
   console.log(JSON.stringify({ ops: act, rid: ctx.rid, who: ctx.user?.id || ctx.who || 'system' }));
@@ -261,6 +232,7 @@ const GET = {
         { label: 'Real payments switched on', done: pay.on(), note: pay.on() ? 'On. The wallet still has to confirm every payment.' : 'Off. This can only be changed in Vercel.' },
       ] };
   },
+  creators: () => cr.admin.view(),
   async activity(ctx) { allow(ctx, 'activity'); return { items: await store.list('activity', 100, Math.min(4900, Math.max(0, Number(ctx.url.searchParams.get('from')) || 0))) }; },
   async team(ctx) {
     allow(ctx, 'team');
@@ -422,6 +394,20 @@ const POST = {
     await log(ctx, 'alerts.test', 'Sent a test alert to Telegram.');
     return {};
   },
+  /* ---- the creator economy: settings and safety only. Nobody here can change a vote or a deposit ---- */
+  async 'cr-rules'(ctx, b) { allow(ctx, 'policy'); await freshCode(ctx, b.code); await cr.admin.rules(b, ctx.user.id); await log(ctx, 'creators.rules', 'Changed the rules for new creator applications.'); return {}; },
+  async 'cr-address'(ctx, b) { allow(ctx, 'team'); await freshCode(ctx, b.code); const a = await cr.admin.address(b); await log(ctx, 'creators.address', `The voting address is now ${a}.`); return {}; },
+  async 'cr-dev'(ctx, b) {
+    allow(ctx, 'solo'); await freshCode(ctx, b.code);
+    const r = await cr.admin.dev(b, ctx.user.id);
+    await log(ctx, 'creators.dev', { waiting: `Asked to make ${r.address} the ${r.what}. A different administrator has to confirm it.`, changed: `The ${r.what} is now ${r.address}.`, cancelled: `Cancelled the ${r.what} change.` }[r.state]);
+    return { state: r.state };
+  },
+  async 'cr-hide'(ctx, b) { allow(ctx, 'solo'); await cr.admin.hide(b); await log(ctx, 'creators.hide', `${b.on === true ? 'Hid' : 'Showed'} the text of project ${Number(b.n)}.`); return {}; },
+  async 'cr-note'(ctx, b) { allow(ctx, 'solo'); await cr.admin.note(b); await log(ctx, 'creators.hide', `${b.on === true ? 'Hid' : 'Showed'} a comment on project ${Number(b.n)}.`); return {}; },
+  async 'cr-active'(ctx, b) { allow(ctx, 'solo'); await cr.admin.active(b); await log(ctx, 'creators.active', `${b.on === true ? 'Resumed' : 'Paused'} payments to project ${Number(b.n)}.`); return {}; },
+  async 'cr-stop'(ctx, b) { allow(ctx, b.on === true ? 'pause' : 'resume'); if (b.on !== true) await freshCode(ctx, b.code); await cr.admin.stop(b, ctx.user.id); await log(ctx, 'creators.stop', b.on === true ? 'Paused the creator economy.' : 'Resumed the creator economy.'); return {}; },
+  async 'cr-end'(ctx, b) { allow(ctx, 'solo'); await cr.admin.end(b); await log(ctx, 'creators.end', `Ended the test vote on project ${Number(b.n)} early.`); return {}; },
   // Saves a public address only. A private key or seed phrase is never asked for and would be refused.
   async wallet(ctx, b) {
     allow(ctx, 'team');
@@ -429,6 +415,7 @@ const POST = {
     need(!net.FIXED[b.which], 409, 'This address is set in Vercel. Change it there.');
     const raw = String(b.address || '').trim(), address = raw ? net.realAddress(raw) : null;
     if (raw && !address) throw new Refuse(400, /\s/.test(raw) || raw.length > 60 ? 'That isn\'t a public address. Never paste a seed phrase or private key here.' : 'That isn\'t a valid Xeris address. Copy it again from the wallet.', { field: 'address' });
+    if (b.which === 'treasury') await cr.admin.treasury(address);
     await freshCode(ctx, b.code);
     const ok = await store.withLock('wallets', async () => {
       const old = (await store.getObj('wallets')) || {};
@@ -457,7 +444,7 @@ const POST = {
     need(txs.signedBy(a.address, Buffer.from(a.message), sig), 400, 'The wallet\'s signature doesn\'t match. Connect again.');
     console.log(JSON.stringify({ ops: 'wallet.can', methods: (Array.isArray(b.methods) ? b.methods : []).slice(0, 40).map((x) => String(x).replace(/[^\w.]/g, '').slice(0, 40)) }));
     const first = !(await getWallets()).treasury;
-    if (first) await freshCode(ctx, b.code);
+    if (first) { await cr.admin.treasury(a.address); await freshCode(ctx, b.code); }
     need(await store.run('GETDEL', k), 409, 'That was already used. Connect again.');
     const ok = await store.withLock('wallets', async () => {
       const w = await getWallets(), old = (await store.getObj('wallets')) || {};
@@ -693,7 +680,7 @@ const POST = {
     need(Object.hasOwn(auth.ROLES, String(b.role)), 400, 'Pick a role.');
     need(b.id !== ctx.user.id, 409, 'You can\'t change your own role.');
     await freshCode(ctx, b.code);
-    await changeUser(ctx, String(b.id), 'team.role', `${b.id} is now ${auth.ROLES[b.role].name}.`, (u) => ({ ...u, role: b.role }));
+    await changeUser(ctx, String(b.id), 'team.role', `${b.id} is now ${auth.ROLES[b.role].name}.`, (u) => ({ ...u, role: b.role, roleAt: Date.now() }));
     return {};
   },
   async remove(ctx, b) {
@@ -757,6 +744,7 @@ module.exports.check = async () => {
   if (!store.ready() || !auth.secretOk()) return null;
   await store.run('SET', 'tick', String(Date.now()));
   const m = await monitor();
+  await cr.touch(Date.now() + 12000).catch((e) => console.error(JSON.stringify({ creators: 'touch.failed', kind: e.name })));
   await tidy().catch((e) => console.error(JSON.stringify({ ops: 'tidy.failed', kind: e.name })));
   return { state: m.state.state, alerts: m.alerts.length };
 };

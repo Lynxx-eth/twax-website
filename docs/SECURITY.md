@@ -27,6 +27,20 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 | Slowing down over time | Old practice runs and expired invites are cleared daily. The coin and holder lists can grow without breaking the page | |
 | A bad package or code change | Locked versions, no package scripts, automatic checks, 0 known problems on 23 December 2026 | Turn on branch protection and two-step sign-in on GitHub |
 
+## Creators
+
+Attacked on 26 December 2026 by reviewers that didn't write it, but that are AI like the author. **That is not an outside security check.** Everything they proved was fixed and has a test in `tools/creators.test.mjs`.
+
+| Threat | What stops it | What is left |
+| --- | --- | --- |
+| Borrowed or moved TWAX voting twice | Two readings a random time apart. The lower number counts, and the total can't be above the supply | Someone who borrows TWAX for hours |
+| Fake, late or hidden votes | Votes are read from Xeris, and read again in full before the count. Anyone can recount | The holder list and the end block come from this site |
+| A deposit taken back mid-vote | Voting opens only after TWAX holds the deposit, and it is checked again before a yes | |
+| The team taking a deposit without a yes | The treasury can't be paid without the approver's wallet. The page says so publicly if it happens | **The treasury and the approver together could do it.** The approver must be someone outside the team |
+| One administrator changing where money goes | Fee wallet and approver take two administrators | Two bad administrators |
+| Floods of dust wallets, votes or applications | Read a page at a time, and the place is saved | A flood makes counting slower |
+| A payment charged or counted twice | Each step is saved before it is sent, and each signature counts once | Until Xeris allows it, the fee and the payment are two confirmations, so someone can pay the fee and stop |
+
 ## Before going live
 
 - [ ] Make the GitHub repository private

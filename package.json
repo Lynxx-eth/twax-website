@@ -4,7 +4,7 @@
   "description": "TWAX community token website",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test tools/market.test.mjs tools/ops.test.mjs",
+    "test": "node --test tools/market.test.mjs tools/ops.test.mjs tools/creators.test.mjs",
     "icons": "node gen-icons.cjs",
     "serve": "cd site && python3 -m http.server 8080",
     "dev": "node tools/dev-server.mjs",

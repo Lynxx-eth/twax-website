@@ -42,7 +42,8 @@ export const PAGES = [
   { id: 'roadmap', name: 'Roadmap', icon: 'x-route', blurb: 'Five phases to launch and beyond', title: 'Roadmap — TWAX', desc: 'The five TWAX phases: specification, development, testing and security, community launch, ecosystem expansion.' },
   { id: 'whitepaper', name: 'Whitepaper', icon: 'document-list', blurb: 'Read Version 2.2 in full', title: 'Whitepaper — TWAX', desc: 'The TWAX Protocol white paper, Version 2.2: what is live, what is planned and what was retired. Read online or download the PDF.' },
   { id: 'build', name: 'Build', icon: 'x-terminal', blurb: 'Open code, APIs and grants', title: 'Build on TWAX', desc: 'Build on TWAX: protocol modules, the planned public API, open-economy app ideas and developer grants.', notice: 'The public API, modules and grants on this page are planned. What works today: the TWAX token on Xeris, and the public Xeris node that anyone can read supply and prices from.' },
-  { id: 'governance', name: 'Governance', icon: 'x-vote', blurb: 'Planned staked voting', title: 'Governance — TWAX', desc: 'How planned staked TWAX voting is meant to work, what it could decide, and what it can never do.', notice: 'Staked voting is planned, not live. No TWAX vote can be held yet, and the sample proposal on this page is a demo.' },
+  { id: 'governance', name: 'Governance', icon: 'x-vote', blurb: 'Planned staked voting', title: 'Governance — TWAX', desc: 'How planned staked TWAX voting is meant to work, what it could decide, and what it can never do.', notice: 'Staked voting is planned, not live. The sample proposal on this page is a demo. Votes on creator projects are separate, and happen on the Creators page once it opens.' },
+  { id: 'creators', name: 'Creators', icon: 'x-cube', blurb: 'Apply, vote and pay projects', title: 'Creators — TWAX', desc: 'Apply to TWAX with a project, let TWAX holders vote on it, and pay approved projects in XRS. Every vote is a small payment on Xeris that anyone can recount.' },
   { id: 'security', name: 'Security', icon: 'x-lock', blurb: 'Audits, testing, risks', title: 'Security and risks — TWAX', desc: 'How TWAX is meant to be tested and audited, the role of AI monitoring, and the risks you should know.' },
   { id: 'community', name: 'Community', icon: 'account-add', blurb: 'FAQ, socials and updates', title: 'Community and FAQ — TWAX', desc: 'Join the TWAX community, get launch updates and read answers to common questions.' },
 ];
@@ -123,7 +124,7 @@ function footer() {
   const cols = [
     ['Protocol', ['token', 'xeris', 'staking', 'burn']],
     ['Launch', ['launch', 'buy', 'roadmap', 'whitepaper', 'governance']],
-    ['Community', ['build', 'security', 'community']],
+    ['Community', ['creators', 'build', 'security', 'community']],
   ];
   return `<footer class="foot">
   <div class="wrap">

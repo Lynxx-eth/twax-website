@@ -60,6 +60,32 @@ On the preview site a real payment can't be above 5 XRS or 10,000 TWAX, whatever
 
 Protection: HttpOnly, Secure, SameSite=Strict cookie; same-origin and header checks on every change; limits on sign-in tries; a fresh code for rules, team changes, wallet addresses, node keys and resuming, and for approvals by anyone who isn't an administrator; 30 minutes idle and 8 hours maximum; changes saved together with their log entry; upstream addresses limited to `https` on `xerisweb.com`.
 
+## Creators
+
+The public page is `/creators`. The dashboard's **Creators** tab sets the wallets and rules, hides bad text, pauses payments, and pauses everything. Nobody can change a vote or a published result from it.
+
+| Setting in Vercel | What it does |
+| --- | --- |
+| `CREATORS_MODE=live` | Opens it on the live site. Without it the live page shows "not open yet" |
+| `CREATORS_PAY=on` | Payments to projects move real XRS. The wallet asks twice: fee first, then the payment |
+| `CREATORS_ESCROW=on` | Deposits really go into the Xeris task escrow. The wallet has to allow it first |
+| `CREATORS_SPLIT=on` | Fee and payment in one confirmation. The wallet has to allow two actions at once |
+| `CREATORS_NATIVE=on` and `XERIS_SUBNET_IX` | Uses real Xeris subnets, once they exist. See [SUBNET-SPEC.md](SUBNET-SPEC.md) |
+
+Previews always run in practice: pretend deposits, real votes of about 0.003 XRS, and never more than 1 real XRS in a payment. Change a setting, then redeploy.
+
+**Wallets to set first:** a voting address that does nothing else, a fee wallet, and an approver who isn't on the team. Changing the fee wallet or the approver takes two administrators. On the live site the second one must have been an administrator for 3 days.
+
+**How a vote is counted.** The holder list is read twice, a random time apart, and each wallet gets the lower number, so borrowed TWAX doesn't count. Wallets with less than 1 TWAX aren't listed. The list is saved with a public fingerprint. Each vote is a small XRS payment whose amount says which project and which answer. The last vote before the end counts. The count waits 64 blocks, about 5 minutes, until Xeris can't undo anything, and reads every payment once more. Anyone can repeat it with `node tools/recount.mjs 12`.
+
+**Real deposits:** the creator locks one, then the treasury wallet takes charge of it, and only then does voting open. After that the creator can't take it back. If the deposit disappears, the vote is called off in public. The treasury address can't change while deposits are open.
+
+**Pausing** stops new applications and payments. Voting carries on, so nobody can sink a vote by pausing.
+
+**Nothing is moving:** previews have no scheduled check, so keep the page open. On the live site the check runs every 15 minutes, and every visit moves things on too. If Xeris can't be read, votes wait. They are never guessed.
+
+**A deposit stays locked after a No:** Xeris returns it by itself when the escrow runs out. The team can't speed that up.
+
 ## What it does not do yet
 
 - **Message your phone until Telegram is connected.** See below.

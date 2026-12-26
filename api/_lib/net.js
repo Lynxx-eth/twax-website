@@ -98,6 +98,14 @@ const readHolders = () => shared('holders', 60000, async () => {
   }
   return { ok: done && found.size > 0, count, list: [...found].map(([address, balance]) => ({ address, balance })), at: Date.now() };
 });
+// One page of holders in address order, for lists too long to read in one go. Null means it can't be read.
+async function readHolderPage(after) {
+  const r = await read(EXPLORER, `/v2/token/${ENV.tokenId}/holders${after ? `?after=${encodeURIComponent(after)}` : ''}`, 5000);
+  if (!r.ok || r.j?.token_id !== ENV.tokenId || !Array.isArray(r.j.holders)) return null;
+  const list = r.j.holders.map((h) => [String(h.address), big(h.balance)]), next = r.j.next_after || null;
+  if (list.some((h) => h[1] === null) || (next && (next === after || !list.length))) return null;
+  return { list, next, count: Number(r.j.holder_count) };
+}
 async function readSupply() {
   const t = (await getTokens([ENV.tokenId], 5000, ENV.tokenId)).get(ENV.tokenId);
   return t && t.current_supply != null ? big(t.current_supply) : null;
@@ -196,6 +204,31 @@ async function submit(raw) {
 async function readTx(sig) { const r = await read(EXPLORER, `/v2/tx/${sig}`); return { tx: r.j?.success ? r.j.data : null, missing: r.status === 404 || r.j?.error === 'Transaction not found' }; } // missing isn't proof: Xeris only keeps full details for about an hour
 async function recentFrom(address) { const r = await read(EXPLORER, `/v2/account/${address}/transactions?page=1&page_size=50`); return Array.isArray(r.j?.data) ? Object.assign(r.j.data.filter((t) => t.from === address), { full: r.j.data.length >= 50 ? Math.min(...r.j.data.map((t) => Number(t.block_slot))) : 0 }) : null; }
 
+/* ---- creator economy ---- */
+// One page of an account's history, newest first. `before` is the cursor the last page gave.
+async function readHistory(address, before = null) {
+  const r = await read(EXPLORER, `/v2/account/${address}/transactions?page=1&page_size=200${before ? `&before=${before}` : ''}`, 5000);
+  if (!r.ok || r.j?.success !== true || !Array.isArray(r.j.data)) return null;
+  return { rows: r.j.data, cursor: /^\d{1,18}$/.test(String(r.j.cursor ?? '')) && r.j.data.length ? String(r.j.cursor) : null };
+}
+// The Xeris task escrow. Its exact shape isn't documented, so this only looks for our task by name.
+// Null means "can't be read", which is never taken as an answer.
+async function readTask(id) {
+  const r = await read(EXPLORER, `/v2/contract/xeris_tasks?after=${encodeURIComponent(id.slice(0, -1))}`, 5000);
+  if (!r.ok) return null;
+  const find = (o, d = 0) => {
+    if (!o || typeof o !== 'object' || d > 7) return null;
+    if (o.task_id === id) return o;
+    if (Object.hasOwn(o, id) && o[id] && typeof o[id] === 'object') return { task_id: id, ...o[id] };
+    for (const v of Object.values(o)) { const f = find(v, d + 1); if (f) return f; }
+    return null;
+  };
+  const t = find(r.j); if (!t) return null;
+  const status = String(typeof t.status === 'object' ? Object.keys(t.status || {})[0] : t.status || '').toLowerCase();
+  return { status, claimants: [t.claimants, t.claimant, t.claimed_by].flat().filter((x) => typeof x === 'string' && ADDR.test(x)), amount: big(t.reward) };
+}
+async function readLaunchpad(id) { const r = await read(ENV.rpc, `/contract/${id}`); const l = r.j?.contract?.state?.Launchpad; return r.ok && r.j?.contract?.contract_id === id && l ? { creator: String(l.creator), token: String(l.token_id), symbol: String(l.symbol || '').slice(0, 16), name: String(l.name || '').slice(0, 48) } : null; }
+
 // Seven separate facts. A running process is never treated as proof of the later ones.
 // `first` holds the three facts our own server reports; the other four come from the chain.
 async function twaxValidator(chain, address, first) {
@@ -218,4 +251,4 @@ async function twaxValidator(chain, address, first) {
   const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : running ? 'Node running, not registered' : 'Not registered') : 'Unknown';
   return { address, headline, steps };
 }
-module.exports = { submit, latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
+module.exports = { readHolderPage, readBlock, readHistory, readTask, readLaunchpad, submit, latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };

@@ -71,7 +71,7 @@ Never set `TWAX_ALLOW_LOCAL_NODE` on Vercel.
 
 ## Operations dashboard
 
-The private dashboard at `/ops` is described in [docs/OPERATIONS.md](docs/OPERATIONS.md). See also [where the project stands](docs/STATUS.md), [security](docs/SECURITY.md) and [running a node](docs/NODE.md). Run `npm test` before every push.
+The private dashboard at `/ops` is described in [docs/OPERATIONS.md](docs/OPERATIONS.md). See also [where the project stands](docs/STATUS.md), [security](docs/SECURITY.md), [running a node](docs/NODE.md) and [the subnet request to Xeris](docs/SUBNET-SPEC.md). Run `npm test` before every push.
 
 ## White paper
 
@@ -83,7 +83,7 @@ The web edition in `src/whitepaper.html` is the source of truth. After editing i
 - **Other headers:** HSTS, no MIME sniffing, no framing, a locked-down Permissions-Policy, and same-origin isolation.
 - **Build-time safety checks.** `node build.mjs` stops with an error if any page links to a site outside the allowlist (`LINK_HOSTS` in `build.mjs`: the official Xeris domains), uses an `http://` link, adds an inline script or `onclick`-style handler, or opens a new tab without `rel="noopener"`. A phishing link can't slip in through an edit or a pull request without failing the deploy.
 - **The market API is read-only.** It only accepts an `https` node on `xerisweb.com`, checks the token by ID, symbol and name, refuses oversized or redirected answers, and returns `null` rather than guessing.
-- **No wallet connection, no signing, no payments on this site.** Every buy happens on the official Xeris apps in the buyer's own wallet.
+- **Wallets are used in two places only:** `/ops` for administrators, and `/creators` for applying, voting and paying a project. The site never holds a key. Every buy happens on the official Xeris apps.
 
 ## Deploy on Vercel
 

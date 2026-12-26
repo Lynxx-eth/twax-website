@@ -1,6 +1,6 @@
 # TWAX system: where it stands
 
-24 December 2026. Measured against the TWAX Complete System build specification.
+26 December 2026. Measured against the TWAX Complete System build specification.
 
 ## Done and live
 
@@ -19,6 +19,8 @@
 | Node setup: one settings file, one command | The program, its checksums and approval. Rehearsed with stand-in programs, never run on a real node |
 | Registration: stake and second key | The stake amount, and the XRS |
 | Server health on the dashboard, with alerts | A running server |
+| Creators: real deposits | Xeris runs the escrow already. Its wallet has to allow it, and it has never been used on mainnet |
+| Creators: real subnets with a built-in fee | Xeris has none. Our request is in [SUBNET-SPEC.md](SUBNET-SPEC.md) |
 
 ## Partly done
 
@@ -26,6 +28,10 @@
 | --- | --- |
 | Alerts on your phone | Your Telegram bot's token and chat ID in Vercel |
 | Real buybacks, burns and giveaways | Connect wallet, one tap, confirm in the wallet, result read from the chain. **Switched off on the live site.** On 24 December a real 2 XRS buyback and a real 100 TWAX giveaway worked on the preview, with the Xeris Wallet on iPhone. Burning is refused by the wallet itself. Still needed: an independent security check, then the owner's yes |
+
+## On the preview only
+
+Creators: applications, practice deposits, votes recorded on Xeris, public results anyone can recount, and payments to approved projects with a fee. Closed on the live site. Still needed: the owner's rules, the wallets, an independent security check, then the owner's yes. The white paper says this website never asks anyone to connect a wallet, so that sentence has to change on the same day Creators opens.
 
 ## Waiting for the owner
 
@@ -46,4 +52,4 @@
 
 ## Left out by the specification
 
-Subnet, miners, new consensus, token migration, automatic rewards.
+Miners, new consensus, token migration, automatic rewards. Subnets were left out too, until the owner asked for them on 26 December.

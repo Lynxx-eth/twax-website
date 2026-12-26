@@ -101,7 +101,7 @@ body[data-page=ops]{font-size:16px;line-height:1.5;padding-bottom:calc(84px + en
 .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 
 /* simulator */
-.only{display:grid;grid-template-columns:26px 1fr;gap:12px;background:var(--navy);border:1px solid #1c2756;border-radius:16px;padding:14px 16px;margin-top:20px}
+.only{display:grid;grid-template-columns:26px minmax(0,1fr);overflow-wrap:anywhere;gap:12px;background:var(--navy);border:1px solid #1c2756;border-radius:16px;padding:14px 16px;margin-top:20px}
 .only svg{width:24px;height:24px;color:#9fb1ff}
 .only.stop{background:#1d0b08;border-color:#5c241c}.only.stop svg{color:var(--bad)}
 .get{padding:4px 0 10px}
@@ -114,13 +114,13 @@ body[data-page=ops]{font-size:16px;line-height:1.5;padding-bottom:calc(84px + en
 .ck b{font-weight:700}.ck p{color:var(--muted);font-size:15px}
 .ck .fail b{color:var(--bad)}
 .q{display:grid;gap:12px}
-.q article{background:var(--face);border-radius:18px;padding:16px 18px}
+.q>*,.q .h>*{min-width:0}.q article{background:var(--face);border-radius:18px;padding:16px 18px}
 .q .h{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .q .h b{font-size:18px}
-.q p{color:var(--muted);font-size:15px;margin-top:4px}
+.q p,.q b{overflow-wrap:anywhere}.q p{color:var(--muted);font-size:15px;margin-top:4px}
 .q .note{color:var(--chalk)}
 .s-proposed{color:var(--gold)}.s-approved{color:var(--ok)}.s-rejected,.s-cancelled,.s-expired{color:var(--rim-dim)}
-.q .h span{font-weight:700;font-size:15px;white-space:nowrap}
+.q .h span{font-weight:700;font-size:15px;white-space:nowrap;flex:none}
 .empty{color:var(--muted);max-width:46ch}
 
 /* buy back, burn, give away */

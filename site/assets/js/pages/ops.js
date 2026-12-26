@@ -1,6 +1,7 @@
 // TWAX Operations: the private dashboard. Shows only what /api/ops returns; it holds no keys
 // and stores nothing in the browser.
 import { ICONS } from '../icons.js';
+import { findWallet, isNo, toBytes, toB58, b64, loadWeb3, shape, signedBytes } from '../wallet.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view'), dlg = $('#dlg'), tabs = $('#tabs'), bar = $('#bar'), me = $('#me');
@@ -106,7 +107,7 @@ function account(s, act, role) {
 }
 
 /* ---------------- frame ---------------- */
-const PAGES = { overview: ['Overview', 'speedometer-loop'], validator: ['Validator', 'x-cube'], buybacks: ['Treasury', 'x-coin'], activity: ['Activity', 'document-list', 'activity'], team: ['Team', 'account', 'team'] };
+const PAGES = { overview: ['Overview', 'speedometer-loop'], validator: ['Validator', 'x-cube'], buybacks: ['Treasury', 'x-coin'], creators: ['Creators', 'x-layers'], activity: ['Activity', 'document-list', 'activity'], team: ['Team', 'account', 'team'] };
 const page = () => { const p = location.hash.slice(1); return PAGES[p] && (!PAGES[p][2] || can(PAGES[p][2])) ? p : 'overview'; };
 function enter() {
   document.body.classList.remove('gated'); bar.hidden = false; tabs.hidden = false;
@@ -170,18 +171,7 @@ async function loadTrades() {
 /* ---------------- the treasury wallet ----------------
    The wallet app adds `window.xeris` to pages opened in its own browser. Its key never reaches this page:
    we hand it a message or a transaction, and the owner confirms or rejects it in the wallet. */
-const findWallet = () => window.xeris || (window.solana?.isXeris ? window.solana : null);
 let walletBusy = '', payNote = '';
-const isNo = (e) => { const t = String(e?.message || e); return !/never signs|unsupported|nothing was signed|not supported/i.test(t) && (e?.code === 4001 || /user (rejected|denied|declined|cancel)|cancel/i.test(t)); };
-function toBytes(v) { // wallets answer in a few shapes
-  let x = v?.signature ?? v; if (x?.type === 'Buffer') x = x.data;
-  if (typeof x === 'string') { const t = B58.test(x) ? unb58(x) : Uint8Array.from(atob(x), (c) => c.charCodeAt(0)); return t; }
-  return x?.length === 64 ? Uint8Array.from(x) : x && typeof x === 'object' && Object.keys(x).length === 64 ? Uint8Array.from(Object.values(x)) : new Uint8Array();
-}
-const B58 = /^[1-9A-HJ-NP-Za-km-z]{80,90}$/, ALPHA = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-function unb58(t) { let n = 0n; for (const c of t) n = n * 58n + BigInt(ALPHA.indexOf(c)); const o = []; while (n) { o.unshift(Number(n & 255n)); n >>= 8n; } for (const c of t) { if (c !== '1') break; o.unshift(0); } return Uint8Array.from(o); }
-function toB58(b) { let n = 0n; for (const x of b) n = n * 256n + BigInt(x); let o = ''; while (n) { o = ALPHA[Number(n % 58n)] + o; n /= 58n; } for (const x of b) { if (x) break; o = '1' + o; } return o; }
-const b64 = (u) => btoa(String.fromCharCode(...u));
 const setBusy = (t) => { walletBusy = t; const e = $('#wbusy'); if (e) { e.textContent = t; e.hidden = !t; } };
 async function connectWallet() {
   const w = findWallet(); if (!w) return;
@@ -200,8 +190,6 @@ async function connectWallet() {
     confirmCode({ title: 'Make this the treasury wallet?', text: `<code>${esc(address)}</code>`, button: 'Use this wallet' }, async (v) => { await api('wallet-prove', { signature, methods, code: v.code }); done(); });
   } catch (e) { setBusy(''); toast(isNo(e) ? 'You rejected it in the wallet' : e.message || 'The wallet didn\'t answer', 'alert-circle'); }
 }
-let web3;
-const loadWeb3 = () => (web3 ||= new Promise((ok, no) => { const t = document.createElement('script'); t.src = '/assets/vendor/solana-web3-1.98.4.min.js'; t.onload = () => ok(window.solanaWeb3); t.onerror = () => { web3 = null; no(new Error('A needed file didn\'t load. Nothing was sent. Try again.')); }; document.head.append(t); }));
 const wait = (ms) => new Promise((k) => setTimeout(k, ms));
 const say = (t) => { payNote = t; const e = $('#paynote'); if (e) e.textContent = t; };
 let paying = false, waitText = 'Checking Xeris.';
@@ -215,31 +203,6 @@ async function letWalletSend(w, tx, id, n) {
   else said ||= 'The wallet answered without a signature: ' + shape(sent);
   if (said) await api('pay-said', { id, index: n.index, text: said }).catch(() => {});
   waitText = said ? `The wallet said: "${said}" Checking Xeris to be sure nothing was sent.` : 'Sent. Waiting for Xeris to confirm.';
-}
-const shape = (v) => { try { return v && typeof v === 'object' ? `object with ${Object.keys(v).slice(0, 12).join(', ')}` : typeof v; } catch (_) { return 'unreadable'; } };
-// Wallets hand back a signed transaction in different forms. Returns its bytes, or null.
-function signedBytes(v, tx) {
-  const list = (x) => { if (x?.type === 'Buffer') x = x.data; const u = x instanceof Uint8Array || Array.isArray(x) ? Uint8Array.from(x) : x && typeof x === 'object' && '0' in x ? Uint8Array.from(Object.values(x)) : null; return u; };
-  const size = 65 + tx.serializeMessage().length; // we know how long the right answer is
-  const whole = (u) => (u && u.length === size && u[0] === 1 && u.subarray(1, 65).some(Boolean) ? u : null);
-  const text = (t) => { // base64, hex or base58: whichever gives a transaction of the right size
-    for (const read of [() => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)), () => Uint8Array.from(t.match(/../g), (h) => parseInt(h, 16)), () => (/^[1-9A-HJ-NP-Za-km-z]+$/.test(t) ? unb58(t) : null)]) { try { const u = whole(read()); if (u) return u; } catch (_) {} }
-    return null;
-  };
-  const join = (sig) => { const m = tx.serializeMessage(), u = new Uint8Array(65 + m.length); u[0] = 1; u.set(sig, 1); u.set(m, 65); return u; };
-  for (const c of [v, v?.signedTransaction, v?.signedTx, v?.transaction, v?.rawTransaction, v?.serializedTransaction, v?.tx, v?.tx_base64, v?.result]) {
-    if (!c) continue;
-    let u = null;
-    if (typeof c === 'string') u = text(c);
-    else if (typeof c.serialize === 'function') { try { u = whole(Uint8Array.from(c.serialize({ requireAllSignatures: false, verifySignatures: false }))); } catch (_) {} }
-    else u = whole(list(c));
-    if (u) return u;
-  }
-  for (const c of [v?.signature, v?.signatures?.[0]?.signature, v?.signatures?.[0], v, tx.signature]) { // only the signature
-    if (!c) continue;
-    try { const u = toBytes(c); if (u.length === 64 && u.some(Boolean)) return join(u); } catch (_) {}
-  }
-  return null;
 }
 // Asks the wallet to confirm each transaction in turn, then waits for Xeris to say what happened.
 async function runPayment(id) {
@@ -377,6 +340,37 @@ const DRAW = {
       if (dec === 'approve' && !can('solo')) confirmCode({ title: 'Approve this simulation?', text: { buyback: () => `Spend ${nf(pr.sim.amountXrs, 4)} XRS for at least ${nf(pr.sim.minTwaxOut)} TWAX. The price is checked again now. No money moves.`, burn: () => `Burn ${nf(pr.sim.amountTwax, 2)} TWAX. This is practice, so nothing is destroyed.`, give: () => `Give ${nf(pr.sim.amountTwax, 2)} TWAX to ${nf(pr.sim.people)} holders. The holder list is read again now. Nothing is sent.` }[pr.kind || 'buyback'](), button: 'Approve' }, done);
       else { b.disabled = true; done().catch((e) => { toast(e.message, 'alert-circle'); b.disabled = false; }); }
     }));
+  },
+  creators(d) {
+    if (d.mode !== 'closed') fetch('/api/creators?do=tick').catch(() => {}); // moves votes forward while this is open
+    const a = d.addresses, P = d.mode === 'practice', ad = (x) => (x ? `<code>${esc(short(x))}</code>` : 'Not set'), rule = (k, r) => `${nf(r[k], 6)}${d.fields[k].unit === '%' ? '%' : ' ' + (r[k] === '1' ? d.fields[k].unit.replace(/s$/, '') : d.fields[k].unit)}`;
+    const word = { deposit: 'Waiting for deposit', pending: 'Opening', voting: 'Voting', approved: 'Approved', denied: 'Not approved', expired: 'Too few votes', void: 'Called off' };
+    const list = d.projects, reload = () => load('creators'), code = (o, act, msg) => confirmCode(o, async (v) => { await api(act.do, { ...act, ...v, do: undefined }); toast(msg); reload(); });
+    const gate = [['Voting address', !!a.ballot, 'A wallet that only receives votes.'], ['Fee wallet', !!a.dev, 'Where project fees go. Changing it takes two administrators.'], ['Approver wallet', !!a.approver, 'Confirms results so deposits can be released. Use someone who isn\'t on the team. Changing it takes two administrators.'], ['Treasury wallet', !!a.treasury, 'Set on the Treasury page. Takes charge of deposits.'], ['Rules agreed', !d.isPreset, d.isPreset ? 'The starting rules are on. Save them once you and the owner agree.' : `Version ${d.version}, saved by ${esc(d.by)}.`],
+      ['Real deposits', d.switches.escrow, d.switches.escrow ? 'On.' : 'Off. The Xeris Wallet has to allow the task escrow first.'], ['Real payments', d.switches.pay, d.switches.pay ? 'On.' : 'Off.'], ['Real subnets', d.switches.native, d.switches.native ? 'On.' : 'Xeris doesn\'t have subnets yet.'], ['Independent security check', false, 'Someone who didn\'t build this has to test it before it opens for real.']];
+    view.innerHTML = `<p class="muted">Creator economy</p><h1>${d.stopped ? 'Paused' : d.mode === 'closed' ? 'Not open yet' : P ? 'Practice' : d.open ? 'Open' : 'Closed'}</h1><p class="why">${d.stopped ? esc(d.stopped.why || 'The team paused everything here.') : d.why.length ? esc(d.why[0]) : P ? `Deposits are ${d.switches.escrow ? 'real here, up to 1 XRS' : 'pretend here'}. Votes ${d.switches.pay ? 'and payments are' : 'are'} real, but tiny.` : 'People can apply and vote.'}</p><div class="acts"><a class="btn btn-ghost" href="/creators" target="_blank" rel="noopener">Open the public page</a></div>
+    ${d.waiting.map((x) => `<div class="only stop">${ic('alert-circle')}<div><b>New ${x.which === 'dev' ? 'fee' : 'approver'} wallet waiting</b><p>${esc(x.by)} asked for <code>${esc(x.address)}</code> on ${time(x.at)}.${x.by === user.id ? ' A different administrator has to confirm it.' : ' Check it with them another way, such as a call, before you confirm.'}</p>${can('solo') ? `<div class="acts">${x.by === user.id ? '' : `<button class="btn btn-gold" data-nok="${x.which}">Confirm it</button>`}<button class="btn btn-ghost" data-nno="${x.which}">Cancel it</button></div>` : ''}</div></div>`).join('')}
+    <section class="os"><h2>Projects</h2><div class="q">${list.map((p) => `<article data-n="${p.n}"><div class="h"><b>${esc(p.name)}</b><span class="s-${{ approved: 'approved', voting: 'proposed', pending: 'proposed', deposit: 'expired' }[p.status] || 'expired'}">${word[p.status]}</span></div><p>${p.hidden ? 'Text is hidden from the public. ' : ''}${esc(p.summary)}</p><p>${p.result ? `Yes ${nf(Number(p.result.yes) / 1e9)}, No ${nf(Number(p.result.no) / 1e9)} TWAX, ${nf(p.result.voters)} wallet${p.result.voters === 1 ? '' : 's'}.` : p.votes ? `Ends ${time(p.votes.endsAt)}.` : `Applied ${time(p.at)}.`}${p.subnet && !p.subnet.active ? ' Payments are paused.' : ''}</p>${can('solo') ? `<div class="acts"><a class="btn btn-ghost" href="/creators#project-${p.n}" target="_blank" rel="noopener">Open</a>${P && p.status === 'voting' && p.votes.endsAt > Date.now() ? '<button class="btn btn-gold" data-c="end">End vote now</button>' : ''}${p.subnet ? `<button class="btn btn-ghost" data-c="active">${p.subnet.active ? 'Pause payments' : 'Resume payments'}</button>` : ''}${p.votes ? '<button class="btn btn-ghost" data-n-notes>Comments</button>' : ''}<button class="btn btn-ghost" data-c="hide">${p.hidden ? 'Show text' : 'Hide text'}</button></div>` : ''}</article>`).join('') || '<p class="empty">Nobody has applied yet.</p>'}</div></section>
+    <section class="os cols"><div><h2>Wallets</h2>${kv([['Votes go to', ad(a.ballot)], ['Fees go to', ad(a.dev)], ['Approver', ad(a.approver)], ['Treasury', ad(a.treasury)]])}${can('team') ? `<div class="acts"><button class="btn btn-ghost" id="bal">${a.ballot ? 'Change' : 'Set'} voting address</button><button class="btn btn-ghost" data-w="approver">${a.approver ? 'Change' : 'Set'} approver</button><button class="btn btn-ghost" data-w="dev">${a.dev ? 'Change' : 'Set'} fee wallet</button></div>` : ''}</div>
+    <div><h2>Rules for new applications</h2>${kv([...Object.entries(d.fields).map(([k, f]) => [esc(f.label), rule(k, d.rules)]), ['Abstain counts', d.rules.abstainCounts ? 'Yes' : 'No', 't'], ['Deposit after a yes', esc(d.disposition[d.rules.disposition]), 't']])}<p class="when">${P ? 'Small numbers, so you can test alone. ' : ''}Applications already open keep the rules they started with.</p>${can('policy') ? '<div class="acts"><button class="btn btn-ghost" id="crr">Change rules</button></div>' : ''}</div></section>
+    <section class="os"><h2>Fees collected</h2>${kv([['Total', `${nf(Number(d.fees.total) / 1e9, 6)} XRS`, 'big'], ['Payments', nf(d.fees.count)], ['Average turnout', d.turnout.average == null ? 'No votes yet' : `${nf(d.turnout.average, 2)}%`, 't']])}</section>
+    <section class="os"><h2>Before it can open for real</h2><ul class="ck">${gate.map(([t, ok, n]) => `<li class="${ok ? 'pass' : 'unknown'}">${ic(ok ? 'confirm-circle' : 'minus')}<div><b>${t}</b><p>${n}</p></div></li>`).join('')}</ul></section>
+    ${can('pause') || can('resume') ? `<section class="os"><h2>Pause</h2><p class="empty">${d.stopped ? 'No applications or payments can start while this is on. Voting carries on.' : 'Stops new applications and payments. Voting carries on, and nobody can use this to take a deposit.'}</p><div class="acts">${d.stopped ? (can('resume') ? '<button class="btn btn-gold" id="crgo">Resume</button>' : '') : can('pause') ? '<button class="btn btn-red" id="crst">Pause creators</button>' : ''}</div></section>` : ''}`;
+    const addr = (title, text) => ({ title, text, button: 'Save address', extra: field('Public address', 'address', { attrs: 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60"' }) });
+    $('#bal')?.addEventListener('click', () => code(addr('Voting address', 'Use a wallet that does nothing else. Every vote sends it a tiny amount of XRS.'), { do: 'cr-address', which: 'ballot' }, 'Address saved'));
+    view.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { const which = b.dataset.w; confirmCode(addr(which === 'dev' ? 'Fee wallet' : 'Approver wallet', `${which === 'dev' ? 'Project fees go here.' : 'This person confirms results after a vote.'} ${d.admins > 1 || !P ? 'Another administrator has to confirm it before it changes.' : 'You\'re the only administrator on this test site, so it changes straight away.'}`), async (v) => { const r = await api('cr-dev', { ...v, which }); toast(r.state === 'waiting' ? 'Waiting for another administrator' : 'Address changed'); reload(); }); }));
+    view.querySelectorAll('[data-nok]').forEach((b) => b.addEventListener('click', () => { const x = d.waiting.find((w) => w.which === b.dataset.nok); code({ title: `Confirm the ${x.which === 'dev' ? 'fee' : 'approver'} wallet?`, text: `<code>${esc(x.address)}</code>`, button: 'Confirm it' }, { do: 'cr-dev', which: x.which, act: 'confirm', address: x.address }, 'Address changed'); }));
+    view.querySelectorAll('[data-nno]').forEach((b) => b.addEventListener('click', () => code({ title: 'Cancel the change?', button: 'Cancel the change', red: true }, { do: 'cr-dev', which: b.dataset.nno, act: 'cancel' }, 'Cancelled')));
+    $('#crr')?.addEventListener('click', () => confirmCode({ title: 'Rules for new applications', button: 'Save rules', extra: Object.entries(d.fields).map(([k, x]) => field(esc(x.label), k, { cls: 'n', value: d.rules[k], attrs: 'inputmode="decimal" autocomplete="off"', after: `<span>${x.unit}</span>` })).join('') + `<div><label for="f-dis">Deposit after a yes</label><div class="in"><select id="f-dis" name="disposition">${Object.entries(d.disposition).map(([k, t]) => `<option value="${k}"${k === d.rules.disposition ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div></div><div><label for="f-abs">Abstain counts toward the share needed</label><div class="in"><select id="f-abs" name="abstainCounts"><option value="false">No</option><option value="true"${d.rules.abstainCounts ? ' selected' : ''}>Yes</option></select></div></div>` }, async ({ code: c, ...rules }) => { await api('cr-rules', { rules, code: c }); toast('Rules saved'); reload(); }));
+    $('#crst')?.addEventListener('click', () => { sheet(`<form class="f"><h2 id="dlg-t">Pause creators?</h2><p>This takes effect straight away for everyone.</p>${field('Reason, shown to the public (optional)', 'why', { optional: true, attrs: 'maxlength="200"' })}<button class="btn btn-red wide" type="submit">Pause now</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`); onForm($('form', dlg), async (v) => { await api('cr-stop', { on: true, ...v }); dlg.close(); toast('Paused', 'x-lock'); reload(); }); });
+    $('#crgo')?.addEventListener('click', () => code({ title: 'Resume?', text: 'Check that the reason for the pause is fixed.', button: 'Resume' }, { do: 'cr-stop', on: false }, 'Resumed'));
+    const comments = async (n) => {
+      const r = await fetch(`/api/creators?do=project&n=${n}&t=${Date.now()}`).then((x) => x.json()); if (!r.ok) throw new Error(r.error || 'Can\'t load the comments.');
+      sheet(`<div class="bx"><h2 id="dlg-t">Comments</h2><div class="q">${r.notes.map((c) => `<article><p class="note">${esc(c.text)}</p><p>${esc(short(c.wallet))}, ${time(c.at)}</p><div class="acts"><button class="btn btn-ghost" type="button" data-cw="${esc(c.wallet)}" data-on="${c.hidden ? '' : 1}">${c.hidden ? 'Show again' : 'Hide'}</button></div></article>`).join('') || '<p class="empty">No comments yet.</p>'}</div><button class="btn btn-ghost wide" type="button" data-close>Close</button></div>`);
+      dlg.querySelectorAll('[data-cw]').forEach((b) => b.addEventListener('click', async () => { b.disabled = true; try { await api('cr-note', { n, wallet: b.dataset.cw, on: !!b.dataset.on }); await comments(n); } catch (e) { toast(e.message, 'alert-circle'); b.disabled = false; } }));
+    };
+    view.querySelectorAll('[data-n-notes]').forEach((b) => b.addEventListener('click', () => comments(Number(b.closest('article').dataset.n)).catch((e) => toast(e.message, 'alert-circle'))));
+    view.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', async () => { const n = Number(b.closest('article').dataset.n), p = list.find((x) => x.n === n), w = b.dataset.c; b.disabled = true; try { await api('cr-' + w, { n, on: w === 'hide' ? !p.hidden : w === 'active' ? !p.subnet.active : undefined }); toast({ end: 'Ended. The result comes in about 5 minutes', hide: p.hidden ? 'Text is public again' : 'Text hidden', active: p.subnet?.active ? 'Payments paused' : 'Payments resumed' }[w]); reload(); } catch (e) { toast(e.message, 'alert-circle'); b.disabled = false; } }));
   },
   activity(d) {
     let items = d.items;

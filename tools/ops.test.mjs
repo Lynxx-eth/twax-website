@@ -113,6 +113,22 @@ test('each role can do only its own actions', async () => {
   assert.equal((await people.fina.c.get('team')).status, 403);
   assert.equal((await people.vera.c.get('overview')).status, 200);
 });
+test('creators: each role can do only its own actions, and settings need a code', async () => {
+  const boss = people.boss.c, A = '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1', B = '4fYNw3dojWmQ4dXtSGE9epjRGy9pFSx62YypT7avPYvA', PRE = require('../api/_lib/gov.js').PRACTICE;
+  const denied = { vera: ['cr-rules', 'cr-address', 'cr-dev', 'cr-hide', 'cr-note', 'cr-active', 'cr-stop', 'cr-end'], otto: ['cr-rules', 'cr-address', 'cr-dev', 'cr-hide', 'cr-note', 'cr-active', 'cr-end'], fina: ['cr-address', 'cr-dev', 'cr-hide', 'cr-note', 'cr-active', 'cr-end'] };
+  for (const [n, acts] of Object.entries(denied)) for (const a of acts) assert.equal((await people[n].c.post(a, { n: 1, on: true, which: 'ballot', address: A, wallet: A, rules: PRE, code: people[n] && code(people[n]) })).status, 403, `${n} ${a}`);
+  assert.equal((await people.otto.c.post('cr-stop', { on: false, code: code(people.otto) })).status, 403, 'an operator can pause but not resume');
+  assert.equal((await new Client('8.8.8.8').post('cr-stop', { on: true })).status, 401);
+  for (const [a, b] of [['cr-rules', { rules: PRE }], ['cr-address', { which: 'ballot', address: A }], ['cr-dev', { address: A }], ['cr-stop', { on: false }]]) assert.equal((await boss.post(a, { ...b, code: '000000' })).status, 400, `${a} needs a code`);
+  assert.equal((await boss.post('cr-address', { which: 'ballot', address: A, code: code(people.boss) })).status, 200);
+  assert.equal((await boss.post('cr-address', { which: 'dev', address: B, code: code(people.boss) })).status, 400, 'the fee wallet can\'t be set the short way');
+  assert.equal((await boss.post('cr-dev', { address: 'abandon ability able about above absent absorb abstract absurd abuse access accident', code: code(people.boss) })).status, 400);
+  assert.equal((await boss.get('creators')).addresses.ballot, A);
+  assert.equal((await people.fina.c.post('cr-rules', { rules: { ...PRE, taxPct: '11' }, code: code(people.fina) })).status, 400);
+  assert.equal((await people.otto.c.post('cr-stop', { on: true, why: 'test' })).status, 200);
+  assert.equal((await boss.get('creators')).stopped.why, 'test');
+  assert.equal((await people.fina.c.post('cr-stop', { on: false, code: code(people.fina) })).status, 200);
+});
 test('an invite works once', async () => {
   const { token } = await people.boss.c.post('invite', { role: 'viewer', code: code(people.boss) });
   const a = new Client(), s1 = await a.post('invite-start', { token }), s2 = await new Client().post('invite-start', { token });

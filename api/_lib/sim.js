@@ -6,7 +6,8 @@ const NET_FEE = 1_000_000n; // 0.001 XRS, the flat Xeris network fee
 const BPS = 10_000n;
 
 function parseUnits(v, dec = 9) {
-  const s = String(v ?? '').replace(/[,\s]/g, '');
+  // a comma is only accepted between thousands. "0,5" is refused, because reading it as 5 would be ten times too much
+  let s = String(v ?? '').replace(/\s/g, ''); if (s.includes(',')) { if (!/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(s)) return null; s = s.replace(/,/g, ''); }
   if (!new RegExp(`^\\d{1,12}(\\.\\d{1,${dec}})?$`).test(s)) return null;
   const [a, b = ''] = s.split('.');
   return BigInt(a) * 10n ** BigInt(dec) + BigInt(b.padEnd(dec, '0'));

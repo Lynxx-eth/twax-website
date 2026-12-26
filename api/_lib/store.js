@@ -1,5 +1,6 @@
 // Small Redis client for the operations dashboard (Upstash REST, no dependencies).
 // Preview and production use separate keys, so testing can never touch live records.
+const { randomUUID } = require('node:crypto');
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const PREFIX = `twax:${process.env.VERCEL_ENV || 'local'}:`;
@@ -43,8 +44,10 @@ function memRun([cmd, key, ...a]) {
       mem.set(key, { v: String(a[0]), exp: i >= 0 ? Date.now() + Number(o[i + 1]) * 1000 : 0 });
       return 'OK';
     }
+    case 'EXISTS': return e ? 1 : 0;
     case 'DEL': return mem.delete(key) ? 1 : 0;
     case 'INCR': { const n = Number(e?.v || 0) + 1; mem.set(key, { v: String(n), exp: e?.exp || 0 }); return n; }
+    case 'HINCRBY': { const h = e?.v || {}; h[a[0]] = String(BigInt(h[a[0]] || 0) + BigInt(a[1])); mem.set(key, { v: h, exp: 0 }); return h[a[0]]; }
     case 'EXPIRE': if (!e || (a[1] === 'NX' && e.exp)) return 0; e.exp = Date.now() + Number(a[0]) * 1000; return 1;
     case 'HSET': { const h = e?.v || {}; for (let i = 0; i < a.length; i += 2) h[a[i]] = String(a[i + 1]); mem.set(key, { v: h, exp: 0 }); return 1; }
     case 'HGET': return e?.v?.[a[0]] ?? null;
@@ -89,9 +92,9 @@ async function underLimit(key, max, seconds) {
 }
 // Runs fn while holding a short lock, so two people can't change one record at once.
 async function withLock(name, fn) {
-  const got = await run('SET', 'lock:' + name, '1', 'NX', 'EX', 15); // longer than any request can run, so it can't end while still in use
+  const k = 'lock:' + name, mine = randomUUID(), got = await run('SET', k, mine, 'NX', 'EX', 35); // longer than any request can run, so it can't end while still in use
   if (!got) return null;
-  try { return await fn(); } finally { await run('DEL', 'lock:' + name).catch(() => {}); }
+  try { return await fn(); } finally { try { if ((await run('GET', k)) === mine) await run('DEL', k); } catch (_) {} } // never removes someone else's lock
 }
 
 module.exports = { ready, run, tx, getObj, hashAll, list, underLimit, withLock, StoreError, _mem: mem };

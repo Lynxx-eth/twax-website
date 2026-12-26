@@ -59,6 +59,8 @@ function hashLinks() {
     let t = null; try { t = document.querySelector(id); } catch (_) {}
     if (!t) return;
     e.preventDefault();
+    // pages that react to the address (Creators) have to hear about it
+    if (location.hash !== id && !a.classList.contains('skip')) { history.pushState(null, '', location.pathname + location.search + id); dispatchEvent(new HashChangeEvent('hashchange')); }
     if (lenis) lenis.scrollTo(t, { offset: -80 }); else t.scrollIntoView({ behavior: RM ? 'auto' : 'smooth' });
     if (a.classList.contains('skip')) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
   });

@@ -1,0 +1,74 @@
+<section class="phero">
+  <div class="stage" id="stage"></div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <div class="crumb"><span class="ic"><i data-i="x-cube"></i></span>Creators</div>
+    <h1 class="h-page" data-split>Bring your project. TWAX holders decide.</h1>
+    <p class="lead">Apply with a deposit you get back if holders say no. If they say yes, your project joins TWAX and people can pay it in XRS.</p>
+    <div class="ctas"><a class="btn btn-gold" href="#apply"><i data-i="arrow-down"></i>Apply</a><a class="btn btn-ghost" href="#projects">See projects</a></div>
+  </div>
+</section>
+
+<section class="cstat" aria-label="Status"><div class="wrap" id="cstat" role="status"><p>Loading the latest from Xeris.</p></div></section>
+
+<section class="sec sec-tight" id="projects">
+  <div class="wrap">
+    <div id="detail" hidden></div>
+    <div id="listing">
+      <h2 class="h-sec">Projects</h2>
+      <div class="cfil" role="group" aria-label="Which projects to show" id="cfil"></div>
+      <div class="plist" id="plist"></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec band-face" id="how">
+  <div class="wrap">
+    <h2 class="h-sec" data-split>From idea to approved</h2>
+    <ol class="csteps">
+      <li><b>Apply</b><p>Describe your project and sign with your Xeris wallet. Signing is free.</p></li>
+      <li><b>Lock the deposit</b><p>Xeris holds it while people vote. It can be paid to TWAX only if two wallets agree: the TWAX treasury and an approver.</p></li>
+      <li><b>Holders vote</b><p>1 TWAX is 1 vote. We save who holds what before voting opens, so nobody can buy votes later.</p></li>
+      <li><b>Yes or no</b><p>After a yes, your project opens for payments. After a no, or if too few people vote, you get the whole deposit back.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec" id="apply">
+  <div class="wrap split capply">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Apply</h2>
+      <p class="lead">Everything you write here becomes public once the deposit is made.</p>
+      <dl class="ckv" id="rules"></dl>
+    </div>
+    <div id="applybox"><p class="muted">Loading.</p></div>
+  </div>
+</section>
+
+<section class="sec band-gold" id="fees">
+  <div class="wrap">
+    <h2 class="h-sec">Where the fees go</h2>
+    <p class="lead" style="color:#1b1800">A small part of every payment to a project goes to the TWAX fee wallet first. If the fee can't be paid, the payment doesn't go ahead.</p>
+    <div class="cfees" id="feebox"></div>
+  </div>
+</section>
+
+<section class="sec" id="check">
+  <div class="wrap split" style="align-items:start">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Check it yourself</h2>
+      <p class="lead">Votes are tiny XRS payments on Xeris. The amount says which project and which answer, so anyone can recount them.</p>
+      <p class="muted">This site does the counting and the TWAX team carries out the result. Xeris doesn't enforce it, which is why everything needed for a recount is public.</p>
+      <dl class="ckv" id="addrs"></dl>
+    </div>
+    <div class="stack">
+      <h3 class="h-sub">What the team can't do from its dashboard</h3>
+      <ul class="ticks" id="cant"></ul>
+      <h3 class="h-sub" style="margin-top:34px">Waiting for Xeris</h3>
+      <ul class="cwait" id="cwait"></ul>
+      <h3 class="h-sub" style="margin-top:34px">Latest changes</h3>
+      <ul class="clog" id="clog"></ul>
+    </div>
+  </div>
+</section>
+<dialog id="cdlg" aria-labelledby="cdlg-t"></dialog>
