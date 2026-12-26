@@ -266,7 +266,7 @@ test('payments: two taps can\'t charge the fee twice', async () => {
 test('payments: fee and payment together when the wallet allows it, and the native way once Xeris has it', async () => {
   const n = await shop({ CREATORS_SPLIT: 'on' }), y = await post('pay-new', { n, address: W.payer.a, amountXrs: '1' }), r = await confirm(W.payer, { kind: 'pay', payment: y.payment }); assert.equal(r.part, 'both'); assert.equal((await get('payment', `&id=${y.payment}`)).next, null);
   process.env.CREATORS_NATIVE = 'on'; assert.equal((await get('overview')).switches.native, false, 'the switch alone isn\'t enough'); for (const bad of ['{"register":11,"transfer":12}', '{"register":62}', 'x', '{"register":62,"transfer":62}']) { process.env.XERIS_SUBNET_IX = bad; assert.equal((await get('overview')).switches.native, false, bad); }
-  process.env.XERIS_SUBNET_IX = '{"register":62,"transfer":63}'; const z = await post('pay-new', { n, address: W.payer.a, amountXrs: '1' }), s = await post('start', { kind: 'pay', payment: z.payment, address: W.payer.a }); assert.equal(s.part, 'native');
+  process.env.XERIS_SUBNET_IX = '{"register":62,"transfer":63}'; const z = await post('pay-new', { n, address: W.payer.a, amountXrs: '1' }), s = await post('start', { kind: 'pay', payment: z.payment, address: W.payer.a }); assert.equal(s.part, 'both', 'not before the subnet is registered');
 });
 test('practice payments follow the exact subnet rules, including undoing everything when the fee fails', async () => {
   const n = await shop(); delete process.env.CREATORS_PAY; const a = await post('practice-pay', { n, amountXrs: '250' }); assert.deepEqual([a.went, a.fee, a.net], [true, '2.5', '247.5']); const b = await post('practice-pay', { n, amountXrs: '250', breakIt: true }); assert.equal(b.went, false);
@@ -394,4 +394,22 @@ test('the treasury rules refuse a decimal comma instead of saving ten times more
 test('one block that can\'t be read near the end doesn\'t hold up a result', async () => {
   const n = await open(W.ann); await vote('bob', n, 'yes'); await vote('cat', n, 'yes'); const ends = (await get('project', `&n=${n}`)).project.vote.endsAt; later(ends - Date.now() + 40 * MIN); net._clear(); const c = await net.readChain(), right = await cr._.slotAt(ends, c), real = chain.get;
   for (const off of [0, 1]) { for (const k of [...store._mem.keys()]) if (k.includes('cr:end:')) store._mem.delete(k); net._forget(); chain.get = function (u) { return new RegExp(`/${right + off}(\\?|$)`).test(u) ? null : Chain.prototype.get.call(this, u); }; const s = await cr._.slotAt(ends, c); assert.ok(s !== null && Math.abs(s - right) <= 1, `${off}: ${s} for ${right}`); } chain.get = real;
+});
+
+/* ---- ready for the day Xeris has subnets ---- */
+test('the whole way with real subnets: yes, register, pay in one step, and back to two steps if the fee wallet changes', async () => {
+  const n = await shop({ CREATORS_NATIVE: 'on', XERIS_SUBNET_IX: '{"register":62,"transfer":63}' }); chain.governor = W.treasury.a; let d = await get('project', `&n=${n}`); assert.deepEqual([d.step.step, d.step.who], ['register', W.treasury.a]);
+  assert.equal((await post('start', { kind: 'step', n, address: W.eve.a })).status, 403); assert.equal((await confirm(W.treasury, { kind: 'step', n })).state, 'done'); d = await get('project', `&n=${n}`); assert.equal(d.step, null); assert.equal(d.project.subnet.onChain.feeWallet, W.dev.a); assert.deepEqual(chain.subnets.get(`twax-${n}`), { owner: W.ann.a, bps: 100, fee: W.dev.a });
+  const was = (w) => chain.xrs.get(W[w].a) || 0n, a = [was('dev'), was('ann')], y = await post('pay-new', { n, address: W.payer.a, amountXrs: '1' }), r = await confirm(W.payer, { kind: 'pay', payment: y.payment }); assert.equal(r.part, 'native'); assert.equal(r.state, 'done');
+  assert.equal(was('dev') - a[0], 10000000n); assert.equal(was('ann') - a[1], 990000000n); assert.equal((await get('payment', `&id=${y.payment}`)).next, null); const o = await get('overview'); assert.equal(o.fees.total, '10000000'); assert.equal(o.fees.count, 1);
+  await store.run('SET', 'cr:addr', JSON.stringify({ ...JSON.parse(await store.run('GET', 'cr:addr')), dev: W.eve.a })); const z = await post('pay-new', { n, address: W.payer.a, amountXrs: '1' }), s = await post('start', { kind: 'pay', payment: z.payment, address: W.payer.a }); assert.equal(s.part, 'tax', 'Xeris would still pay the old fee wallet');
+});
+test('a registration that fails on Xeris changes nothing and can be tried again', async () => {
+  const n = await shop({ CREATORS_NATIVE: 'on', XERIS_SUBNET_IX: '{"register":62,"transfer":63}' }); assert.notEqual((await confirm(W.treasury, { kind: 'step', n })).state, 'done'); let d = await get('project', `&n=${n}`); assert.equal(d.project.subnet.onChain, undefined); assert.equal(d.step.step, 'register'); chain.governor = W.treasury.a; later(8000); assert.equal((await confirm(W.treasury, { kind: 'step', n })).state, 'done');
+});
+test('whatever layout Xeris picks can be set without changing code, and unsafe ones are refused', () => {
+  const A = W.ann.a, L = (r, t) => JSON.stringify({ register: r, transfer: t }), T = { ix: 71, fields: ['amount:u64', 'id:str32', 'from:key'] }, R = { ix: 70, fields: ['owner:key', 'bps:u16', 'id:str', 'feeWallet:key'] };
+  const l = sub.layout(L(R, T)), b = sub.encode(l.transfer, { id: 'ab', from: A, amount: 5n }); assert.equal(b.toString('hex'), '47000000' + '0500000000000000' + '02000000' + '6162' + W.ann.pub.toString('hex')); assert.equal(sub.encode(l.register, { owner: A, bps: 100, id: 'x', feeWallet: A }).length, 4 + 32 + 2 + 9 + 32);
+  for (const [r, t, why] of [[{ ix: 11, fields: R.fields }, T, /above 61/], [{ ix: 70, fields: ['id:str', 'owner:str', 'bps:u32'] }, T, /feeWallet/], [R, { ix: 71, fields: ['id:str'] }, /amount/], [R, { ix: 70, fields: T.fields }, /same number/], [R, { ix: 71, fields: ['id:str', 'amount:f64'] }, /type/], [R, { ix: 71, fields: ['id:str', 'amount:u64', 'secret:str'] }, /isn't a value/], [R, { ix: 71, fields: ['id:str', 'id:str', 'amount:u64'] }, /twice/]]) assert.throws(() => sub.layout(L(r, t)), why);
+  assert.throws(() => sub.encode(l.register, { owner: A, bps: 70000, id: 'x', feeWallet: A }), /fit/); assert.throws(() => sub.encode(l.transfer, { id: 'x', from: A }), /amount/); assert.throws(() => sub.layout('constructor'));
 });

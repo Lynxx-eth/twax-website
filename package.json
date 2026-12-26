@@ -8,6 +8,7 @@
     "icons": "node gen-icons.cjs",
     "serve": "cd site && python3 -m http.server 8080",
     "dev": "node tools/dev-server.mjs",
+    "lab": "node tools/lab.mjs",
     "pdf": "python3 tools/whitepaper_pdf.py"
   },
   "license": "ISC",

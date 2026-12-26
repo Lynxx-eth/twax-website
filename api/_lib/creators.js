@@ -391,7 +391,14 @@ async function practiceDeposit(ctx, b) {
 }
 
 /* ---- the next step of a real deposit, and whose wallet has to confirm it ---- */
+// After a yes and once the deposit is settled, the subnet is registered on Xeris. Until then, and
+// whenever the fee wallet has changed since, payments go the ordinary way in two steps.
+const governor = async () => net.realAddress(process.env.XERIS_SUBNET_GOVERNOR || '') || (await getTreasury());
 async function nextStep(p) {
+  const s = await depositStep(p); if (s || p.status !== 'approved' || !p.subnet?.active || p.subnet.onChain || !subnet.native.ready()) return s;
+  const [addr, who] = await Promise.all([getAddr(), governor()]); return addr.dev && who ? { step: 'register', who } : null;
+}
+async function depositStep(p) {
   const e = p.escrow, sw = gov.switches(); if (!sw.escrow || (e && e.practice)) return null;
   const [addr, treasury] = await Promise.all([getAddr(), getTreasury()]);
   if (p.status === 'deposit') return { step: 'post', who: p.wallet };
@@ -402,7 +409,7 @@ async function nextStep(p) {
   if (e.state === 'submitted') return { step: 'verify', who: e.approver };
   return null;
 }
-const STEP_TEXT = { post: 'Lock the deposit', identity: 'Register the TWAX treasury on Xeris', claim: 'Take charge of the deposit so voting can open', complete: 'Report the result', verify: 'Confirm the result and release the deposit' };
+const STEP_TEXT = { post: 'Lock the deposit', identity: 'Register the TWAX treasury on Xeris', claim: 'Take charge of the deposit so voting can open', complete: 'Report the result', verify: 'Confirm the result and release the deposit', register: 'Register the subnet on Xeris' };
 
 /* ---- transactions wallets confirm ---- */
 const jobKey = (id) => 'cr:job:' + id;
@@ -443,6 +450,10 @@ const JOBS = {
       ix = txs.lockTask({ id: ref.taskId, title: `TWAX application ${p.n}`, note: `Deposit. Returned unless TWAX holders approve. ${p.hash}`, amount: cost, expires: ref.expires, approver: addr.approver });
     } else if (s.step === 'identity') ix = txs.identity(from, 'TWAX');
     else if (s.step === 'claim') ix = txs.claimTask(p.escrow.taskId, from);
+    else if (s.step === 'register') {
+      Object.assign(ref, { feeWallet: (await getAddr()).dev, bps: p.subnet.bps, sid: p.subnet.id });
+      ix = subnet.native.register({ id: ref.sid, name: p.name.slice(0, 60), owner: p.wallet, bps: ref.bps, feeWallet: ref.feeWallet, proposal: p.vote.snapHash, by: from });
+    }
     else ix = txs.settleTask(p.escrow.taskId, s.step, s.step === 'complete' ? `approved ${p.vote.snapHash.slice(0, 32)} block ${p.vote.endSlot}` : '');
     return build('step', from, [ix], cost, ref);
   },
@@ -452,7 +463,7 @@ const JOBS = {
     const p = await getProject(y.n); need(p?.subnet?.active || y.tax.done, 409, 'This project is paused, so it can\'t be paid right now.');
     need(y.tax.done || Date.now() - y.at < 36e5, 409, 'That payment is too old. Start again.');
     const list = [], fee = BigInt(y.fee), net_ = BigInt(y.net); let cost = 0n;
-    if (s.next === 'native') { list.push(subnet.native.transfer({ id: p.subnet.id, from, amount: y.value })); cost = BigInt(y.value); }
+    if (s.next === 'native') { list.push(subnet.native.transfer({ id: p.subnet.id, from, amount: y.value, owner: y.to, feeWallet: y.dev })); cost = BigInt(y.value); }
     else { if (s.next !== 'net') { list.push(txs.pay(from, y.dev, fee)); cost += fee; } if (s.next !== 'tax') { list.push(txs.pay(from, y.to, net_)); cost += net_; } }
     // the first step also checks there is enough for the second, so nobody pays only the fee
     if (s.next === 'tax') { const t = await net.readTreasury(from); need(t.xrs == null || t.xrs >= fee + net_ + FEE * 2n, 409, `This wallet needs at least ${xrsText(fee + net_ + FEE * 2n)} XRS for this.`); }
@@ -537,6 +548,7 @@ async function effect(job, v) {
     delete p.pending; if (!ok) return [];
     const s = job.ref.step;
     if (s === 'post') { p.escrow = { practice: false, state: 'locked', amount: job.ref.amount, taskId: job.ref.taskId, expires: job.ref.expires, approver: job.ref.approver, slot: v.slot || job.slot, sigs: { post: job.sig }, at: Date.now() }; p.status = 'pending'; return note('deposit', `Deposit locked on Xeris for ${label(p)}.`); }
+    if (s === 'register') { if (p.subnet) p.subnet.onChain = { feeWallet: job.ref.feeWallet, bps: job.ref.bps, sig: job.sig, slot: v.slot || job.slot, at: Date.now() }; return note('subnet', `The subnet for ${label(p)} is now registered on Xeris.`); }
     if (p.escrow) (p.escrow.sigs ||= {})[s] = job.sig;
     if (AFTER[s] && p.escrow) p.escrow.state = AFTER[s];
     if (s === 'claim') p.escrow.claimant = job.from;
@@ -576,8 +588,8 @@ async function payChange(id, fn) {
 }
 async function payState(y) {
   if (y.tax.done && y.sent.done) return { next: null, pending: null };
-  const both = !y.tax.done && !y.sent.done;
-  return { pending: y.pending && (await getJob(y.pending)) ? y.pending : null, next: both && subnet.native.ready() ? 'native' : both && gov.switches().split && BigInt(y.fee) > 0n ? 'both' : !y.tax.done ? 'tax' : 'net' };
+  const both = !y.tax.done && !y.sent.done, on = both && subnet.native.ready() ? (await getProject(y.n))?.subnet?.onChain : null, native = !!on && on.feeWallet === y.dev && on.bps === y.bps; // only when Xeris would split it exactly as we said
+  return { pending: y.pending && (await getJob(y.pending)) ? y.pending : null, next: native ? 'native' : both && gov.switches().split && BigInt(y.fee) > 0n ? 'both' : !y.tax.done ? 'tax' : 'net' };
 }
 // A payment whose fee was paid but whose second step wasn't, so it can be finished from any device.
 const owed = async (from, n) => { for (const id of Object.keys(await store.hashAll(`cr:half:${n}:${from}`)).slice(0, 10)) { const y = await getPayment(id); if (y && y.tax.done && !y.sent.done) return { id, value: xrsText(y.value) }; } return null; };

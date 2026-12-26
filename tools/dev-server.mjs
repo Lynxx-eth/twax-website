@@ -19,6 +19,7 @@ http.createServer(async (req, res) => {
   let p = decodeURIComponent(u.pathname);
   // the same security headers Vercel sends, so the CSP is tested locally too
   for (const h of HEADERS) res.setHeader(h.key, h.value);
+  if (globalThis.twaxLab && p.startsWith('/__lab/')) return globalThis.twaxLab.handle(p, u, req, res); // only in tools/lab.mjs
   // functions
   if (p.startsWith('/api/')) {
     const f = join(process.cwd(), p + '.js');
@@ -32,5 +33,6 @@ http.createServer(async (req, res) => {
   if (!file(f) && file(f + '.html')) f += '.html';
   if (!file(f)) { res.writeHead(404, { 'Content-Type': TYPES['.html'] }); return res.end(readFileSync(join(ROOT, '404.html'))); }
   res.writeHead(200, { 'Content-Type': TYPES[extname(f)] || 'application/octet-stream' });
+  if (globalThis.twaxLab && f.endsWith('.html')) return res.end(readFileSync(f, 'utf8').replace('<head>', '<head><script src="/__lab/wallet.js"></script>'));
   res.end(readFileSync(f));
-}).listen(PORT, () => console.log(`TWAX dev server: http://localhost:${PORT}`));
+}).listen(PORT, globalThis.twaxLab ? '127.0.0.1' : undefined, () => console.log(`TWAX dev server: http://localhost:${PORT}`));

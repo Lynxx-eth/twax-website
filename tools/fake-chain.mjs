@@ -13,7 +13,7 @@ export function wallet(seed) {
 }
 const json = (v) => JSON.stringify(v, (_, x) => (typeof x === 'bigint' ? `#${x}#` : x)).replace(/"#(\d+)#"/g, '$1');
 export class Chain {
-  constructor() { Object.assign(this, { t0: Date.now(), base: 780337, pace: 4000, xrs: new Map(), twax: new Map(), rows: [], txs: new Map(), tasks: new Map(), ids: new Set(), row: 1, mode: '', oldest: 0, holdersOk: true, pageSize: 200, keepBlocks: 1e9 }); }
+  constructor() { Object.assign(this, { t0: Date.now(), base: 780337, pace: 4000, xrs: new Map(), twax: new Map(), rows: [], txs: new Map(), tasks: new Map(), ids: new Set(), row: 1, mode: '', oldest: 0, holdersOk: true, pageSize: 200, keepBlocks: 1e9, subnets: new Map(), governor: null }); }
   slot(t = Date.now()) { return this.base + Math.floor((t - this.t0) / this.pace); }
   at(slot) { return this.t0 + (slot - this.base) * this.pace; }
   fund(a, xrs, twax = 0n) { this.xrs.set(a, (this.xrs.get(a) || 0n) + xrs); if (twax) this.twax.set(a, (this.twax.get(a) || 0n) + twax); }
@@ -35,6 +35,9 @@ export class Chain {
         else if (w === 'cancel') { no(t.status === 'open' && me === t.poster, 'cannot cancel'); t.status = 'cancelled'; this.xrs.set(me, this.xrs.get(me) + t.reward); } else no(false, 'bad step');
         return { tx_type: 'resolve_task', from: me, to: t.task_id, amount: 0n }; }
     }
+    // What we asked Xeris for (docs/SUBNET-SPEC.md). Off unless a governor is set, as on the real network.
+    if (this.governor && d.readUInt32LE(0) === 62) { const id = str(), name = str(), owner = str(), bps = u32(), fee = str(), proof = str(); no(o === d.length && me === this.governor && !this.subnets.has(id) && name && bps <= 1000 && fee && proof, 'cannot register'); this.subnets.set(id, { owner, bps, fee }); return { tx_type: 'register_subnet', from: me, to: id, amount: 0n }; }
+    if (this.governor && d.readUInt32LE(0) === 63) { const id = str(), from = str(), n = u64(), t = this.subnets.get(id); no(o === d.length && t && from === me && n > 0n && from !== t.owner && (this.xrs.get(me) || 0n) >= n, 'cannot pay'); const tax = (n * BigInt(t.bps)) / 10000n; if (tax) this.move(me, t.fee, tax); this.move(me, t.owner, n - tax); return { tx_type: 'subnet_transfer', from: me, to: t.owner, amount: n }; }
     throw new Error('unknown instruction');
   }
   submit(raw) {

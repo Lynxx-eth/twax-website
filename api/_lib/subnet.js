@@ -51,16 +51,45 @@ function apply(state, op) {
 }
 
 /* ---- the real thing, once Xeris has it ----
-   Xeris hasn't published subnet instructions, so their numbers aren't known and nothing here can be
-   sent. When Xeris gives them to us, they go into XERIS_SUBNET_IX in Vercel, for example
-   {"register":62,"transfer":63}, and CREATORS_NATIVE is set to "on". The field order below is our
-   proposal, so it must be checked against theirs first. */
-function numbers() {
-  try { const j = JSON.parse(process.env.XERIS_SUBNET_IX || ''); return ['register', 'transfer'].every((k) => Number.isInteger(j[k]) && j[k] > 61 && j[k] < 100000) && j.register !== j.transfer ? j : null; } catch (_) { return null; }
-}
-const native = {
-  ready: () => process.env.CREATORS_NATIVE === 'on' && !!numbers(),
-  register: ({ id, name, owner, bps, devWallet, proposal }) => { const n = numbers(); if (!native.ready()) throw new Error('Xeris has no subnets yet'); return Buffer.concat([u32(n.register), str(id), str(name), str(owner), u32(bps), str(devWallet), str(proposal)]); },
-  transfer: ({ id, from, amount }) => { const n = numbers(); if (!native.ready()) throw new Error('Xeris has no subnets yet'); return Buffer.concat([u32(n.transfer), str(id), str(from), u64(amount)]); },
+   Xeris hasn't published subnet instructions, so nothing here can be sent today. When they do, their
+   layout goes into XERIS_SUBNET_IX in Vercel. No code has to change:
+     {"register":{"ix":62,"fields":["id:str","name:str","owner:str","bps:u32","feeWallet:str","proposal:str"]},
+      "transfer":{"ix":63,"fields":["id:str","from:str","amount:u64"]}}
+   A bare number, like {"register":62,"transfer":63}, means our own proposal below. Check any layout
+   against an example from Xeris first, with tools/subnet-check.mjs. CREATORS_NATIVE=on switches it on. */
+const PROPOSED = { register: ['id:str', 'name:str', 'owner:str', 'bps:u32', 'feeWallet:str', 'proposal:str'], transfer: ['id:str', 'from:str', 'amount:u64'] };
+// what each instruction may carry, and what it can't work without
+const VALUES = { register: ['id', 'name', 'owner', 'bps', 'feeWallet', 'proposal', 'by'], transfer: ['id', 'from', 'amount', 'owner', 'feeWallet'] }, MUST = { register: ['id', 'owner', 'bps', 'feeWallet'], transfer: ['id', 'amount'] };
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function key32(a) { let n = 0n; for (const c of String(a)) { const d = B58.indexOf(c); if (d < 0) throw new RangeError('not an address'); n = n * 58n + BigInt(d); } const h = n.toString(16); if (h.length > 64) throw new RangeError('not an address'); return Buffer.from(h.padStart(64, '0'), 'hex'); }
+const whole = (v, bits) => { const n = BigInt(v); if (n < 0n || n >> BigInt(bits)) throw new RangeError('that number doesn\'t fit'); return n; };
+const TYPE = {
+  str, key: key32, bool: (v) => Buffer.from([v ? 1 : 0]), u8: (v) => Buffer.from([Number(whole(v, 8))]), u32: (v) => u32(Number(whole(v, 32))), u64: (v) => u64(whole(v, 64)),
+  u16: (v) => { const b = Buffer.alloc(2); b.writeUInt16LE(Number(whole(v, 16))); return b; },
+  str32: (v) => { const b = Buffer.from(String(v)); return Buffer.concat([u32(b.length), b]); }, // text with a 4-byte length
 };
-module.exports = { MAX_BPS, split, bpsOf, fresh, apply, native };
+// { register: { ix, fields }, transfer: { ix, fields } }, or throws with the reason in plain words
+function layout(text) {
+  let j; try { j = JSON.parse(text || ''); } catch (_) { throw new Error('XERIS_SUBNET_IX is empty or isn\'t valid JSON'); }
+  const out = {};
+  for (const k of ['register', 'transfer']) {
+    const v = typeof j?.[k] === 'number' ? { ix: j[k], fields: PROPOSED[k] } : j?.[k];
+    if (!Number.isInteger(v?.ix) || v.ix <= 61 || v.ix > 99999) throw new Error(`${k}: the instruction number has to be above 61, because lower ones already mean something else`);
+    if (!Array.isArray(v.fields) || !v.fields.length || v.fields.length > 12) throw new Error(`${k}: the list of fields is missing`);
+    const fields = v.fields.map((f) => { const [name, type, more] = String(f).split(':'); if (more !== undefined || !VALUES[k].includes(name)) throw new Error(`${k}: "${f}" isn't a value we have. We have ${VALUES[k].join(', ')}`); if (!Object.hasOwn(TYPE, type || '')) throw new Error(`${k}: "${f}" needs a type: ${Object.keys(TYPE).join(', ')}`); return [name, type]; });
+    if (new Set(fields.map((f) => f[0])).size !== fields.length) throw new Error(`${k}: a field is listed twice`);
+    for (const m of MUST[k]) if (!fields.some((f) => f[0] === m)) throw new Error(`${k}: "${m}" is missing, and it isn't safe to send without it`);
+    out[k] = { ix: v.ix, fields };
+  }
+  if (out.register.ix === out.transfer.ix) throw new Error('register and transfer can\'t have the same number');
+  return out;
+}
+const encode = (l, values) => Buffer.concat([u32(l.ix), ...l.fields.map(([name, type]) => { if (values[name] === undefined || values[name] === null) throw new Error(`no value for ${name}`); return TYPE[type](values[name]); })]);
+const current = () => { try { return layout(process.env.XERIS_SUBNET_IX); } catch (_) { return null; } };
+const locked = () => { if (!native.ready()) throw new Error('Xeris has no subnets yet'); return current(); };
+const native = {
+  ready: () => process.env.CREATORS_NATIVE === 'on' && !!current(),
+  register: (v) => { split(1n, v.bps); return encode(locked().register, v); },
+  transfer: (v) => { split(v.amount, 0); return encode(locked().transfer, v); },
+};
+module.exports = { MAX_BPS, split, bpsOf, fresh, apply, layout, encode, native };

@@ -70,7 +70,7 @@ The public page is `/creators`. The dashboard's **Creators** tab sets the wallet
 | `CREATORS_PAY=on` | Payments to projects move real XRS. The wallet asks twice: fee first, then the payment |
 | `CREATORS_ESCROW=on` | Deposits really go into the Xeris task escrow. The wallet has to allow it first |
 | `CREATORS_SPLIT=on` | Fee and payment in one confirmation. The wallet has to allow two actions at once. Test a lost answer first: if Xeris drops the details, a payment can show "checking" for up to 14 days |
-| `CREATORS_NATIVE=on` and `XERIS_SUBNET_IX` | Uses real Xeris subnets, once they exist. See [SUBNET-SPEC.md](SUBNET-SPEC.md) |
+| `CREATORS_NATIVE=on` and `XERIS_SUBNET_IX` | Registers approved projects as real Xeris subnets and pays them in one step, once Xeris has subnets. See [SUBNET-SPEC.md](SUBNET-SPEC.md) |
 
 Previews always run in practice: pretend deposits, real votes of about 0.003 XRS, and never more than 1 real XRS in a payment. Change a setting, then redeploy.
 

@@ -47,9 +47,20 @@ Nobody should call TWAX projects "Xeris subnets" in public until Xeris has shipp
 | any | 10.01% | refused | refused |
 | any, no fee wallet | 1% | nothing moves | nothing moves |
 
+## What to ask Xeris for with the yes
+
+- The two instruction numbers.
+- The fields of each, in order, with their types.
+- One example of each as hex, exactly as their own developer kit writes it, with the values used.
+- Which wallet may register a subnet.
+- A testnet address where it already works.
+
 ## When Xeris ships it
 
-1. Compare their instruction numbers and field order with `native` in `api/_lib/subnet.js`. Correct ours, then compare the bytes with their developer kit in a test.
-2. In Vercel, for the preview only, set `XERIS_SUBNET_IX` (example `{"register":62,"transfer":63}`) and `CREATORS_NATIVE` to `on`.
-3. Register one project and send a very small payment. Check both wallets on the explorer.
-4. Get an independent security check, then the owner's yes, then production.
+1. Put the layout and the examples in a file and run `node tools/subnet-check.mjs layout.json`. It compares our bytes with theirs and says exactly where they differ. No code has to change for a different order, different types or different numbers.
+2. In Vercel, for the preview only, set `XERIS_SUBNET_IX` to the line it prints and `CREATORS_NATIVE` to `on`. If a wallet other than the treasury registers subnets, set `XERIS_SUBNET_GOVERNOR` to its address.
+3. After a yes vote, the project page asks that wallet to register the subnet. Until it has, payments go in two steps as before.
+4. Send a very small payment. Check both wallets on the explorer.
+5. Get an independent security check of this part, then the owner's yes, then production.
+
+If the fee wallet changes later, payments to subnets that are already registered go back to two steps, because Xeris would still pay the old wallet. To see the whole journey today on a pretend chain: `npm run lab -- subnets`.

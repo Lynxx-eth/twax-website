@@ -71,7 +71,7 @@ Never set `TWAX_ALLOW_LOCAL_NODE` on Vercel.
 
 ## Operations dashboard
 
-The private dashboard at `/ops` is described in [docs/OPERATIONS.md](docs/OPERATIONS.md). See also [where the project stands](docs/STATUS.md), [security](docs/SECURITY.md), [running a node](docs/NODE.md) and [the subnet request to Xeris](docs/SUBNET-SPEC.md). Run `npm test` before every push.
+The private dashboard at `/ops` is described in [docs/OPERATIONS.md](docs/OPERATIONS.md). See also [where the project stands](docs/STATUS.md), [security](docs/SECURITY.md), [running a node](docs/NODE.md) [the subnet request to Xeris](docs/SUBNET-SPEC.md) and [the brief for security testers](docs/PENTEST.md). Run `npm test` before every push.
 
 ## White paper
 
