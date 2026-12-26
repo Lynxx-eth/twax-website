@@ -125,7 +125,7 @@ async function holderShot(marks) {
   const [before, r1] = await Promise.all([readTip(), readReserve()]), parts = [];
   for (let i = 0; i < marks.length; i += 80) parts.push(...await Promise.all(marks.slice(i, i + 80).map((m, k) => part(m, marks[i + k + 1] || null))));
   const [after, r2] = await Promise.all([readTip(), readReserve()]);
-  if (!before || !after || r1 === null || r2 === null || parts.some((x) => !x)) return null;
+  if (!before || !after || r1 === null || r2 === null || parts.some((x) => !x)) { console.log(JSON.stringify({ creators: 'holders.unread', before, after, pool: r1 !== null && r2 !== null, pages: marks.length, failed: parts.filter((x) => !x).length })); return null; }
   const list = parts.flatMap((x) => x.out), total = list.reduce((s, h) => s + h[1], 0n);
   return { list, marks: parts.flatMap((x) => x.starts), slot: after, span: after - before, count: parts.at(-1).count, total, pool: r1 < r2 ? r1 : r2 };
 }
