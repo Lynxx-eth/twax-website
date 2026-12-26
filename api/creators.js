@@ -17,7 +17,9 @@ function reply(res, code, obj, cache = 'no-store') {
 }
 const num = (u, k = 'n') => { const s = u.searchParams.get(k) || ''; need(/^[1-9]\d{0,4}$/.test(s), 400, 'That request could not be read.'); return Number(s); };
 const GET = {
-  tick: () => cr.touch().then((moved) => ({ moved: !!moved })), // the page asks for this by itself, so nobody waits for Xeris to see the page
+  // Open pages ask for this by themselves, so nobody waits for Xeris to see the page. The answer comes at
+  // once and says nothing, because its timing could give away when the holder list is being read.
+  tick: async () => { const work = cr.touch().catch((e) => console.error(JSON.stringify({ creators: 'touch.failed', kind: e.name, msg: String(e.message).slice(0, 200) }))), later = globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil; if (later) later(work); else await work; return {}; },
   overview: () => cr.overview(),
   project: (u) => cr.project(num(u)),
   snapshot: (u) => cr.snapshot(num(u)),

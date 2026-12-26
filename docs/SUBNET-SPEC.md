@@ -31,7 +31,9 @@ Nobody should call TWAX projects "Xeris subnets" in public until Xeris has shipp
 - **Undo everything on failure.** Today a Xeris transaction with several instructions can finish only partly. Without this, a fee can be paid while the payment isn't.
 - **Changing the fee wallet** takes two keys. Pausing a subnet takes one.
 - **The Xeris Wallet** has to show and allow these, and the task escrow (`PostTask`, `ClaimTask`, `ResolveTask`, `CreateIdentity`) so application deposits can be real.
-- **Reading tasks** on mainnet. The task route answers 404 today.
+- **A task only one wallet can claim.** Today anyone can claim a deposit before TWAX does. They can't take the money, but they can hold it up until it expires, about 11 days. A `claimant` field in `PostTask` fixes that. Real deposits should stay off until it exists.
+- **Reading tasks** on mainnet, with the field names documented. Our reader hasn't been checked against a real one. The task route answers 404 today.
+- **Holder balances at a given block**, so a vote's snapshot takes one request.
 - Same instructions on testnet first.
 
 ## Test cases

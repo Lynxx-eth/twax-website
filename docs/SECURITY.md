@@ -29,13 +29,14 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 
 ## Creators
 
-Attacked on 26 December 2026 by reviewers that didn't write it, but that are AI like the author. **That is not an outside security check.** Everything they proved was fixed and has a test in `tools/creators.test.mjs`.
+Attacked on 26 December 2026 by two reviewers that didn't write it, in two rounds. They are AI, like the author. **That is not an outside security check.** Everything they proved was fixed, unless a row below says otherwise, and has a test in `tools/creators.test.mjs`.
 
 | Threat | What stops it | What is left |
 | --- | --- | --- |
-| Borrowed or moved TWAX voting twice | Two readings a random time apart. The lower number counts, and the total can't be above the supply | Someone who borrows TWAX for hours |
+| Borrowed or moved TWAX voting twice | Each reading comes from one single block. There are two, a random time apart, and the lower number counts. The total can't be above the supply | Someone who borrows TWAX for hours |
 | Fake, late or hidden votes | Votes are read from Xeris, and read again in full before the count. Anyone can recount | The holder list and the end block come from this site |
 | A deposit taken back mid-vote | Voting opens only after TWAX holds the deposit, and it is checked again before a yes | |
+| A stranger claiming a deposit before TWAX does | It is noticed, the vote is called off and the stranger is never paid | **Not solved.** The creator's deposit is stuck until it expires. Only Xeris can fix it, so real deposits stay off |
 | The team taking a deposit without a yes | The treasury can't be paid without the approver's wallet. The page says so publicly if it happens | **The treasury and the approver together could do it.** The approver must be someone outside the team |
 | One administrator changing where money goes | Fee wallet and approver take two administrators | Two bad administrators |
 | Floods of dust wallets, votes or applications | Read a page at a time, and the place is saved | A flood makes counting slower |

@@ -78,7 +78,7 @@ Previews always run in practice: pretend deposits, real votes of about 0.003 XRS
 
 **How a vote is counted.** The holder list is read twice, a random time apart, and each wallet gets the lower number, so borrowed TWAX doesn't count. Wallets with less than 1 TWAX aren't listed. The list is saved with a public fingerprint. Each vote is a small XRS payment whose amount says which project and which answer. The last vote before the end counts. The count waits 64 blocks, about 5 minutes, until Xeris can't undo anything, and reads every payment once more. Anyone can repeat it with `node tools/recount.mjs 12`.
 
-**Real deposits:** the creator locks one, then the treasury wallet takes charge of it, and only then does voting open. After that the creator can't take it back. If the deposit disappears, the vote is called off in public. The treasury address can't change while deposits are open.
+**Real deposits:** the creator locks one, then the treasury wallet takes charge of it, and only then does voting open. After that the creator can't take it back. If the deposit disappears, the vote is called off in public. The treasury address can't change on the dashboard while deposits are open. If the treasury's key is lost, set `TWAX_TREASURY_ADDRESS` in Vercel. Open deposits then go back to their creators.
 
 **Pausing** stops new applications and payments. Voting carries on, so nobody can sink a vote by pausing.
 

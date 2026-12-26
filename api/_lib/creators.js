@@ -50,6 +50,7 @@ async function blockers() {
   if (!addr.dev) out.push('The fee wallet isn\'t set.');
   if (m === 'live' && !sw.escrow) out.push('Deposits are waiting for Xeris.');
   if (sw.escrow && (!addr.approver || !treasury)) out.push('The deposit wallets aren\'t set.');
+  else if (sw.escrow && [addr.approver, addr.ballot].includes(treasury)) out.push('The treasury, the approver and the voting address have to be different wallets.');
   if (stop) out.push('Everything is paused by the team.');
   return out;
 }
@@ -59,49 +60,58 @@ const pack = (o) => zlib.gzipSync(J(o)).toString('base64');
 const unpack = (s) => JSON.parse(zlib.gunzipSync(Buffer.from(s, 'base64'), { maxOutputLength: 3e7 }));
 const powersOf = async (n) => { const s = await store.run('GET', 'cr:snap:' + n); return s ? unpack(s) : null; };
 
-// Saves who holds TWAX and opens the vote. The list is read twice, with a random wait in between, and
-// each wallet gets the lower of its two balances. So TWAX that is borrowed for a moment, or moved from
-// one wallet to another while the list is being read, never counts twice. A long list is read over
-// several visits. It does nothing once the vote is open.
+// Saves who holds TWAX and opens the vote. The list is taken twice, a random time apart, and each
+// wallet gets the lower of its two balances, so TWAX borrowed for a moment doesn't count. Each list has
+// to come from one single block, so TWAX that moves can't be seen in two wallets. A first walk through
+// the pages notes where they start, so the real readings can ask for all of them at once.
 const TINY = X; // wallets with less than 1 TWAX aren't listed, so thousands of dust wallets can't clog it
-async function openVote(n, until = Date.now() + 6000) {
+async function openVote(n, until = Date.now() + 4500) {
   const p0 = await getProject(n); if (p0?.status !== 'pending') return false;
   const [stop, addr] = await Promise.all([stopped(), getAddr()]); if (stop || !addr.ballot) return false; // tried again later
   if (!p0.escrow.practice && p0.escrow.state !== 'claimed') return false; // TWAX takes charge of the deposit first, so it can't be taken back
-  return !!(await store.withLock('cr:take:' + n, async () => {
-    const key = 'cr:take:' + n, saved = await store.run('GET', key), s = saved ? unpack(saved) : { pass: 1, next: null, list: {}, seen: 0, total: '0', first: null, from: 0 };
-    const save = () => store.run('SET', key, pack(s), 'EX', 30 * 86400), again = (why) => { console.log(J({ creators: 'holders.again', n, why })); Object.assign(s, { next: null, list: {}, seen: 0, total: '0' }); return save(); };
+  const check = async () => {
+    if (p0.escrow.practice) return false; const chain = await net.readChain(), bad = chain.slot && (await escrowTrouble(p0, chain, Number(p0.rules.votingHours) * 3600 + 86400)); if (bad) { await change(n, (p) => (p.status === 'pending' ? cancel(p, bad) : [])); } return !!bad;
+  };
+  return store.withLock('cr:take:' + n, async () => {
+    const key = 'cr:take:' + n, saved = await store.run('GET', key), s = saved ? unpack(saved) : { next: null, marks: [null], ready: false, first: null, from: 0, tries: 0 };
+    const save = () => store.run('SET', key, pack(s), 'EX', 30 * 86400);
     if (Date.now() < s.from) return false;
-    for (let more = true; more;) {
+    while (!s.ready) {
       if (Date.now() > until) { await save(); return false; }
       const pg = await net.readHolderPage(s.next); if (!pg) { await save(); return false; }
-      for (const [a, b] of pg.list) { s.total = String(BigInt(s.total) + b); if (b >= TINY && net.realAddress(a)) s.list[a] = String(b); }
-      s.seen += pg.list.length; s.next = pg.next; more = !!pg.next;
-      if (!more) {
-        const supply = await net.readSupply();
-        if (supply === null) { s.next = null; s.list = {}; s.seen = 0; s.total = '0'; await save(); return false; }
-        if (!s.seen || BigInt(s.total) > supply || Math.abs(pg.count - s.seen) > Math.max(2, s.seen / 50)) { await again(`${s.seen} of ${pg.count}, ${s.total} of ${supply}`); return false; }
-      }
+      if (pg.next) { s.marks.push(pg.next); s.next = pg.next; } else s.ready = true;
     }
-    if (s.pass === 1) { // nobody is told when the second reading happens
-      Object.assign(s, { pass: 2, first: s.list, next: null, list: {}, seen: 0, total: '0', from: Date.now() + (practice() ? randomInt(15, 45) : randomInt(300, 3600)) * 1000 }); await save(); return false;
+    if (!s.supply) { const all = await net.readSupply(); s.supply = all === null ? null : String(all); await save(); if (!s.supply || Date.now() > until) return false; } // read once: it can only go down
+    if (until - Date.now() < 2500) { await save(); return 'late'; } // a reading takes a few seconds, so it goes first next time
+    const [shot, off] = await Promise.all([holders(s), check()]); if (off) return true; if (!shot) { await save(); return false; }
+    if (!s.first) { // nobody is told when the second reading happens
+      Object.assign(s, { first: shot.list, tries: 0, from: Date.now() + (practice() ? randomInt(15, 45) : randomInt(300, 3600)) * 1000 }); await save(); return false;
     }
-    net._clear(); const [chain, treasury] = await Promise.all([net.readChain(), getTreasury()]); if (!chain.slot || chain.blockAgeSec > 90) { s.next = null; s.list = {}; s.seen = 0; s.total = '0'; await save(); return false; }
+    const treasury = await getTreasury();
     // the voting address can't vote, and neither can TWAX the team has bought back
     const out = new Set([addr.ballot, ...(practice() ? [] : [treasury])]), powers = {}; let eligible = 0n;
-    for (const [a, b] of Object.entries(s.list)) if (!out.has(a) && Object.hasOwn(s.first, a)) { const low = BigInt(b) < BigInt(s.first[a]) ? BigInt(b) : BigInt(s.first[a]); powers[a] = String(low); eligible += low; }
+    for (const [a, b] of Object.entries(shot.list)) if (!out.has(a) && Object.hasOwn(s.first, a)) { const low = BigInt(b) < BigInt(s.first[a]) ? BigInt(b) : BigInt(s.first[a]); powers[a] = String(low); eligible += low; }
     need(eligible > 0n, 503, 'The holder list is empty.');
     await change(n, async (p) => {
       if (p.status !== 'pending') return [];
-      if (p.escrow.slot && chain.slot < p.escrow.slot) return []; // the snapshot can't be older than the deposit
-      const now = Date.now(), ends = now + Math.round(Number(p.rules.votingHours) * 36e5);
-      if (!p.escrow.practice) { const bad = await escrowTrouble(p, chain, (ends - now) / 1000 + 86400); if (bad) return cancel(p, bad); }
+      if (p.escrow.slot && shot.slot < p.escrow.slot) return []; // the snapshot can't be older than the deposit
+      const now = Date.now();
       p.status = 'voting';
-      p.vote = { ballot: addr.ballot, startSlot: chain.slot, opensAt: now, endsAt: ends, eligible: String(eligible), holders: Object.keys(powers).length, snapHash: gov.snapHash(powers) };
+      p.vote = { ballot: addr.ballot, startSlot: shot.slot, opensAt: now, endsAt: now + Math.round(Number(p.rules.votingHours) * 36e5), eligible: String(eligible), holders: Object.keys(powers).length, snapHash: gov.snapHash(powers) };
       return [['SET', 'cr:snap:' + n, pack(powers)], ['DEL', key], ...note('vote.open', `Voting opened on ${label(p)}.`)];
     });
     return true;
-  }));
+  });
+}
+// One reading of the list, or null to try again on the next visit. If blocks keep changing during the
+// reading, a slightly wider one is accepted after many tries, so nobody can block votes by making the
+// list long. TWAX counted twice would still show, because everything together can't be more than exists.
+async function holders(s) {
+  const h = await net.holderShot(s.marks); if (!h) { if (++s.tries % 5 === 0) Object.assign(s, { next: null, marks: [null], ready: false, supply: null }); return null; }
+  s.marks = h.marks; s.tries++;
+  const ok = h.list.length > 0 && h.list.length >= h.count * 0.9 && h.total + h.pool <= BigInt(s.supply) && (h.span === 0 || (s.tries > 20 && h.span <= 4));
+  console.log(J({ creators: 'holders', ok, tries: s.tries, wallets: h.list.length, count: h.count, pages: h.marks.length, blocks: h.span, held: String(h.total), pool: String(h.pool), supply: s.supply }));
+  return ok ? { slot: h.slot, list: Object.fromEntries(h.list.filter(([a, b]) => b >= TINY && net.realAddress(a)).map(([a, b]) => [a, String(b)])) } : null;
 }
 // Why a real deposit can no longer be relied on, or null. An unreadable escrow isn't a reason: once
 // TWAX has taken charge of it, the creator can't take it back.
@@ -113,31 +123,33 @@ async function escrowTrouble(p, chain, secs) {
   if (chain.slot + Math.ceil(secs / Math.min(4, Math.max(2, chain.blockTimeSec || 4))) >= e.expires) return 'the deposit\'s time ran out';
   const t = await net.readTask(e.taskId); if (!t) return null;
   if (['expired', 'rejected', 'cancelled'].includes(t.status)) return 'the deposit went back to the creator';
-  if (!t.claimants.includes(e.claimant)) return 'another wallet took charge of the deposit';
+  if (t.claimants.length && !t.claimants.includes(e.claimant)) return 'another wallet took charge of the deposit';
   return t.amount !== null && String(t.amount) !== e.amount ? 'the deposit isn\'t the agreed amount' : null;
 }
 // Without a deposit there is no vote. It is called off in public, with the reason.
-function cancel(p, why) { p.status = 'void'; p.why = why; p.endedAt = Date.now(); return note('vote.void', `${label(p, true)} was called off because ${why}.`); }
+function cancel(p, why) { p.status = 'void'; p.why = why; p.endedAt = Date.now(); if (p.escrow.practice) p.escrow.state = 'refunded'; else if (['locked', 'claimed'].includes(p.escrow.state)) p.escrow.state = 'refunding'; return note('vote.void', `${label(p, true)} was called off because ${why}.`); }
 const label = (p, start) => `${start ? 'Project' : 'project'} ${p.n}`;
 
 /* ---- reading votes from Xeris ---- */
 // The last block made at or before a moment. Null means it can't be known yet.
-async function slotAt(t, chain) {
+async function slotAt(t, chain, until = Date.now() + 4500) {
   const b = chain.blocks; if (!b.length || b[0].at <= t) return null;
   const hit = b.find((x) => x.at <= t); if (hit) return hit.slot;
-  let hi = { slot: b.at(-1).slot, at: b.at(-1).at }, lo = null;
+  const key = 'cr:end:' + t, was = await store.getObj(key); let hi = was?.hi || { slot: b.at(-1).slot, at: b.at(-1).at }, lo = was?.lo || null; // carries on from last time
   const pace = Math.min(8000, Math.max(2000, (chain.blockTimeSec || 4) * 1000));
   for (let i = 0, step = 1.02; i < 14; i++) {
     if (lo && hi.slot - lo.slot <= 1) return lo.slot;
     let g = lo ? lo.slot + Math.round(((t - lo.at) / (hi.at - lo.at)) * (hi.slot - lo.slot)) : hi.slot - Math.ceil(((hi.at - t) / pace) * (step *= 1.15)) - 2;
     if (lo) g = Math.min(hi.slot - 1, Math.max(lo.slot + 1, g));
     if (g < 1) break;
+    if (Date.now() > until) { await store.run('SET', key, J({ hi, lo }), 'EX', 86400); return null; }
     const d = await net.readBlock(g), at = Number(d?.poh_timestamp); if (!(at > 0)) break;
     if (at <= t) lo = { slot: g, at }; else hi = { slot: g, at };
   }
+  if (lo && hi.slot - lo.slot <= 1) return lo.slot;
   // Xeris drops old blocks after some hours. Only then, and only if it is answering, use the times we
   // noted along the way. Otherwise wait, because a wrong end block could change a result.
-  if (Date.now() - t < 6 * 36e5 || !(await net.readBlock(b.at(-1).slot))) return lo && hi.slot - lo.slot <= 1 ? lo.slot : null;
+  if (Date.now() - t < 6 * 36e5 || !(await net.readBlock(b.at(-1).slot))) return null;
   const marks = (await store.list('cr:clock', 4000)).concat([{ s: hi.slot, a: hi.at }, ...(lo ? [{ s: lo.slot, a: lo.at }] : [])]).sort((x, y) => x.s - y.s);
   const a = marks.filter((m) => m.a <= t).at(-1), z = marks.find((m) => m.a > t);
   return a && z ? a.s + Math.floor(((t - a.a) / (z.a - a.a)) * (z.s - a.s)) : null;
@@ -203,13 +215,14 @@ const count = async (p, endSlot, withFresh) => gov.tally({ votes: await votesOf(
 
 /* ---- ending a vote ---- */
 async function finish(p0, until = Date.now() + 4500) {
+  if (Date.now() - p0.vote.endsAt > 3 * DAY) { await change(p0.n, (p) => (p.status === 'voting' ? cancel(p, 'the votes couldn\'t be read in full from Xeris within 3 days') : [])); return; } // never a guess
   net._clear(); const chain = await net.readChain();
   let end = p0.vote.endSlot;
   if (!end) {
-    end = await slotAt(p0.vote.endsAt, chain); if (!end) return;
+    end = await slotAt(p0.vote.endsAt, chain, until); if (!end) return;
     await change(p0.n, (p) => { if (p.status === 'voting' && !p.vote.endSlot) p.vote.endSlot = Math.max(end, p.vote.startSlot); return []; });
   }
-  if (!chain.slot || chain.slot < end + FINAL + 2) return;
+  if (!chain.slot || chain.slot < end + FINAL + 2 || Date.now() > until) return;
   // Before the count, every payment since the vote opened is read once more. Whatever was missed or
   // dropped along the way is found again.
   if (!p0.vote.reread) {
@@ -247,6 +260,7 @@ async function watchEscrow(p0) {
     else if (t.status === 'verified') next = 'released';
     else if (t.claimants.length && !t.claimants.includes(e.claimant || treasury)) taken = true;
   } else if (past && !e.overdue && e.state !== 'submitted') next = 'overdue'; // Xeris returns it by itself, but we can't see that it did
+  if (t && e.state === 'locked' && t.claimants.includes(treasury)) await change(p0.n, (p) => { if (p.escrow.state !== 'locked') return []; p.escrow.state = 'claimed'; p.escrow.claimant = treasury; return note('deposit', `${STEP_TEXT.claim}: done for ${label(p)}.`); }); // it was done outside this site
   if (next || taken !== !!e.taken) await change(p0.n, (p) => { if (next === 'overdue') p.escrow.overdue = true; else if (next) p.escrow.state = next; p.escrow.taken = taken;
     if (['pending', 'voting'].includes(p.status) && (next === 'refunded' || next === 'overdue' || taken)) return cancel(p, taken ? 'another wallet took charge of the deposit' : 'the deposit went back to the creator');
     if (next === 'released' && p.status !== 'approved') return note('deposit', `Warning: the deposit for ${label(p)} was paid out without a yes from holders.`);
@@ -255,28 +269,38 @@ async function watchEscrow(p0) {
 
 // Moves everything forward that can move. Called in the background by open pages, and by the scheduled
 // check. It stops in time for Vercel's 10 seconds and carries on where it left off next time.
-async function touch(until = Date.now() + 4500) {
+async function touch(until = Date.now() + 6000) {
   if (gov.mode() === 'closed' || !store.ready()) return false;
   if (!(await store.run('SET', 'cr:touched', '1', 'NX', 'EX', 6))) return false;
   const ps = await all(), was = J(ps.map((p) => [p.n, p.status, p.escrow?.state])), time = () => Date.now() < until;
   // each step is on its own, so trouble with one project never holds up the others
   const safe = (what, fn) => fn().catch((e) => console.error(J({ creators: 'step.failed', what, kind: e.name, msg: String(e.message).slice(0, 160) })));
   const each = async (list, max, fn) => { const k = list.length > max ? Math.floor(Date.now() / 7000) % list.length : 0; for (const p of [...list.slice(k), ...list.slice(0, k)].slice(0, max)) if (time()) await safe(p.n, () => fn(p)); }; // everyone gets a turn
-  await each(Object.keys(await store.hashAll('cr:sent')), 4, followJob);
-  const ended = (await all()).filter((x) => x.status === 'voting' && Date.now() >= x.vote.endsAt);
-  if (time() && ps.some((p) => p.status === 'voting')) await safe('sync', () => sync(false, until));
-  await each(ended, 3, (p) => finish(p, until));
-  await each(ps.filter((x) => x.escrow && !x.escrow.practice && x.escrow.taskId && !['released', 'refunded'].includes(x.escrow.state)), 3, watchEscrow);
-  await each((await all()).filter((x) => x.status === 'pending'), 2, (p) => openVote(p.n, until));
+  // If Xeris is slow and time runs out, the next visit starts with the step that didn't get its turn.
+  let late = false; const steps = [
+    async () => { if ((await all()).some((p) => p.status === 'voting')) await safe('sync', () => sync(false, until)); },
+    async () => each((await all()).filter((x) => x.status === 'voting' && Date.now() >= x.vote.endsAt), 3, (p) => finish(p, until)),
+    async () => {
+      await each(Object.keys(await store.hashAll('cr:sent')), 2, (id) => followJob(id, until));
+      for (const p of ps.filter((x) => x.pending)) if (time() && !(await getJob(p.pending))) await safe(p.n, () => change(p.n, (x) => { if (x.pending === p.pending) delete x.pending; return []; })); // its confirmation was never sent, and has expired
+    },
+    async () => each((await all()).filter((x) => x.escrow && !x.escrow.practice && x.escrow.taskId && !['released', 'refunded'].includes(x.escrow.state)), 3, watchEscrow),
+    async () => each((await all()).filter((x) => x.status === 'pending'), 2, async (p) => { if ((await openVote(p.n, until)) === 'late') late = true; }),
+  ];
+  const first = Number(await store.run('GET', 'cr:turn')) || 0; let missed = null;
+  for (let i = 0; i < steps.length; i++) { const k = (first + i) % steps.length; if (!time()) { missed = k; break; } await steps[k](); }
+  if (late) missed = steps.length - 1;
+  if ((missed ?? 0) !== first) await store.run('SET', 'cr:turn', String(missed ?? 0));
+  if (time() && ps.length === 0 && (await store.run('SET', 'cr:health', '1', 'NX', 'EX', 21600))) await safe('health', async () => { const s = { marks: [null], tries: 0 }; for (let pg, at = null, i = 0; i < 40 && time() && (pg = await net.readHolderPage(at)) && pg.next; i++) s.marks.push((at = pg.next)); s.supply = String((await net.readSupply()) ?? 0); await holders(s); }); // tries the holder reading, so trouble shows in the logs before a vote needs it
   // applications nobody paid the deposit for are removed after a few hours
   for (const p of ps.filter((x) => x.status === 'deposit' && !x.pending && Date.now() - x.at > UNPAID)) await store.withLock('cr:' + p.n, async () => { const now = await getProject(p.n); if (now?.status === 'deposit' && !now.pending) await store.run('HDEL', 'cr:projects', String(p.n)); });
   return J((await all()).map((p) => [p.n, p.status, p.escrow?.state])) !== was;
 }
 const UNPAID = 6 * 36e5;
 // A confirmation is followed to the end even if the person closed the app.
-async function followJob(id) {
+async function followJob(id, until) {
   const j = await getJob(id);
-  if (j?.state === 'sent' && (await settleJob(j)) === 'sent') return;
+  if (j?.state === 'sent' && (await settleJob(j, until)) === 'sent') return;
   if (j?.state === 'asked' && Date.now() - j.at < 9e5) return; // the wallet may still answer
   if (j) await store.withLock('cr:job:' + id, async () => { const now = await getJob(id); if (now.state === 'asked') { now.state = 'dropped'; await saveJob(now); } if (now.state !== 'sent') await detach(now); });
   await store.run('HDEL', 'cr:sent', id);
@@ -439,8 +463,8 @@ async function start(ctx, b) {
 }
 // What a job is attached to, so two confirmations for the same step can never both be sent.
 async function attach(job) {
-  if (job.kind === 'step') return change(job.ref.n, async (p) => { need(!p.pending || p.pending === job.id, 409, 'The last confirmation is still being checked.'); const s = await nextStep(p); need(s && s.step === job.ref.step && s.who === job.from, 409, 'This step has already moved on.'); p.pending = job.id; return []; });
-  if (job.kind === 'pay') return payChange(job.ref.payment, async (y) => { need(!y.pending || y.pending === job.id, 409, 'The last confirmation is still being checked.'); need((await payState(y)).next === job.ref.part, 409, 'This step has already moved on.'); y.pending = job.id; });
+  if (job.kind === 'step') return change(job.ref.n, async (p) => { need(!p.pending || p.pending === job.id || !(await getJob(p.pending)), 409, 'The last confirmation is still being checked.'); const s = await nextStep(p); need(s && s.step === job.ref.step && s.who === job.from, 409, 'This step has already moved on.'); p.pending = job.id; return []; });
+  if (job.kind === 'pay') return payChange(job.ref.payment, async (y) => { need(!y.pending || y.pending === job.id || !(await getJob(y.pending)), 409, 'The last confirmation is still being checked.'); need((await payState(y)).next === job.ref.part, 409, 'This step has already moved on.'); y.pending = job.id; });
   const p = await getProject(job.ref.n); need(p?.status === 'voting' && Date.now() < p.vote.endsAt, 409, 'Voting on this has ended.');
 }
 async function detach(job) {
@@ -476,7 +500,7 @@ async function sendJob(ctx, b) {
   return { sent: true };
 }
 // Asks Xeris what happened. Silence is never turned into a yes or a no.
-async function look(job) {
+async function look(job, until = Date.now() + 4500) {
   const t = await net.readTx(job.sig), judge = (x) => {
     const ix = Array.isArray(x.instructions) ? x.instructions : null; if (x.from !== job.from) return null;
     if (x.status === 'partial' && !ix) return null; // part of it went through, but not which part
@@ -488,13 +512,13 @@ async function look(job) {
   // Look through the wallet's history back to when this was written. The place is saved, so someone
   // sending the wallet thousands of tiny payments can't hide the answer.
   let at = over ? job.scan || null : null;
-  for (let i = 0; i < (over ? 3 : 1); i++) {
-    const pg = await net.readHistory(job.from, at); if (!pg || (!pg.rows.length && !at)) return null;
+  for (let i = 0; i < (over ? 3 : 1) && Date.now() < until; i++) {
+    const pg = await net.readHistory(job.from, at); if (!pg) return null;
     const r = pg.rows.find((x) => x.signature === job.sig && x.from === job.from);
     if (r) return ['confirmed', 'failed'].includes(r.status) && job.n === 1 ? judge(r) : null;
     if (!over) return null;
-    if (!pg.cursor || Number(pg.rows.at(-1).block_slot) < job.slot) return { status: 'gone', good: [] };
-    at = pg.cursor;
+    if (pg.rows.length && Number(pg.rows.at(-1).block_slot) < job.slot) return { status: 'gone', good: [] }; // only once something older has been seen
+    at = pg.cursor; if (!at) break; // the list ended too early, so start over next time
   }
   job.scan = at; await store.withLock('cr:job:' + job.id, async () => { const j = await getJob(job.id); if (j?.state === 'sent') await saveJob({ ...j, scan: at }); });
   return null;
@@ -521,8 +545,8 @@ async function checkJob(ctx, b) {
   if (j0.state === 'asked' && Date.now() - j0.at > 9e5) { await followJob(j0.id); return { state: 'dropped' }; } // it was never sent
   return j0.state === 'sent' ? { state: await settleJob(j0) } : { state: j0.state, said: j0.said };
 }
-async function settleJob(j0) {
-  const v = await look(j0); if (!v) return 'sent';
+async function settleJob(j0, until) {
+  const v = await look(j0, until); if (!v) return 'sent';
   const r = await store.withLock('cr:job:' + j0.id, async () => {
     const j = await getJob(j0.id); if (j.state !== 'sent') return j;
     await effect(j, v); // safe to repeat if saving below fails
@@ -549,10 +573,10 @@ async function payChange(id, fn) {
 async function payState(y) {
   if (y.tax.done && y.sent.done) return { next: null, pending: null };
   const both = !y.tax.done && !y.sent.done;
-  return { pending: y.pending, next: both && subnet.native.ready() ? 'native' : both && gov.switches().split && BigInt(y.fee) > 0n ? 'both' : !y.tax.done ? 'tax' : 'net' };
+  return { pending: y.pending && (await getJob(y.pending)) ? y.pending : null, next: both && subnet.native.ready() ? 'native' : both && gov.switches().split && BigInt(y.fee) > 0n ? 'both' : !y.tax.done ? 'tax' : 'net' };
 }
 // A payment whose fee was paid but whose second step wasn't, so it can be finished from any device.
-const owed = async (from, n) => { const y = await getPayment(await store.run('GET', `cr:half:${n}:${from}`)); return y && y.tax.done && !y.sent.done ? { id: y.id, value: xrsText(y.value) } : null; };
+const owed = async (from, n) => { for (const id of Object.keys(await store.hashAll(`cr:half:${n}:${from}`)).slice(0, 10)) { const y = await getPayment(id); if (y && y.tax.done && !y.sent.done) return { id, value: xrsText(y.value) }; } return null; };
 async function payNew(ctx, b) {
   need(await store.underLimit('cr:paynew:' + ctx.ip, 20, 600), 429, 'Too many tries. Wait 10 minutes.');
   need(gov.mode() !== 'closed' && gov.switches().pay, 409, 'Real payments aren\'t switched on yet.'); need(!(await stopped()), 409, 'Everything is paused by the team.');
@@ -575,7 +599,7 @@ async function payDone(job, good) {
     if (part === 'native' && has(0)) { y.tax = { done: true, sig: job.sig }; y.sent = { done: true, sig: job.sig }; }
     if ((part === 'tax' || part === 'both') && has(0)) y.tax = { done: true, sig: job.sig };
     if ((part === 'net' && has(0)) || (part === 'both' && has(1))) y.sent = { done: true, sig: job.sig };
-    const half = `cr:half:${y.n}:${y.from}`, later = y.sent.done ? [['DEL', half]] : y.tax.done ? [['SET', half, y.id, 'EX', 14 * 86400]] : [];
+    const half = `cr:half:${y.n}:${y.from}`, later = y.sent.done ? [['HDEL', half, y.id]] : y.tax.done ? [['HSET', half, y.id, '1'], ['EXPIRE', half, 14 * 86400]] : [];
     if (!y.tax.done || !y.tax.sig || y.counted) return later;
     y.counted = true; const add = (k, v) => ['HINCRBY', 'cr:fees', k, v]; // saved together with the payment, so a fee is counted exactly once
     return [...later, ...['all', String(y.n)].flatMap((k) => [add(k + ':total', y.fee), add(k + ':volume', y.value), add(k + ':count', '1')]), ['LPUSH', 'cr:events', J({ event: 'SubnetTaxCollected', subnet: `twax-${y.n}`, value: y.value, tax: y.fee, to: y.dev, sig: y.tax.sig, at: Date.now() })], ['LTRIM', 'cr:events', 0, 999]];
@@ -668,7 +692,7 @@ const admin = {
   async treasury(a) {
     if (gov.mode() === 'closed') return; const addr = await getAddr();
     need(!a || (a !== addr.approver && (practice() || a !== addr.ballot)), 409, 'The treasury has to be a different wallet from the approver and the voting address.');
-    need(!(await all()).some((p) => p.escrow && !p.escrow.practice && !['released', 'refunded'].includes(p.escrow.state)), 409, 'Creators\' deposits are open, so the treasury address can\'t change until they are settled.');
+    need(!(await all()).some((p) => p.escrow && !p.escrow.practice && !p.escrow.overdue && !['released', 'refunded'].includes(p.escrow.state)), 409, 'Creators\' deposits are open, so the treasury address can\'t change until they are settled.');
   },
   // The fee wallet and the approver: one administrator asks, a different one confirms. On the live site
   // the second one has to have been an administrator for 3 days, so nobody can invite a stand-in.

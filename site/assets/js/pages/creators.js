@@ -245,7 +245,7 @@ refresh().then(async () => {
   if (openN()) goTo($('#projects'));
   const w = findWallet(); if (w?.isConnected && w.publicKey) { me = String(w.publicKey); refresh(true); } // already connected: show their votes without asking
 });
-// Moves votes and confirmations forward on the server, in the background. If something changed, show it.
-const tick = () => { if (!document.hidden && O?.mode !== 'closed') fetch('/api/creators?do=tick').then((r) => r.json()).then((j) => { if (j.moved && !working) refresh(); }).catch(() => {}); };
+// Moves votes and confirmations forward on the server, in the background.
+const tick = () => { if (!document.hidden && O?.mode !== 'closed') fetch('/api/creators?do=tick').catch(() => {}); };
 timer = setInterval(() => { if (!document.hidden && !working) refresh(); tick(); }, 12000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !working) refresh(); });

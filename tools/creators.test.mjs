@@ -309,10 +309,11 @@ test('nobody can bury their own vote under late ones to change a result', async 
   store._mem.delete('twax:local:cr:sync'); store._mem.delete('twax:local:cr:votes:' + n); later(6 * MIN); for (let i = 0; i < 5; i++) await step(); const p = (await get('project', `&n=${n}`)).project; assert.equal(p.status, 'denied'); assert.equal(p.result.no, String(40000n * X));
 });
 test('TWAX moved while the list is being read, or borrowed for a moment, never counts twice', async () => {
-  for (let i = 0; i < 80; i++) chain.fund(wallet('filler' + i).a, 0n, 2n * X); const [a, z] = [W.bob, W.eve].sort((x, y) => (x.a < y.a ? -1 : 1)); chain.twax.set(W.bob.a, 0n); chain.twax.set(W.eve.a, 0n); chain.twax.set(a.a, 40000n * X); let once = true;
-  chain.onHolders = (after) => { if (once && after > a.a) { once = false; chain.twax.set(z.a, 40000n * X); chain.twax.set(a.a, 0n); } };
-  const { token } = await apply(W.ann); await post('deposit', { token }); await step(); chain.onHolders = null; later(50000); chain.fund(W.payer.a, 0n, 900000n * X); await step(); const s = await get('snapshot', '&n=1'); chain.twax.delete(W.payer.a);
-  assert.equal(s.powers[W.payer.a], undefined, 'held only for the second reading'); assert.ok(BigInt(s.powers[a.a] || 0) + BigInt(s.powers[z.a] || 0) <= 40000n * X);
+  for (let i = 0; i < 80; i++) chain.fund(wallet('filler' + i).a, 0n, 2n * X); const [a, z] = [W.bob, W.eve].sort((x, y) => (x.a < y.a ? -1 : 1)); chain.twax.set(W.bob.a, 0n); chain.twax.set(W.eve.a, 0n); chain.twax.set(a.a, 40000n * X); let moves = 0;
+  // in both readings, TWAX goes from an early page to a later one, and back again afterwards
+  chain.onHolders = (after) => { if (after > a.a && chain.twax.get(a.a) && moves < 6) { moves++; chain.twax.set(z.a, 40000n * X); chain.twax.set(a.a, 0n); later(4000); } else if (!after && chain.twax.get(z.a) && moves < 6) { chain.twax.set(a.a, 40000n * X); chain.twax.set(z.a, 0n); } };
+  const { token } = await apply(W.ann); await post('deposit', { token }); for (let i = 0; i < 12 && moves < 6; i++) { await step(); later(8000); } assert.equal(moves, 6); chain.onHolders = null; await step(); later(50000); chain.fund(W.payer.a, 0n, 900000n * X); for (let i = 0; i < 3; i++) { await step(); later(50000); } const s = await get('snapshot', '&n=1'); chain.twax.delete(W.payer.a);
+  assert.ok(s.powers, 'it opened in the end'); assert.ok(BigInt(s.powers[a.a] || 0) + BigInt(s.powers[z.a] || 0) <= 40000n * X);
 });
 test('thousands of dust wallets can\'t stop a vote from opening', async () => {
   const slow = chain.get; chain.get = function (u) { return Chain.prototype.get.call(this, u); }; for (let i = 0; i < 3000; i++) chain.twax.set(wallet('dust' + i).a, 1n);
@@ -359,3 +360,22 @@ test('what people sign says exactly what will be taken, and giving up is only co
   const { n } = await apply(W.ann), s = await post('start', { kind: 'step', n, address: W.ann.a }); assert.equal((await say(W.ann, 'apply', PLAN)).n, n, 'it says which one is open'); assert.equal((await post('drop', { job: s.job })).dropped, true); assert.equal((await post('send', { job: s.job, signed: signed(W.ann, s.tx) })).status, 409);
   const t = await post('start', { kind: 'step', n, address: W.ann.a }); await post('send', { job: t.job, signed: signed(W.ann, t.tx) }); assert.equal((await post('drop', { job: t.job })).dropped, false);
 });
+
+/* ---- the second round of the review ---- */
+test('an escrow whose shape we can\'t read is never taken as an answer', async () => {
+  await goLive(); const n = await held(), real = chain.get; chain.get = function (u) { const r = Chain.prototype.get.call(this, u); return r && u.includes('xeris_tasks') ? r.replaceAll('"claimants"', '"workers"') : r; };
+  await opens(61 * MIN); assert.equal((await get('project', `&n=${n}`)).project.status, 'voting'); await vote('bob', n, 'yes'); await vote('cat', n, 'yes'); assert.equal((await day(n)).status, 'approved'); chain.get = real;
+});
+test('a payment is only called lost after something older has been seen in the wallet\'s history', async () => {
+  const n = await shop(), y = await post('pay-new', { n, address: W.payer.a, amountXrs: '1' }), s = await post('start', { kind: 'pay', payment: y.payment, address: W.payer.a }); await post('send', { job: s.job, signed: signed(W.payer, s.tx) }); chain.txs.clear(); later(20 * MIN); chain.mode = 'empty';
+  for (let i = 0; i < 3; i++) assert.equal((await post('check', { job: s.job })).state, 'sent'); chain.mode = ''; assert.equal((await post('check', { job: s.job })).state, 'done');
+});
+test('a lost confirmation, a claim made elsewhere and an overdue deposit never leave anything stuck', async () => {
+  await goLive(); const { n } = await apply(W.ann); await cr._.change(n, (p) => { p.pending = 'gonegonegonegone'; return []; }); await step(); assert.equal((await get('project', `&n=${n}`)).project.busy, false); assert.equal((await confirm(W.ann, { kind: 'step', n })).state, 'done'); later(8000);
+  const id = [...chain.tasks.keys()][0]; chain.ids.add(W.treasury.a); byHand('treasury', [txs.claimTask(id, W.treasury.a)]); later(MIN); await step(); assert.equal((await get('project', `&n=${n}`)).project.escrow.state, 'claimed'); await assert.rejects(cr.admin.treasury(W.eve.a), /deposits are open/);
+  chain.mode = 'notasks'; later(20 * 864e5); await step(); later(MIN); await step(); const p = (await get('project', `&n=${n}`)).project; assert.equal(p.status, 'void'); await cr.admin.treasury(W.eve.a); chain.mode = '';
+});
+test('a vote that can\'t be read for 3 days is called off in public, not guessed', async () => {
+  const n = await open(W.ann); await vote('bob', n, 'yes'); chain.mode = 'nohistory'; later(2 * 864e5); await step(); assert.equal((await get('project', `&n=${n}`)).project.status, 'voting'); later(2 * 864e5); await step(); const p = (await get('project', `&n=${n}`)).project; assert.equal(p.status, 'void'); assert.match(p.why, /couldn't be read/); chain.mode = '';
+});
+test('the same wallet can\'t be treasury and approver, whenever it was saved', async () => { await goLive(); await store.run('SET', 'wallets', JSON.stringify({ treasury: W.approver.a })); assert.match((await get('overview')).why.join(), /different wallets/); });

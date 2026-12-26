@@ -106,6 +106,29 @@ async function readHolderPage(after) {
   if (list.some((h) => h[1] === null) || (next && (next === after || !list.length))) return null;
   return { list, next, count: Number(r.j.holder_count) };
 }
+const readTip = async () => { const r = await read(EXPLORER, '/v2/blocks?page=1&page_size=1', 4000), n = Number(r.j?.data?.[0]?.slot); return Number.isSafeInteger(n) && n > 0 ? n : null; };
+const readReserve = async () => { const r = await read(ENV.rpc, `/contract/${ENV.twaxPool}`, 4000), s = r.j?.contract?.state?.Swap; return s ? big(s.token_a === ENV.tokenId ? s.reserve_a : s.token_b === ENV.tokenId ? s.reserve_b : null) : null; };
+// The whole holder list as it was in one single block. All pages are asked for at the same moment, using
+// addresses noted earlier as starting points, and the block number is read before and after. If it is
+// the same, nothing can have moved in between. Null means something couldn't be read.
+async function holderShot(marks) {
+  const part = async (from, to) => {
+    const out = [], starts = []; let at = from, count = 0;
+    for (let i = 0; i < 8; i++) {
+      const pg = await readHolderPage(at); if (!pg) return null;
+      starts.push(at); count = pg.count; for (const h of pg.list) if (!to || h[0] <= to) out.push(h);
+      if (!pg.next || (to && pg.next >= to)) return { out, starts, count };
+      at = pg.next;
+    }
+    return null;
+  };
+  const [before, r1] = await Promise.all([readTip(), readReserve()]), parts = [];
+  for (let i = 0; i < marks.length; i += 80) parts.push(...await Promise.all(marks.slice(i, i + 80).map((m, k) => part(m, marks[i + k + 1] || null))));
+  const [after, r2] = await Promise.all([readTip(), readReserve()]);
+  if (!before || !after || r1 === null || r2 === null || parts.some((x) => !x)) return null;
+  const list = parts.flatMap((x) => x.out), total = list.reduce((s, h) => s + h[1], 0n);
+  return { list, marks: parts.flatMap((x) => x.starts), slot: after, span: after - before, count: parts.at(-1).count, total, pool: r1 < r2 ? r1 : r2 };
+}
 async function readSupply() {
   const t = (await getTokens([ENV.tokenId], 5000, ENV.tokenId)).get(ENV.tokenId);
   return t && t.current_supply != null ? big(t.current_supply) : null;
@@ -251,4 +274,4 @@ async function twaxValidator(chain, address, first) {
   const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : running ? 'Node running, not registered' : 'Not registered') : 'Unknown';
   return { address, headline, steps };
 }
-module.exports = { readHolderPage, readBlock, readHistory, readTask, readLaunchpad, submit, latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
+module.exports = { readHolderPage, holderShot, readBlock, readHistory, readTask, readLaunchpad, submit, latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
