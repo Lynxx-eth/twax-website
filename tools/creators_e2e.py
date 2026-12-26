@@ -57,7 +57,7 @@ with sync_playwright() as pw:
     d.fill('[name=text]', 'half written'); d.evaluate('()=>document.activeElement.blur()'); d.wait_for_timeout(14000); print('draft kept:', d.input_value('[name=text]'))
     d.click('.dback'); d.wait_for_selector('.plist a'); print('all projects works:', d.evaluate('()=>location.hash')); d.click('.plist a'); d.wait_for_selector('[name=text]'); d.wait_for_selector('[data-act=yes]')
     d.fill('[name=text]', 'Good idea. <b>When can we play?</b>'); d.click('[data-form=note] [type=submit]'); toast(d, 'Comment posted'); d.wait_for_selector('.cms'); print('comment is text:', d.locator('.cms b').count() == 0)
-    d.click('details.cman >> nth=0 >> summary'); shot(d, 'by-hand', False); e = page('visitor'); go(e, '#project-1'); e.wait_for_selector('[data-act=yes]'); e.click('[data-act=yes]'); toast(e, 'held no TWAX'); go(v); fits(v, 'after log'); shot(e, 'cannot-vote', False)
+    d.click('details.cman >> nth=0 >> summary'); shot(d, 'by-hand', False); e = page('visitor'); go(e, '#project-1'); e.wait_for_selector('[data-act=yes]'); e.click('[data-act=yes]'); toast(e, 'held less than 1 TWAX'); go(v); fits(v, 'after log'); shot(e, 'cannot-vote', False)
     go(v); v.wait_for_selector('.plist a'); shot(v, 'list'); fits(v, 'list')
     # end the test vote early, then let the pretend chain move on
     a.click('[data-p=overview]'); a.wait_for_selector('.stw'); a.click('[data-p=creators]'); a.wait_for_selector('[data-c=end]'); shot(a, 'dash-voting'); fits(a, 'dash voting'); a.click('[data-c=end]'); a.wait_for_timeout(800); d.reload(); d.wait_for_selector('.dh'); d.wait_for_timeout(1500); shot(d, 'counting', False); call('skip', {'n': 90})

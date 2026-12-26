@@ -5,6 +5,7 @@ const store = require('./_lib/store');
 const auth = require('./_lib/auth');
 const cr = require('./_lib/creators');
 const http = require('./_lib/http');
+const { mode } = require('./_lib/gov');
 const { Refuse, need } = http;
 const { randomUUID } = require('node:crypto');
 const calm = http.calmer(process.env.VERCEL ? 120 : Infinity);
@@ -37,6 +38,7 @@ module.exports = async (req, res) => {
     act = u.searchParams.get('do') || ''; calm(ip);
     if (req.method === 'GET') {
       need(Object.hasOwn(GET, act), 404, 'No such page.');
+      if (mode() === 'closed') { need(act === 'overview' || act === 'tick', 404, 'This hasn\'t opened yet.'); return reply(res, 200, { ok: true, ...(act === 'tick' ? {} : cr.closedView()) }, 'public, max-age=0, s-maxage=300'); }
       need(store.ready() && auth.secretOk(), 503, 'This isn\'t set up yet.');
       need(await store.underLimit('cr:get:' + ip, 300, 60), 429, 'Too many requests. Wait a minute.');
       return reply(res, 200, { ok: true, ...(await GET[act](u)) }, SHARED.has(act) ? 'public, max-age=0, s-maxage=4' : 'no-store');
@@ -44,6 +46,7 @@ module.exports = async (req, res) => {
     need(req.method === 'POST', 405, 'Use GET or POST.');
     need(Object.hasOwn(POST, act), 404, 'No such action.');
     http.sameSite(req, 'x-twax', 'This request didn\'t come from the TWAX site.');
+    need(mode() !== 'closed', 409, 'This hasn\'t opened yet.');
     need(store.ready() && auth.secretOk(), 503, 'This isn\'t set up yet.');
     return reply(res, 200, { ok: true, ...(await POST[act]({ req, ip }, await http.body(req))) });
   } catch (e) {

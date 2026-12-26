@@ -26,7 +26,9 @@ const J = JSON.stringify;
 const getRules = async () => (await store.getObj('cr:rules')) || { version: 0, rules: gov.preset(), preset: true };
 const getAddr = async () => ({ ballot: null, approver: null, dev: null, ...((await store.getObj('cr:addr')) || {}) });
 const getTreasury = async () => net.FIXED.treasury || (await store.getObj('wallets'))?.treasury || null;
-const stopped = async () => (await store.getObj('cr:stop')) || (await store.getObj('pause')) || null;
+// The reason is shown to everyone only for a pause made on the Creators tab, whose form says so. The
+// reason for a general pause was written for the team, so it stays private.
+const stopped = async () => { const own = await store.getObj('cr:stop'); return own ? { ...own, shown: true } : (await store.getObj('pause')) || null; };
 const all = async () => Object.values(await store.hashAll('cr:projects')).filter(Boolean).sort((a, b) => b.n - a.n);
 const getProject = async (n) => { const p = Number.isInteger(n) && n > 0 ? await store.run('HGET', 'cr:projects', String(n)) : null; try { return p ? JSON.parse(p) : null; } catch (_) { return null; } };
 const saveCmd = (p) => ['HSET', 'cr:projects', String(p.n), J(p)];
@@ -143,7 +145,9 @@ async function slotAt(t, chain, until = Date.now() + 4500) {
     if (lo) g = Math.min(hi.slot - 1, Math.max(lo.slot + 1, g));
     if (g < 1) break;
     if (Date.now() > until) { await store.run('SET', key, J({ hi, lo }), 'EX', 86400); return null; }
-    const d = await net.readBlock(g), at = Number(d?.poh_timestamp); if (!(at > 0)) break;
+    let at = Number((await net.readBlock(g))?.poh_timestamp);
+    if (!(at > 0) && lo) for (const near of [g - 1, g + 1]) if (!(at > 0) && near > lo.slot && near < hi.slot) { at = Number((await net.readBlock(near))?.poh_timestamp); if (at > 0) g = near; } // one block can't be read, so ask for the one beside it
+    if (!(at > 0)) { if (lo && hi.slot - lo.slot <= 4 && Date.now() - t > 18e5) return lo.slot; break; } // the last block known to be before the end
     if (at <= t) lo = { slot: g, at }; else hi = { slot: g, at };
   }
   if (lo && hi.slot - lo.slot <= 1) return lo.slot;
@@ -417,8 +421,8 @@ const cap = (v) => need(!practice() || v <= TEST_MAX, 409, 'This is the test sit
 const JOBS = {
   async vote(b, from) {
     const p = await getProject(Number(b.n)); need(p?.status === 'voting' && Date.now() < p.vote.endsAt, 409, 'Voting on this has ended.');
-    need(from !== p.vote.ballot, 409, 'The voting address can\'t vote.');
-    const powers = (await powersOf(p.n)) || {}; need(Object.hasOwn(powers, from), 403, 'This wallet held no TWAX when voting opened, so it can\'t vote on this one.');
+    need(from !== p.vote.ballot, 403, 'This is the voting address. It receives the votes, so it can\'t vote itself. Use a different wallet.');
+    const powers = (await powersOf(p.n)) || {}; need(Object.hasOwn(powers, from), 403, 'This wallet held less than 1 TWAX when voting opened, so it can\'t vote on this one.');
     need(Object.values(gov.CHOICES).includes(b.choice), 400, 'Choose Yes, No or Abstain.');
     const amount = gov.voteAmount(practice() ? 'practice' : 'live', p.n, b.choice);
     return build('vote', from, [txs.pay(from, p.vote.ballot, amount)], amount, { n: p.n, choice: b.choice });
@@ -638,10 +642,13 @@ async function practicePay(ctx, b) {
 const HIDDEN = 'Hidden by the TWAX team.';
 const brief = (p) => ({ n: p.n, at: p.at, name: p.hidden ? HIDDEN : p.name, summary: p.hidden ? '' : p.summary, kind: p.kind, wallet: p.wallet, status: p.status, why: p.why || null, hidden: !!p.hidden, votes: p.vote ? { opensAt: p.vote.opensAt, endsAt: p.vote.endsAt } : null, result: p.result, subnet: p.subnet, deposit: p.escrow ? { practice: p.escrow.practice, state: p.escrow.state, amount: p.escrow.amount } : null });
 async function usd() { const pool = await net.readPool().catch(() => null); return pool?.xrsUsd ?? null; }
+// What everyone sees until Creators opens. It is always the same and never touches the storage, so
+// visitors can't use up what the team's dashboard needs, and nothing private can slip out.
+const closedView = () => ({ at: Date.now(), mode: 'closed', open: false, why: ['Applications haven\'t opened yet.'], stopped: null, rules: gov.PRESET, takes: gov.PRESET.depositXrs, preset: gov.PRESET, addresses: { ballot: null, approver: null, dev: null, treasury: null }, switches: { escrow: false, pay: false, split: false, native: false }, kinds: gov.KINDS, disposition: gov.DISPOSITION, xrsUsd: null, projects: [], fees: { total: '0', volume: '0', count: 0, by: {}, events: [], practice: null }, turnout: { votes: 0, approved: 0, average: null }, log: [] });
 async function overview() {
   const [ps, r, addr, treasury, tax, events, engine, log, why, stop, xrsUsd] = await Promise.all([all(), getRules(), getAddr(), getTreasury(), fees(), store.list('cr:events', 30), practice() ? store.getObj('cr:engine') : null, store.list('cr:log', 20), blockers(), stopped(), usd()]);
   const done = ps.filter((p) => p.result);
-  return { at: Date.now(), mode: gov.mode(), open: !why.length, why, stopped: stop ? { at: stop.at, why: stop.why || '' } : null, rules: r.rules, takes: xrsText(depositOf(r.rules)), preset: gov.PRESET, addresses: { ...addr, treasury }, switches: { ...gov.switches(), native: subnet.native.ready() }, kinds: gov.KINDS, disposition: gov.DISPOSITION, xrsUsd,
+  return { at: Date.now(), mode: gov.mode(), open: !why.length, why, stopped: stop ? { at: stop.at, why: stop.shown ? stop.why || '' : '' } : null, rules: r.rules, takes: xrsText(depositOf(r.rules)), preset: gov.PRESET, addresses: { ...addr, treasury }, switches: { ...gov.switches(), native: subnet.native.ready() }, kinds: gov.KINDS, disposition: gov.DISPOSITION, xrsUsd,
     projects: ps.filter((p) => p.status !== 'deposit').slice(0, 200).map(brief),
     fees: { ...tax, events, practice: engine ? { total: engine.accounts[addr.dev] || '0', events: engine.events.filter((e) => e.event === 'SubnetTaxCollected').slice(0, 20) } : null },
     turnout: { votes: done.length, approved: done.filter((p) => p.status === 'approved').length, average: done.length ? done.reduce((s, p) => s + Number((BigInt(p.result.took) * 10000n) / BigInt(p.result.eligible)) / 100, 0) / done.length : null }, log };
@@ -723,4 +730,4 @@ const admin = {
   // Only on the test site, so nobody has to wait for a vote to run out.
   end: (b) => { need(practice(), 409, 'Votes can only be ended early on the test site.'); return change(Number(b.n), (p) => { need(p.status === 'voting', 409, 'That vote has already ended.'); p.vote.endsAt = Math.min(p.vote.endsAt, Date.now()); return note('vote.end', `Voting on ${label(p)} was ended early for testing.`); }); },
 };
-module.exports = { touch, ask, prove, practiceDeposit, start, sendJob, checkJob, dropJob, payNew, practicePay, payment: async (id) => { const y = await getPayment(id); need(y, 404, 'That payment has expired.'); return { ...y, ...(await payState(y)) }; }, overview, project, snapshot, me, admin, _: { sync, slotAt, openVote, finish, getProject, change } };
+module.exports = { closedView, touch, ask, prove, practiceDeposit, start, sendJob, checkJob, dropJob, payNew, practicePay, payment: async (id) => { const y = await getPayment(id); need(y, 404, 'That payment has expired.'); return { ...y, ...(await payState(y)) }; }, overview, project, snapshot, me, admin, _: { sync, slotAt, openVote, finish, getProject, change } };

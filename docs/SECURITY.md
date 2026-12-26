@@ -29,7 +29,7 @@ Covers the dashboard at `/ops` and its API. Written with the code by the same au
 
 ## Creators
 
-Attacked on 26 December 2026 by two reviewers that didn't write it, in two rounds. They are AI, like the author. **That is not an outside security check.** Everything they proved was fixed, unless a row below says otherwise, and has a test in `tools/creators.test.mjs`.
+Attacked on 26 December 2026 by three reviewers that didn't write it, in three rounds. They are AI, like the author. **That is not an outside security check.** Everything they proved was fixed, unless a row below says otherwise, and has a test in `tools/creators.test.mjs`.
 
 | Threat | What stops it | What is left |
 | --- | --- | --- |
@@ -39,7 +39,9 @@ Attacked on 26 December 2026 by two reviewers that didn't write it, in two round
 | A stranger claiming a deposit before TWAX does | It is noticed, the vote is called off and the stranger is never paid | **Not solved.** The creator's deposit is stuck until it expires. Only Xeris can fix it, so real deposits stay off |
 | The team taking a deposit without a yes | The treasury can't be paid without the approver's wallet. The page says so publicly if it happens | **The treasury and the approver together could do it.** The approver must be someone outside the team |
 | One administrator changing where money goes | Fee wallet and approver take two administrators | Two bad administrators |
-| Floods of dust wallets, votes or applications | Read a page at a time, and the place is saved | A flood makes counting slower |
+| Floods of votes or applications | Read a page at a time, and the place is saved | A flood makes counting slower |
+| Floods of dust wallets | All pages are asked for at once | **From about 100,000 wallets, roughly 30 XRS to make, votes could stop opening.** Deposits then come back by themselves. A holder list at a fixed block, from Xeris, fixes it |
+| Visitors using up the storage the dashboard needs | While Creators is closed, its page never touches the storage | Check the Upstash plan before opening it. The free one has a monthly limit |
 | A payment charged or counted twice | Each step is saved before it is sent, and each signature counts once | Until Xeris allows it, the fee and the payment are two confirmations, so someone can pay the fee and stop |
 
 ## Before going live

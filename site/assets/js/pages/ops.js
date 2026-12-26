@@ -84,8 +84,9 @@ function notReady(missing) {
     <li><p>Redeploy, then open this page again.</p></li>
   </ol><p class="when" style="margin-top:22px!important">Never send these values to anyone, in chat or by email.</p>`);
 }
+let test = false; // the test site has its own accounts, so say so wherever someone could mix them up
 function signIn() {
-  gate(`<h1>TWAX Operations</h1><p class="why">Private dashboard for the TWAX team.</p><form class="f">${userField()}${passField()}${codeField()}<button class="btn btn-gold wide" type="submit">Sign in</button></form>`);
+  gate(`<h1>TWAX Operations${test ? ' test site' : ''}</h1><p class="why">${test ? 'This is the test site. It has its own account, with a different password and authenticator entry from the live dashboard.' : 'Private dashboard for the TWAX team.'}</p><form class="f">${userField()}${passField()}${codeField()}<button class="btn btn-gold wide" type="submit">Sign in</button></form>`);
   onForm($('form', view), async (v) => { user = (await api('login', v)).user; enter(); });
 }
 function setup(hasCode) {
@@ -98,7 +99,7 @@ async function invited(token) {
   try { const s = await api('invite-start', { token }); account(s, 'invite-finish', s.role); } catch (e) { gate(`<h1>Invite not valid</h1><p class="why">${esc(e.message)}</p><div class="acts"><a class="btn btn-ghost" href="#overview" data-home>Go to sign-in</a></div>`); $('[data-home]').addEventListener('click', () => start()); }
 }
 function account(s, act, role) {
-  const link = `otpauth://totp/${encodeURIComponent('TWAX Operations')}?secret=${s.secret}&issuer=TWAX`;
+  const link = `otpauth://totp/${encodeURIComponent(test ? 'TWAX TEST site' : 'TWAX Operations')}?secret=${s.secret}&issuer=${test ? 'TWAX%20TEST' : 'TWAX'}`;
   gate(`<h1>Create your account</h1><p class="why">Your role: ${esc(role)}.</p>
   <form class="f"><div><span class="lab">Add TWAX to an authenticator app</span><p class="help" style="margin:0 0 12px">Google Authenticator, Microsoft Authenticator and 1Password all work. This key is shown once.</p>
   <div class="linkbox">${s.secret.match(/.{1,4}/g).join(' ')}</div><div class="acts"><button class="btn btn-ghost" type="button" data-copy="${s.secret}">Copy key</button><a class="btn btn-ghost" href="${esc(link)}">Open in app</a></div></div>
@@ -346,7 +347,7 @@ const DRAW = {
     const a = d.addresses, P = d.mode === 'practice', ad = (x) => (x ? `<code>${esc(short(x))}</code>` : 'Not set'), rule = (k, r) => `${nf(r[k], 6)}${d.fields[k].unit === '%' ? '%' : ' ' + (r[k] === '1' ? d.fields[k].unit.replace(/s$/, '') : d.fields[k].unit)}`;
     const word = { deposit: 'Waiting for deposit', pending: 'Opening', voting: 'Voting', approved: 'Approved', denied: 'Not approved', expired: 'Too few votes', void: 'Called off' };
     const list = d.projects, reload = () => load('creators'), code = (o, act, msg) => confirmCode(o, async (v) => { await api(act.do, { ...act, ...v, do: undefined }); toast(msg); reload(); });
-    const gate = [['Voting address', !!a.ballot, 'A wallet that only receives votes.'], ['Fee wallet', !!a.dev, 'Where project fees go. Changing it takes two administrators.'], ['Approver wallet', !!a.approver, 'Confirms results so deposits can be released. Use someone who isn\'t on the team. Changing it takes two administrators.'], ['Treasury wallet', !!a.treasury, 'Set on the Treasury page. Takes charge of deposits.'], ['Rules agreed', !d.isPreset, d.isPreset ? 'The starting rules are on. Save them once you and the owner agree.' : `Version ${d.version}, saved by ${esc(d.by)}.`],
+    const gate = [['Voting address', !!a.ballot, 'An empty wallet that only receives votes. It can\'t vote itself.'], ['Fee wallet', !!a.dev, 'Where project fees go. Changing it takes two administrators.'], ['Approver wallet', !!a.approver, 'Confirms results so deposits can be released. Use someone who isn\'t on the team. Changing it takes two administrators.'], ['Treasury wallet', !!a.treasury, 'Set on the Treasury page. Takes charge of deposits.'], ['Rules agreed', !d.isPreset, d.isPreset ? 'The starting rules are on. Save them once you and the owner agree.' : `Version ${d.version}, saved by ${esc(d.by)}.`],
       ['Real deposits', d.switches.escrow, d.switches.escrow ? 'On.' : 'Off. The Xeris Wallet has to allow the task escrow first.'], ['Real payments', d.switches.pay, d.switches.pay ? 'On.' : 'Off.'], ['Real subnets', d.switches.native, d.switches.native ? 'On.' : 'Xeris doesn\'t have subnets yet.'], ['Independent security check', false, 'Someone who didn\'t build this has to test it before it opens for real.']];
     view.innerHTML = `<p class="muted">Creator economy</p><h1>${d.stopped ? 'Paused' : d.mode === 'closed' ? 'Not open yet' : P ? 'Practice' : d.open ? 'Open' : 'Closed'}</h1><p class="why">${d.stopped ? esc(d.stopped.why || 'The team paused everything here.') : d.why.length ? esc(d.why[0]) : P ? `Deposits are ${d.switches.escrow ? 'real here, up to 1 XRS' : 'pretend here'}. Votes ${d.switches.pay ? 'and payments are' : 'are'} real, but tiny.` : 'People can apply and vote.'}</p><div class="acts"><a class="btn btn-ghost" href="/creators" target="_blank" rel="noopener">Open the public page</a></div>
     ${d.waiting.map((x) => `<div class="only stop">${ic('alert-circle')}<div><b>New ${x.which === 'dev' ? 'fee' : 'approver'} wallet waiting</b><p>${esc(x.by)} asked for <code>${esc(x.address)}</code> on ${time(x.at)}.${x.by === user.id ? ' A different administrator has to confirm it.' : ' Check it with them another way, such as a call, before you confirm.'}</p>${can('solo') ? `<div class="acts">${x.by === user.id ? '' : `<button class="btn btn-gold" data-nok="${x.which}">Confirm it</button>`}<button class="btn btn-ghost" data-nno="${x.which}">Cancel it</button></div>` : ''}</div></div>`).join('')}
@@ -357,7 +358,7 @@ const DRAW = {
     <section class="os"><h2>Before it can open for real</h2><ul class="ck">${gate.map(([t, ok, n]) => `<li class="${ok ? 'pass' : 'unknown'}">${ic(ok ? 'confirm-circle' : 'minus')}<div><b>${t}</b><p>${n}</p></div></li>`).join('')}</ul></section>
     ${can('pause') || can('resume') ? `<section class="os"><h2>Pause</h2><p class="empty">${d.stopped ? 'No applications or payments can start while this is on. Voting carries on.' : 'Stops new applications and payments. Voting carries on, and nobody can use this to take a deposit.'}</p><div class="acts">${d.stopped ? (can('resume') ? '<button class="btn btn-gold" id="crgo">Resume</button>' : '') : can('pause') ? '<button class="btn btn-red" id="crst">Pause creators</button>' : ''}</div></section>` : ''}`;
     const addr = (title, text) => ({ title, text, button: 'Save address', extra: field('Public address', 'address', { attrs: 'autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60"' }) });
-    $('#bal')?.addEventListener('click', () => code(addr('Voting address', 'Use a wallet that does nothing else. Every vote sends it a tiny amount of XRS.'), { do: 'cr-address', which: 'ballot' }, 'Address saved'));
+    $('#bal')?.addEventListener('click', () => code(addr('Voting address', 'Use an empty wallet that does nothing else. Every vote sends it a tiny amount of XRS. This wallet can never vote, so don\'t use one that holds your TWAX.'), { do: 'cr-address', which: 'ballot' }, 'Address saved'));
     view.querySelectorAll('[data-w]').forEach((b) => b.addEventListener('click', () => { const which = b.dataset.w; confirmCode(addr(which === 'dev' ? 'Fee wallet' : 'Approver wallet', `${which === 'dev' ? 'Project fees go here.' : 'This person confirms results after a vote.'} ${d.admins > 1 || !P ? 'Another administrator has to confirm it before it changes.' : 'You\'re the only administrator on this test site, so it changes straight away.'}`), async (v) => { const r = await api('cr-dev', { ...v, which }); toast(r.state === 'waiting' ? 'Waiting for another administrator' : 'Address changed'); reload(); }); }));
     view.querySelectorAll('[data-nok]').forEach((b) => b.addEventListener('click', () => { const x = d.waiting.find((w) => w.which === b.dataset.nok); code({ title: `Confirm the ${x.which === 'dev' ? 'fee' : 'approver'} wallet?`, text: `<code>${esc(x.address)}</code>`, button: 'Confirm it' }, { do: 'cr-dev', which: x.which, act: 'confirm', address: x.address }, 'Address changed'); }));
     view.querySelectorAll('[data-nno]').forEach((b) => b.addEventListener('click', () => code({ title: 'Cancel the change?', button: 'Cancel the change', red: true }, { do: 'cr-dev', which: b.dataset.nno, act: 'cancel' }, 'Cancelled')));
@@ -436,7 +437,7 @@ function proposal(p) {
 /* ---------------- start ---------------- */
 async function start() {
   try {
-    const s = await api('session');
+    const s = await api('session'); test = s.env !== 'production';
     if (!s.ready) return notReady(s.missing);
     if (s.needsSetup) return setup(s.setupCode);
     if (s.user) { user = s.user; return enter(); }

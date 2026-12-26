@@ -30,7 +30,7 @@ async function reset(env = {}) {
   await store.run('SET', 'cr:addr', JSON.stringify({ ballot: W.ballot.a, approver: W.approver.a, dev: W.dev.a }));
   await store.run('SET', 'wallets', JSON.stringify({ treasury: W.treasury.a }));
 }
-beforeEach(() => reset());
+beforeEach(() => { net._forget(); return reset(); });
 const fresh = () => { for (const k of [...store._mem.keys()]) if (/:rl:|:cr:(touched|synced|look|marked)/.test(k)) store._mem.delete(k); net._clear(); };
 async function call(method, act, b, q = '', headers = {}) {
   fresh(); const r = await fetch(`${base}/api/creators?do=${act}${q}`, { method, headers: { 'x-real-ip': `10.0.${ip >> 8}.${ip++ & 255}`, ...(method === 'POST' ? { 'content-type': 'application/json', 'x-twax': '1', origin: base } : {}), ...headers }, body: method === 'POST' ? (typeof b === 'string' ? b : JSON.stringify(b)) : undefined });
@@ -280,7 +280,7 @@ test('linking a coin: only the creator, and only a coin their wallet or the fee 
 test('the fee wallet needs two different administrators, and the voting address can\'t move mid-vote', async () => {
   const people = (...l) => store.tx(l.map((id) => ['HSET', 'users', id, JSON.stringify({ id, role: 'admin' })])), A = cr.admin; process.env.VERCEL_ENV = 'production'; await people('zach');
   assert.equal((await A.dev({ address: W.eve.a }, 'zach')).state, 'waiting', 'even alone, never by one person on the live site'); await assert.rejects(A.dev({ act: 'confirm', address: W.eve.a }, 'zach')); await people('lynxx');
-  await assert.rejects(A.dev({ act: 'confirm', address: W.ann.a }, 'lynxx'), /changed/); assert.equal((await get('overview')).addresses.dev, W.dev.a); assert.equal((await A.dev({ act: 'confirm', address: W.eve.a }, 'lynxx')).state, 'changed'); assert.equal((await get('overview')).addresses.dev, W.eve.a);
+  await assert.rejects(A.dev({ act: 'confirm', address: W.ann.a }, 'lynxx'), /changed/); assert.equal((await A.view()).addresses.dev, W.dev.a); assert.equal((await A.dev({ act: 'confirm', address: W.eve.a }, 'lynxx')).state, 'changed'); assert.equal((await A.view()).addresses.dev, W.eve.a);
   await assert.rejects(A.dev({ which: 'approver', address: W.treasury.a }, 'zach'), /other than the treasury/); assert.equal((await A.dev({ which: 'approver', address: W.eve.a }, 'zach')).state, 'waiting'); await assert.rejects(A.address({ which: 'approver', address: W.eve.a }), undefined, 'no short way');
   await store.run('HSET', 'users', 'fresh', JSON.stringify({ id: 'fresh', role: 'admin', createdAt: Date.now() - 2 * 864e5 })); await assert.rejects(A.dev({ which: 'approver', act: 'confirm', address: W.eve.a }, 'fresh'), /less than 3 days/); await store.run('HSET', 'users', 'fresh', JSON.stringify({ id: 'fresh', role: 'admin', createdAt: 1, roleAt: Date.now() })); await assert.rejects(A.dev({ which: 'approver', act: 'confirm', address: W.eve.a }, 'fresh'), /less than 3 days/);
   await assert.rejects(A.dev({ address: W.ballot.a }, 'zach'), /voting address/); await A.dev({ address: W.dev.a }, 'zach'); await store.run('HDEL', 'users', 'zach'); await assert.rejects(A.dev({ act: 'confirm', address: W.dev.a }, 'lynxx'), /no longer/); await assert.rejects(A.address({ which: 'dev', address: W.eve.a })); await assert.rejects(A.address({ which: 'ballot', address: W.treasury.a }));
@@ -379,3 +379,19 @@ test('a vote that can\'t be read for 3 days is called off in public, not guessed
   const n = await open(W.ann); await vote('bob', n, 'yes'); chain.mode = 'nohistory'; later(2 * 864e5); await step(); assert.equal((await get('project', `&n=${n}`)).project.status, 'voting'); later(2 * 864e5); await step(); const p = (await get('project', `&n=${n}`)).project; assert.equal(p.status, 'void'); assert.match(p.why, /couldn't be read/); chain.mode = '';
 });
 test('the same wallet can\'t be treasury and approver, whenever it was saved', async () => { await goLive(); await store.run('SET', 'wallets', JSON.stringify({ treasury: W.approver.a })); assert.match((await get('overview')).why.join(), /different wallets/); });
+test('the voting address is told plainly why it can\'t vote', async () => { chain.fund(W.ballot.a, 0n, 5000n * X); const n = await open(W.ann), r = await post('start', { kind: 'vote', n, choice: 'yes', address: W.ballot.a }); assert.equal(r.status, 403); assert.match(r.error, /voting address/); });
+
+/* ---- the last review before going public ---- */
+test('while closed, the public page never touches storage, shows nothing private and does nothing', async () => {
+  await reset(); process.env.VERCEL_ENV = 'production'; delete process.env.CREATORS_MODE; await store.run('SET', 'pause', JSON.stringify({ at: 1, by: 'x', why: 'private words' })); await store.run('SET', 'wallets', JSON.stringify({ treasury: W.treasury.a })); const was = [...store._mem.keys()].sort().join();
+  const o = await call('GET', 'overview'); assert.equal(o.mode, 'closed'); assert.ok(!JSON.stringify(o).includes('private words')); assert.ok(!JSON.stringify(o).includes(W.treasury.a)); assert.equal((await call('GET', 'tick')).status, 200); for (const a of ['project', 'snapshot', 'me', 'payment']) assert.equal((await call('GET', a, null, '&n=1&id=x')).status, 404);
+  for (const a of ['ask', 'prove', 'deposit', 'start', 'send', 'check', 'drop', 'pay-new', 'practice-pay']) assert.equal((await post(a, { n: 1 })).status, 409, a); assert.equal([...store._mem.keys()].sort().join(), was);
+});
+test('the reason for a general pause stays private', async () => { await store.run('SET', 'pause', JSON.stringify({ at: 1, by: 'x', why: 'private words' })); const o = await get('overview'); assert.ok(o.stopped); assert.equal(o.stopped.why, ''); assert.ok(!JSON.stringify(o).includes('private words')); });
+test('the treasury rules refuse a decimal comma instead of saving ten times more', () => {
+  const sim = require('../api/_lib/sim.js'), P = sim.PRESET; for (const x of [{ maxSlippagePct: '0,5' }, { maxImpactPct: '0,25' }, { perTradeXrs: '500,5' }, { cooldownHours: '1,5' }]) assert.ok(sim.cleanPolicy({ ...P, ...x }).error, JSON.stringify(x)); assert.equal(sim.cleanPolicy({ ...P, perTradeXrs: '4,000' }).policy.perTradeXrs, '4000'); assert.equal(sim.cleanPolicy({ ...P, maxSlippagePct: '0.5' }).policy.maxSlippagePct, 0.5);
+});
+test('one block that can\'t be read near the end doesn\'t hold up a result', async () => {
+  const n = await open(W.ann); await vote('bob', n, 'yes'); await vote('cat', n, 'yes'); const ends = (await get('project', `&n=${n}`)).project.vote.endsAt; later(ends - Date.now() + 40 * MIN); net._clear(); const c = await net.readChain(), right = await cr._.slotAt(ends, c), real = chain.get;
+  for (const off of [0, 1]) { for (const k of [...store._mem.keys()]) if (k.includes('cr:end:')) store._mem.delete(k); net._forget(); chain.get = function (u) { return new RegExp(`/${right + off}(\\?|$)`).test(u) ? null : Chain.prototype.get.call(this, u); }; const s = await cr._.slotAt(ends, c); assert.ok(s !== null && Math.abs(s - right) <= 1, `${off}: ${s} for ${right}`); } chain.get = real;
+});

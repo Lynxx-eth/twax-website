@@ -274,4 +274,4 @@ async function twaxValidator(chain, address, first) {
   const headline = recent ? 'Producing blocks' : inRoster ? 'Approved, not producing' : known ? (acc.is_validator ? 'Registered, not approved' : running ? 'Node running, not registered' : 'Not registered') : 'Unknown';
   return { address, headline, steps };
 }
-module.exports = { readHolderPage, holderShot, readBlock, readHistory, readTask, readLaunchpad, submit, latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear() };
+module.exports = { readHolderPage, holderShot, readBlock, readHistory, readTask, readLaunchpad, submit, latestBlock, readTx, recentFrom, FIXED, realAddress, readHolders, readSupply, readTrades, readChain, readPool, readPrices, readTreasury, officialQuote, networkState, alertsFor, twaxValidator, exact, _clear: () => cache.clear(), _forget: () => { cache.clear(); blockCache.clear(); } };

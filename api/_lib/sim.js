@@ -48,7 +48,7 @@ const PRESET = { perTradeXrs: '5000', dailyXrs: '10000', weeklyXrs: '30000', max
 function cleanPolicy(p) {
   const out = {};
   for (const [k, d] of Object.entries(POLICY)) {
-    const raw = String(p?.[k] ?? '').replace(/[,\s]/g, '');
+    const raw = String(p?.[k] ?? '').replace(/\s/g, ''); // commas are judged below: "0,5" must never become 5
     if (d.unit === 'XRS' || d.unit === 'TWAX') { const v = parseUnits(raw); if (v === null || (v === 0n && k !== 'minPoolXrs')) return { error: `${d.label}: enter an amount of ${d.unit} above zero.` }; out[k] = fmt(v); }
     else { const n = Number(raw); const max = d.unit === '%' ? 50 : 720; if (raw === '' || !Number.isFinite(n) || n < 0 || n > max) return { error: `${d.label}: enter a number from 0 to ${max}.` }; out[k] = n; }
   }
