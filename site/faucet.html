@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faucet — TWAX</title>
+<meta name="claude:search" content="Faucet page of the TWAX token website. The planned TWAX faucet: holders with at least 500,000 TWAX and 10 XRS will be able to claim 1,000 TWAX every 7 days. Not open yet.">
+<meta name="description" content="The planned TWAX faucet: holders with at least 500,000 TWAX and 10 XRS will be able to claim 1,000 TWAX every 7 days. Not open yet.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Faucet — TWAX">
+<meta property="og:description" content="The planned TWAX faucet: holders with at least 500,000 TWAX and 10 XRS will be able to claim 1,000 TWAX every 7 days. Not open yet.">
+<meta property="og:image" content="assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/dela.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/css/site.css?v=2">
+<style>
+.fstat{background:var(--face-2)}
+.fstat .wrap{padding-block:16px;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+.fstat b{font:400 20px/1.2 var(--display)}.fstat p{margin:0;font-weight:600}
+#check{scroll-margin-top:60px}
+.fcheck{align-items:start}
+.ff{display:grid;gap:20px;margin-top:10px}.ff label{display:block;font-weight:700;margin-bottom:7px}
+.ff input{width:100%;background:#0d0d0d;border:1.5px solid #55585b;border-radius:14px;padding:13px 15px;font-size:20px;font-weight:700;min-height:56px}
+.ff input:focus{outline:2px solid var(--gold);outline-offset:1px}
+.fout{background:var(--chalk);color:#000;border-radius:24px;padding:clamp(24px,3.4vw,40px);transition:background .3s}
+.fout.yes{background:var(--ok)}
+.fout h3{font-size:clamp(28px,3.4vw,44px);line-height:1.08;margin:0 0 22px;overflow-wrap:anywhere}
+.fout ul{list-style:none;margin:0;padding:0}.fout li{padding:16px 0;border-top:1.5px solid #0003}
+.fout li b{display:block;font-size:21px}.fout li span{color:#2c2d2f;font-weight:600}
+.fout>p{margin:18px 0 0;font-weight:600}
+.fsteps{list-style:none;counter-reset:s;margin:clamp(28px,4vw,52px) 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,3vw,44px)}
+.fsteps li{counter-increment:s;border-top:4px solid var(--gold);padding-top:18px}
+.fsteps li::before{content:counter(s);font:400 44px/1 var(--display);color:var(--gold);display:block;margin-bottom:16px}
+.fsteps b{font-size:21px}.fsteps p{margin:6px 0 0;color:#d0d2d4}
+.frules{align-items:start}.frules dl{margin:0}
+.frules dl>div{display:flex;justify-content:space-between;gap:20px;padding:15px 0;border-bottom:1.5px solid #0003}
+.frules dt{font-weight:600}.frules dd{margin:0;font-weight:800;text-align:right}
+@media(max-width:900px){.fsteps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.fsteps{grid-template-columns:minmax(0,1fr);gap:30px}.fsteps li::before{margin-bottom:10px}}
+
+</style>
+<script src="assets/js/boot.js?v=2"></script>
+<script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js","three/addons/":"./assets/vendor/addons/","./assets/js/boot.js":"./assets/js/boot.js?v=2","./assets/js/icons.js":"./assets/js/icons.js?v=2","./assets/js/market.js":"./assets/js/market.js?v=2","./assets/js/pages/404.js":"./assets/js/pages/404.js?v=2","./assets/js/pages/build.js":"./assets/js/pages/build.js?v=2","./assets/js/pages/burn.js":"./assets/js/pages/burn.js?v=2","./assets/js/pages/buy.js":"./assets/js/pages/buy.js?v=2","./assets/js/pages/community.js":"./assets/js/pages/community.js?v=2","./assets/js/pages/creators.js":"./assets/js/pages/creators.js?v=2","./assets/js/pages/faucet.js":"./assets/js/pages/faucet.js?v=2","./assets/js/pages/governance.js":"./assets/js/pages/governance.js?v=2","./assets/js/pages/index.js":"./assets/js/pages/index.js?v=2","./assets/js/pages/launch.js":"./assets/js/pages/launch.js?v=2","./assets/js/pages/ops.js":"./assets/js/pages/ops.js?v=2","./assets/js/pages/roadmap.js":"./assets/js/pages/roadmap.js?v=2","./assets/js/pages/security.js":"./assets/js/pages/security.js?v=2","./assets/js/pages/staking.js":"./assets/js/pages/staking.js?v=2","./assets/js/pages/token.js":"./assets/js/pages/token.js?v=2","./assets/js/pages/whitepaper.js":"./assets/js/pages/whitepaper.js?v=2","./assets/js/pages/xeris.js":"./assets/js/pages/xeris.js?v=2","./assets/js/pages-data.js":"./assets/js/pages-data.js?v=2","./assets/js/scenes/build.js":"./assets/js/scenes/build.js?v=2","./assets/js/scenes/burn.js":"./assets/js/scenes/burn.js?v=2","./assets/js/scenes/buy.js":"./assets/js/scenes/buy.js?v=2","./assets/js/scenes/community.js":"./assets/js/scenes/community.js?v=2","./assets/js/scenes/creators.js":"./assets/js/scenes/creators.js?v=2","./assets/js/scenes/faucet.js":"./assets/js/scenes/faucet.js?v=2","./assets/js/scenes/governance.js":"./assets/js/scenes/governance.js?v=2","./assets/js/scenes/home.js":"./assets/js/scenes/home.js?v=2","./assets/js/scenes/launch.js":"./assets/js/scenes/launch.js?v=2","./assets/js/scenes/notfound.js":"./assets/js/scenes/notfound.js?v=2","./assets/js/scenes/roadmap.js":"./assets/js/scenes/roadmap.js?v=2","./assets/js/scenes/security.js":"./assets/js/scenes/security.js?v=2","./assets/js/scenes/staking.js":"./assets/js/scenes/staking.js?v=2","./assets/js/scenes/token.js":"./assets/js/scenes/token.js?v=2","./assets/js/scenes/whitepaper.js":"./assets/js/scenes/whitepaper.js?v=2","./assets/js/scenes/xeris.js":"./assets/js/scenes/xeris.js?v=2","./assets/js/site.js":"./assets/js/site.js?v=2","./assets/js/three-kit.js":"./assets/js/three-kit.js?v=2","./assets/js/wallet.js":"./assets/js/wallet.js?v=2"}}</script>
+</head>
+<body data-page="faucet">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="8" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9" result="g"/><feComposite in="SourceGraphic" in2="g" operator="atop"/></filter>
+    <filter id="boil" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G"/></filter>
+  </defs>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <a class="brand" href="index.html" data-pt="iris" aria-label="TWAX home"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
+  <nav class="nav-links" aria-label="Main">
+    <a href="token.html" data-label="Token">Token</a>
+    <a href="xeris.html" data-label="Xeris">Xeris</a>
+    <a href="staking.html" data-label="Staking">Staking</a>
+    <a href="launch.html" data-label="Launch">Launch</a>
+    <a href="burn.html" data-label="Burn">Burn</a>
+    <div class="more">
+      <button class="more-btn" aria-expanded="false" aria-haspopup="true">More <i data-i="chevron-down"></i></button>
+      <div class="more-panel" role="menu">
+        <a role="menuitem" href="roadmap.html" data-label="Roadmap"><span class="ic"><i data-i="x-route"></i></span><span><b>Roadmap</b><span>Five phases to launch and beyond</span></span></a>
+        <a role="menuitem" href="whitepaper.html" data-label="Whitepaper"><span class="ic"><i data-i="document-list"></i></span><span><b>Whitepaper</b><span>Read Version 2.2 in full</span></span></a>
+        <a role="menuitem" href="build.html" data-label="Build"><span class="ic"><i data-i="x-terminal"></i></span><span><b>Build</b><span>Open code, APIs and grants</span></span></a>
+        <a role="menuitem" href="governance.html" data-label="Governance"><span class="ic"><i data-i="x-vote"></i></span><span><b>Governance</b><span>Planned staked voting</span></span></a>
+        <a role="menuitem" href="creators.html" data-label="Creators"><span class="ic"><i data-i="x-cube"></i></span><span><b>Creators</b><span>Apply, vote and pay projects</span></span></a>
+        <a role="menuitem" href="faucet.html" data-label="Faucet" aria-current="page"><span class="ic"><i data-i="water"></i></span><span><b>Faucet</b><span>Weekly TWAX for holders</span></span></a>
+        <a role="menuitem" href="security.html" data-label="Security"><span class="ic"><i data-i="x-lock"></i></span><span><b>Security</b><span>Audits, testing, risks</span></span></a>
+        <a role="menuitem" href="community.html" data-label="Community"><span class="ic"><i data-i="account-add"></i></span><span><b>Community</b><span>FAQ, socials and updates</span></span></a>
+      </div>
+    </div>
+  </nav>
+  <a class="btn venom btn-buy nav-cta" href="buy.html" data-pt="mint"><i data-i="x-coin"></i>Buy TWAX</a>
+  <button class="burger" aria-label="Menu" aria-expanded="false"><i data-i="close-to-menu-transition"></i></button>
+</header>
+<div class="mmenu" aria-hidden="false"><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i><i class="bl"></i>
+  <nav aria-label="Mobile"><a href="index.html" style="--i:0" data-label="Home"><small>01</small>Home</a><a href="token.html" style="--i:1" data-label="Token"><small>02</small>Token</a><a href="xeris.html" style="--i:2" data-label="Xeris"><small>03</small>Xeris</a><a href="staking.html" style="--i:3" data-label="Staking"><small>04</small>Staking</a><a href="launch.html" style="--i:4" data-label="Launch"><small>05</small>Launch</a><a href="buy.html" style="--i:5" data-label="Buy" data-pt="mint"><small>06</small>Buy</a><a href="burn.html" style="--i:6" data-label="Burn"><small>07</small>Burn</a><a href="roadmap.html" style="--i:7" data-label="Roadmap"><small>08</small>Roadmap</a><a href="whitepaper.html" style="--i:8" data-label="Whitepaper"><small>09</small>Whitepaper</a><a href="build.html" style="--i:9" data-label="Build"><small>10</small>Build</a><a href="governance.html" style="--i:10" data-label="Governance"><small>11</small>Governance</a><a href="creators.html" style="--i:11" data-label="Creators"><small>12</small>Creators</a><a href="faucet.html" style="--i:12" data-label="Faucet"><small>13</small>Faucet</a><a href="security.html" style="--i:13" data-label="Security"><small>14</small>Security</a><a href="community.html" style="--i:14" data-label="Community"><small>15</small>Community</a></nav>
+</div>
+<main id="main">
+
+<section class="phero">
+  <div class="stage" id="stage"></div>
+  <div class="shade"></div>
+  <div class="wrap copy">
+    <div class="crumb"><span class="ic"><i data-i="water"></i></span>Faucet</div>
+    <h1 class="h-page" data-split>Hold TWAX. Claim more every week.</h1>
+    <p class="lead">Holders with at least 500,000 TWAX and 10 XRS will be able to claim 1,000 TWAX every 7 days, sent straight to their wallet.</p>
+    <div class="ctas"><a class="btn btn-gold" href="#check"><i data-i="arrow-down"></i>Do I qualify?</a><a class="btn btn-ghost" href="buy.html" data-pt="mint">How to buy TWAX</a></div>
+  </div>
+</section>
+
+<section class="fstat" aria-label="Status"><div class="wrap"><b>Not open yet</b><p>Nobody can claim yet. When it opens, you'll claim on this page. Ignore anyone who offers to claim for you.</p></div></section>
+
+<section class="sec" id="check">
+  <div class="wrap split fcheck">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Do you hold enough?</h2>
+      <p class="lead">Type what your wallet holds. This doesn't connect to your wallet, and nothing you type leaves your device.</p>
+      <form class="ff" id="fform" novalidate>
+        <div><label for="f-twax">TWAX you hold</label><input id="f-twax" name="twax" inputmode="decimal" autocomplete="off" placeholder="500,000" maxlength="16"></div>
+        <div><label for="f-xrs">XRS you hold</label><input id="f-xrs" name="xrs" inputmode="decimal" autocomplete="off" placeholder="10" maxlength="16"></div>
+      </form>
+    </div>
+    <div class="fout" id="fout" role="status">
+      <h3>What you need</h3>
+      <ul><li><b>500,000 TWAX</b><span>held for at least 7 days</span></li><li><b>10 XRS</b><span>native XRS on Xeris</span></li></ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec band-face" id="how">
+  <div class="wrap">
+    <h2 class="h-sec" data-split>How claiming will work</h2>
+    <ol class="fsteps">
+      <li><b>Connect</b><p>Open this page in the Xeris Wallet app and connect your wallet.</p></li>
+      <li><b>Sign</b><p>Sign a free message to show the wallet is yours. It isn't a payment.</p></li>
+      <li><b>Get checked</b><p>The page reads your balance from Xeris and tells you if you're approved, or what's missing.</p></li>
+      <li><b>Claim</b><p>1,000 TWAX goes to your wallet, and you get a link to see it on Xeris.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec band-gold" id="rules">
+  <div class="wrap split frules">
+    <div class="stack">
+      <h2 class="h-sec">The rules</h2>
+      <p class="lead" style="color:#1b1800">These can still change before the faucet opens.</p>
+    </div>
+    <dl>
+      <div><dt>Each claim</dt><dd>1,000 TWAX</dd></div>
+      <div><dt>How often</dt><dd>Every 7 days per wallet</dd></div>
+      <div><dt>TWAX to hold</dt><dd>500,000 for 7 days</dd></div>
+      <div><dt>XRS to hold</dt><dd>10 or more</dd></div>
+      <div><dt>Daily limit</dt><dd>Set before it opens</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="sec" id="safe">
+  <div class="wrap split" style="align-items:start">
+    <div class="stack">
+      <h2 class="h-sec" data-split>Claim safely</h2>
+      <p class="lead">Free tokens attract scammers. These three things will always be true.</p>
+    </div>
+    <ul class="ticks">
+      <li>We never ask for your recovery phrase or private key</li>
+      <li>You never have to send TWAX or XRS to claim</li>
+      <li>Nobody from TWAX will message you first about a claim</li>
+    </ul>
+  </div>
+</section>
+
+<a class="next" href="security.html" data-pt="push">
+  <div class="wrap">
+    <div class="k"><i data-i="x-lock"></i>Next: audits, testing, risks</div>
+    <div class="t">Security<i data-i="arrow-right"></i></div>
+  </div>
+</a>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <div class="foot-top">
+      <div>
+        <a class="brand" href="index.html" data-pt="iris"><img class="boil" src="assets/img/coin-512.png" alt="" width="42" height="42"><span>TWAX</span></a>
+        <p class="muted small" style="margin-top:16px">Together We Are Xeris. A community coin on Xeris Mainnet Beta, hard-capped at 1,000,000,000.</p>
+        <div class="socials"><a href="#" aria-label="TWAX on X (link coming soon)" data-soon><i data-i="twitter-x"></i></a><a href="#" aria-label="TWAX on Telegram (link coming soon)" data-soon><i data-i="telegram"></i></a><a href="#" aria-label="TWAX on Discord (link coming soon)" data-soon><i data-i="discord"></i></a><a href="#" aria-label="TWAX on GitHub (link coming soon)" data-soon><i data-i="github-loop"></i></a></div>
+        <p class="ph-note">Social links are placeholders until the official accounts are live.</p>
+      </div>
+      <div><h4>Protocol</h4><ul><li><a href="token.html">Token</a></li><li><a href="xeris.html">Xeris</a></li><li><a href="staking.html">Staking</a></li><li><a href="burn.html">Burn</a></li></ul></div>
+      <div><h4>Launch</h4><ul><li><a href="launch.html">Launch</a></li><li><a href="buy.html" data-pt="mint">Buy</a></li><li><a href="roadmap.html">Roadmap</a></li><li><a href="whitepaper.html">Whitepaper</a></li><li><a href="governance.html">Governance</a></li></ul></div>
+      <div><h4>Community</h4><ul><li><a href="creators.html">Creators</a></li><li><a href="faucet.html">Faucet</a></li><li><a href="build.html">Build</a></li><li><a href="security.html">Security</a></li><li><a href="community.html">Community</a></li></ul></div>
+    </div>
+    <div class="foot-legal">
+      <p>TWAX trades on Xeris Mainnet Beta. Features marked Planned in the Version 2.2 white paper, such as staking baskets, rewards, buybacks, burns and voting, are not live. TWAX has no presale, and no one from TWAX will message you first or ask for a seed phrase. Nothing on this site is a promise of price, liquidity, staking returns or adoption, and nothing here is financial advice. Digital assets can lose some or all of their value. TWAX is not an official Xeris Technologies product.</p>
+      <span>&copy; <span data-year></span> TWAX community</span>
+      <p class="credits">Earth at night: NASA. Studio and warehouse light: Poly Haven (CC0). Lava photo: three.js example textures. Icons: Material Line Icons. Built with three.js and GSAP.</p>
+    </div>
+  </div>
+</footer>
+<div class="pt" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="pt-mint" aria-hidden="true"><div class="hole"></div><svg viewBox="-10 -10 120 120"><path d="M24 24L76 77M77 23L23 76M53 -2L51 13M48 87L50 102M-2 51L13 49M87 51L102 50"/></svg></div><div class="pt-push" aria-hidden="true"></div><div class="pt-iris" aria-hidden="true"></div><div class="pt-label" aria-hidden="true"></div>
+<script defer src="assets/vendor/gsap.min.js"></script>
+<script defer src="assets/vendor/ScrollTrigger.min.js"></script>
+<script defer src="assets/vendor/SplitText.min.js"></script>
+<script defer src="assets/vendor/ScrambleTextPlugin.min.js"></script>
+<script defer src="assets/vendor/lenis.min.js"></script>
+<script type="module" src="assets/js/site.js?v=2"></script>
+<script type="module" src="assets/js/pages/faucet.js?v=2"></script>
+</body>
+</html>
