@@ -16,6 +16,7 @@ const { ENV } = require('./_lib/xeris');
 const http = require('./_lib/http');
 const { Refuse, need, body, ipOf, calmer } = http;
 const cr = require('./_lib/creators');
+const fc = require('./_lib/faucet');
 const { randomUUID } = require('node:crypto');
 
 // Lets an open dashboard notice that a newer one has been published.
@@ -37,7 +38,7 @@ let claimed = false; // once set up, it stays set up
 /* ---- activity log: saved together with the change it describes ---- */
 const entry = (ctx, act, detail) => JSON.stringify({ id: ctx.rid, at: Date.now(), who: ctx.user?.id || ctx.who || 'system', role: ctx.user?.role || null, act, detail });
 // these also go to the team's Telegram chat, if one is set up
-const TELL = /^(creators\.|alert\.|buyback\.|burn\.|give\.|policy\.|pause|resume|team\.|setup|signin\.burst)/;
+const TELL = /^(faucet\.(wallet|rules|stop|return)|creators\.|alert\.|buyback\.|burn\.|give\.|policy\.|pause|resume|team\.|setup|signin\.burst)/;
 const logCmds = (ctx, act, detail) => {
   if (TELL.test(act)) (ctx.notes ||= []).push(`${ctx.user?.id ? ctx.user.id + ': ' : ''}${detail}`);
   console.log(JSON.stringify({ ops: act, rid: ctx.rid, who: ctx.user?.id || ctx.who || 'system' }));
@@ -74,8 +75,8 @@ async function monitor() {
   if (!baseline && chain.roster?.length) { baseline = chain.roster.map((v) => v.address); await store.run('SET', 'roster', JSON.stringify({ list: baseline, at: Date.now() }), 'NX'); }
   const old = [...samples].reverse().find((s) => s.pool && Date.now() - s.at <= DAY * 1.1);
   const oldP = [...samples].reverse().find((s) => s.price && Date.now() - s.at <= DAY * 1.1);
-  const [prices, fails, lastTick, server] = await Promise.all([net.readPrices(), store.run('GET', 'fails'), store.run('GET', 'tick'), store.getObj('node')]);
-  const alerts = net.alertsFor({ node: node.alerts(server), chain, state, pool, treasury, baseline, oldPoolXrs: old?.pool, oldPrice: oldP?.price, priceAt: prices.at(-1)?.[0], fails: Number(fails) || 0, lastTick: Number(lastTick) || 0 });
+  const [prices, fails, lastTick, server, faucet] = await Promise.all([net.readPrices(), store.run('GET', 'fails'), store.run('GET', 'tick'), store.getObj('node'), fc.alerts()]);
+  const alerts = net.alertsFor({ node: [...node.alerts(server), ...faucet], chain, state, pool, treasury, baseline, oldPoolXrs: old?.pool, oldPrice: oldP?.price, priceAt: prices.at(-1)?.[0], fails: Number(fails) || 0, lastTick: Number(lastTick) || 0 });
   // At most one saved reading every 5 minutes, whoever triggers it.
   if (await store.run('SET', 'sampled', '1', 'NX', 'EX', 290)) {
     open = await store.hashAll('alerts');
@@ -233,6 +234,7 @@ const GET = {
       ] };
   },
   creators: () => cr.admin.view(),
+  faucet: (ctx) => fc.admin.view(ctx),
   async activity(ctx) { allow(ctx, 'activity'); return { items: await store.list('activity', 100, Math.min(4900, Math.max(0, Number(ctx.url.searchParams.get('from')) || 0))) }; },
   async team(ctx) {
     allow(ctx, 'team');
@@ -408,6 +410,19 @@ const POST = {
   async 'cr-active'(ctx, b) { allow(ctx, 'solo'); await cr.admin.active(b); await log(ctx, 'creators.active', `${b.on === true ? 'Resumed' : 'Paused'} payments to project ${Number(b.n)}.`); return {}; },
   async 'cr-stop'(ctx, b) { allow(ctx, b.on === true ? 'pause' : 'resume'); if (b.on !== true) await freshCode(ctx, b.code); await cr.admin.stop(b, ctx.user.id); await log(ctx, 'creators.stop', b.on === true ? 'Paused the creator economy.' : 'Resumed the creator economy.'); return {}; },
   async 'cr-end'(ctx, b) { allow(ctx, 'solo'); await cr.admin.end(b); await log(ctx, 'creators.end', `Ended the test vote on project ${Number(b.n)} early.`); return {}; },
+  /* ---- the faucet: claims wait here until an administrator pays them from the faucet wallet ---- */
+  async 'fc-ask'(ctx, b) { allow(ctx, 'solo'); return fc.admin.walletAsk(ctx, b); },
+  async 'fc-prove'(ctx, b) { allow(ctx, 'solo'); const r = await fc.admin.walletProve(ctx, b, freshCode); await log(ctx, 'faucet.wallet', r.first ? `Connected ${r.address}. It is now the faucet wallet.` : 'Connected the faucet wallet and proved they hold it.'); return { address: r.address }; },
+  async 'fc-off'(ctx) { await fc.admin.walletOff(ctx); return {}; },
+  async 'fc-forget'(ctx, b) { allow(ctx, 'solo'); await freshCode(ctx, b.code); await fc.admin.walletForget(); await log(ctx, 'faucet.wallet', 'Removed the faucet wallet.'); return {}; },
+  async 'fc-rules'(ctx, b) { allow(ctx, 'solo'); await freshCode(ctx, b.code); const l = await fc.admin.rules(b, ctx.user.id); await log(ctx, 'faucet.rules', `Saved the faucet settings. ${l.join('; ') || 'Nothing changed'}.`); return {}; },
+  async 'fc-stop'(ctx, b) { allow(ctx, b.on === true ? 'pause' : 'resume'); if (b.on !== true) await freshCode(ctx, b.code); await fc.admin.stop(b, ctx.user.id); await log(ctx, 'faucet.stop', b.on === true ? 'Paused the faucet.' : 'Resumed the faucet.'); return {}; },
+  async 'fc-decline'(ctx, b) { allow(ctx, 'approve'); const c = await fc.admin.decline(b, ctx.user.id); await log(ctx, 'faucet.declined', `Declined claim ${c.n}.${c.why ? ` Reason: ${c.why}` : ''}`); return {}; },
+  async 'fc-return'(ctx, b) { allow(ctx, 'solo'); need(await fc.admin.linkOf(ctx), 409, 'Connect the faucet wallet first.'); need(fc.admin.payOn(), 409, 'Real payments are switched off here.'); await freshCode(ctx, b.code); const r = await fc.admin.giveBack(ctx.user.id); await log(ctx, 'faucet.return', 'Started returning what\'s left in the faucet to the treasury. Waiting for the wallet.'); return r; },
+  async 'fc-next'(ctx, b) { allow(ctx, 'solo'); return fc.admin.next(ctx, b); },
+  async 'fc-send'(ctx, b) { allow(ctx, 'solo'); return fc.admin.send(ctx, b); },
+  async 'fc-no'(ctx, b) { allow(ctx, 'solo'); await fc.admin.no(b); return {}; },
+  async 'fc-check'(ctx, b) { allow(ctx, 'solo'); return fc.admin.check(b); },
   // Saves a public address only. A private key or seed phrase is never asked for and would be refused.
   async wallet(ctx, b) {
     allow(ctx, 'team');
@@ -415,7 +430,7 @@ const POST = {
     need(!net.FIXED[b.which], 409, 'This address is set in Vercel. Change it there.');
     const raw = String(b.address || '').trim(), address = raw ? net.realAddress(raw) : null;
     if (raw && !address) throw new Refuse(400, /\s/.test(raw) || raw.length > 60 ? 'That isn\'t a public address. Never paste a seed phrase or private key here.' : 'That isn\'t a valid Xeris address. Copy it again from the wallet.', { field: 'address' });
-    if (b.which === 'treasury') await cr.admin.treasury(address);
+    if (b.which === 'treasury') { await cr.admin.treasury(address); await fc.admin.treasury(address); }
     await freshCode(ctx, b.code);
     const ok = await store.withLock('wallets', async () => {
       const old = (await store.getObj('wallets')) || {};
@@ -444,7 +459,7 @@ const POST = {
     need(txs.signedBy(a.address, Buffer.from(a.message), sig), 400, 'The wallet\'s signature doesn\'t match. Connect again.');
     console.log(JSON.stringify({ ops: 'wallet.can', methods: (Array.isArray(b.methods) ? b.methods : []).slice(0, 40).map((x) => String(x).replace(/[^\w.]/g, '').slice(0, 40)) }));
     const first = !(await getWallets()).treasury;
-    if (first) { await cr.admin.treasury(a.address); await freshCode(ctx, b.code); }
+    if (first) { await cr.admin.treasury(a.address); await fc.admin.treasury(a.address); await freshCode(ctx, b.code); }
     need(await store.run('GETDEL', k), 409, 'That was already used. Connect again.');
     const ok = await store.withLock('wallets', async () => {
       const w = await getWallets(), old = (await store.getObj('wallets')) || {};
@@ -743,7 +758,7 @@ async function tidy() {
 module.exports.check = async () => {
   if (!store.ready() || !auth.secretOk()) return null;
   await store.run('SET', 'tick', String(Date.now()));
-  const m = await monitor();
+  const [m] = await Promise.all([monitor(), fc.touch(true)]);
   await cr.touch(Date.now() + 12000).catch((e) => console.error(JSON.stringify({ creators: 'touch.failed', kind: e.name })));
   await tidy().catch((e) => console.error(JSON.stringify({ ops: 'tidy.failed', kind: e.name })));
   return { state: m.state.state, alerts: m.alerts.length };

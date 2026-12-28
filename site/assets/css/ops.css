@@ -184,3 +184,9 @@ body[data-page=ops]{font-size:16px;line-height:1.5;padding-bottom:calc(84px + en
 .wbusy{color:#e2c736;font-weight:600}
 .only.live{background:#1d1905;border-color:#6d5f14}.only.live svg{color:#e2c736}.only.live .acts{margin-top:12px}
 .s-paid{color:#8fd694}.s-paying{color:#e2c736}.s-failed,.s-stopped{color:#ff9d8a}.txl{display:flex;flex-wrap:wrap;gap:4px 16px}
+
+
+/* faucet */
+.fgap{margin-bottom:16px!important}.ftop{margin-top:34px!important}.q .fwarn{color:#ff9d8a}.wal .kv{margin-top:6px}.os>.wal{margin-top:0}
+.ov .fnote{position:sticky;top:calc(74px + env(safe-area-inset-top));z-index:20;background:var(--gold);color:#000;font-weight:700;border-radius:14px;padding:12px 16px;margin-top:20px;overflow-wrap:anywhere}
+@media(max-width:899px){.ot a{min-width:0;font-size:11px}}

@@ -108,7 +108,7 @@ function account(s, act, role) {
 }
 
 /* ---------------- frame ---------------- */
-const PAGES = { overview: ['Overview', 'speedometer-loop'], validator: ['Validator', 'x-cube'], buybacks: ['Treasury', 'x-coin'], creators: ['Creators', 'x-layers'], activity: ['Activity', 'document-list', 'activity'], team: ['Team', 'account', 'team'] };
+const PAGES = { overview: ['Overview', 'speedometer-loop'], validator: ['Validator', 'x-cube'], buybacks: ['Treasury', 'x-coin'], creators: ['Creators', 'x-layers'], faucet: ['Faucet', 'water'], activity: ['Activity', 'document-list', 'activity'], team: ['Team', 'account', 'team'] };
 const page = () => { const p = location.hash.slice(1); return PAGES[p] && (!PAGES[p][2] || can(PAGES[p][2])) ? p : 'overview'; };
 function enter() {
   document.body.classList.remove('gated'); bar.hidden = false; tabs.hidden = false;
@@ -129,6 +129,7 @@ async function open() {
   view.innerHTML = `<p class="ov-load">Loading ${PAGES[p][0].toLowerCase()}</p>`; scrollTo(0, 0);
   await load(p, mine);
   if (mine === run && user && ['overview', 'validator'].includes(p)) timer = setInterval(() => { if (!document.hidden) load(p, mine, true); }, 10000);
+  if (mine === run && user && p === 'faucet') timer = setInterval(() => { if (!document.hidden && !paying && !dlg.open) load(p, mine, true); }, 20000);
 }
 async function load(p, mine = run, auto = false) {
   try { const d = await api(p, undefined, auto ? '&auto=1' : ''); if (mine !== run || !user) return; if (outdated && !dlg.open && !paying) return location.reload(); data = d; DRAW[p](d); } catch (e) {
@@ -258,6 +259,61 @@ function walletCard(d) {
   ${w ? `<div class="acts">${d.linked ? '<button class="btn btn-ghost" id="woff">Disconnect</button>' : '<button class="btn btn-gold" id="won">Connect wallet</button>'}</div>` : `<p>To connect it, open the Xeris Wallet app, tap <b>Browser</b>, and go to this address:</p><div class="linkbox">${esc(location.host)}/ops</div><div class="acts"><button class="btn btn-ghost" data-copy="${esc(location.origin)}/ops">Copy address</button></div>`}
   <p class="wbusy" id="wbusy" role="status"${walletBusy ? '' : ' hidden'}>${esc(walletBusy)}</p></section>`;
 }
+/* ---------------- the faucet wallet ----------------
+   A separate wallet that only holds what the faucet gives away. Each payment is confirmed on its owner's phone. */
+let fNote = '', fBad = {};
+const fsay = (t) => { fNote = t; const e = $('#fnote'); if (e) { e.textContent = t; e.hidden = !t; } };
+const coins = (v, d = 0) => (v == null ? null : nf(Number(v) / 1e9, d));
+async function connectFaucet() {
+  const w = findWallet(); if (!w) return;
+  try {
+    fsay('Approve the connection in your wallet.');
+    const c = await w.connect(), address = String(c?.publicKey || w.publicKey || ''), ask = await api('fc-ask', { address });
+    if (!w.signMessage) throw new Error('This wallet app can\'t sign messages, so it can\'t prove who owns it. Update the app and try again.');
+    fsay('Now sign the message in your wallet. It isn\'t a payment.');
+    const signature = b64(toBytes(await w.signMessage(new TextEncoder().encode(ask.message)))), done = () => { toast('Faucet wallet connected'); load('faucet'); };
+    fsay('');
+    if (!ask.needsCode) { await api('fc-prove', { signature }); return done(); }
+    confirmCode({ title: 'Make this the faucet wallet?', text: `<code>${esc(address)}</code><br>Only this wallet will pay claims. Keep about a week of rewards in it, plus a little XRS for fees.`, button: 'Use this wallet' }, async (v) => { await api('fc-prove', { signature, code: v.code }); done(); });
+  } catch (e) { fsay(''); toast(isNo(e) ? 'You rejected it in the wallet' : e.message || 'The wallet didn\'t answer', 'alert-circle'); }
+}
+// One payment, from the last checks to Xeris's answer. Returns 'paid', 'paying' if Xeris is slow, or 'no'.
+async function payOne(id, prefix = '') {
+  const w = findWallet(); if (!w) throw new Error('Open this page in the Xeris Wallet app to pay.');
+  if (typeof w.signTransaction !== 'function') throw new Error('This wallet app can\'t sign a payment for the site to check. Update it and try again.');
+  const { Transaction } = await loadWeb3(); if (!w.isConnected || !w.publicKey) await w.connect({ onlyIfTrusted: true }).catch(() => w.connect());
+  const is = String(w.publicKey || ''), want = data?.wallet?.address; if (is && want && is !== want) throw new Error(`Your wallet app has a different wallet selected. Switch to the faucet wallet, ${short(want)}, and try again.`);
+  fsay(`${prefix}Checking the balance on Xeris.`);
+  const n = await api('fc-next', { id }); if (n.found) { toast('Xeris shows this was already paid, so it\'s marked as paid.'); return 'paid'; }
+  fsay(`${prefix}Confirm in your wallet: ${coins(n.amount, 9)} TWAX to ${short(n.to)}.`);
+  const tx = Transaction.from(Uint8Array.from(atob(n.tx), (c) => c.charCodeAt(0))); let raw = null, why = '', no = false;
+  try { const got = await w.signTransaction(tx); raw = signedBytes(got, tx); if (!raw) why = 'It answered in a form we don\'t know: ' + shape(got); } catch (e) { no = isNo(e); why = no ? '' : String(e?.message || e || 'No reason given').slice(0, 160); }
+  if (!raw) { await api('fc-no', { id, pay: n.pay, text: why }); if (no) { toast('You rejected it in the wallet. Nothing moved.'); return 'no'; } throw new Error(`Nothing was sent. The wallet said: ${why}`); }
+  fsay(`${prefix}Signed. Sending it to Xeris.`);
+  try { const c = await api('fc-send', { id, pay: n.pay, signed: b64(raw) }); if (!c.sent) throw Object.assign(new Error(`Xeris refused it: ${c.said}`), { final: true }); }
+  catch (e) { if (e.final) throw e; if (await api('fc-no', { id, pay: n.pay, text: e.message }).then(() => true, () => false)) throw new Error(`Nothing was sent. ${e.message}`); } // taking it back only works if it was never sent
+  fsay(`${prefix}Sent. Waiting for Xeris to confirm.`);
+  for (let i = 0; i < 16; i++) { await wait(i < 5 ? 2000 : 4000); const c = await api('fc-check', { id }).catch(() => null); if (c && c.state !== 'paying') { if (c.state === 'paid') return 'paid'; throw new Error(c.said || 'It wasn\'t paid.'); } }
+  return 'paying';
+}
+async function payClaims(ids) {
+  if (paying) return; paying = true; let paid = 0, slow = 0; view.querySelectorAll('[data-fp],[data-fd],#fall,#fret,#fwf').forEach((b) => { b.disabled = true; });
+  try {
+    for (const [i, id] of ids.entries()) {
+      delete fBad[id];
+      try { const r = await payOne(id, ids.length > 1 ? `${i + 1} of ${ids.length}. ` : ''); if (r === 'no') break; if (r === 'paid') paid++; else slow++; }
+      catch (e) { fBad[id] = e.message; if (ids.length === 1) toast(e.message, 'alert-circle'); if (![409].includes(e.status) || /paused|limit|Connect|enough TWAX|network fee|switched off/.test(e.message)) { if (ids.length > 1) toast(e.message, 'alert-circle'); break; } } // one wallet that no longer qualifies doesn't stop the rest
+    }
+  } finally { paying = false; fsay(''); }
+  if (paid) toast(paid === 1 ? 'Paid. Confirmed on Xeris.' : `${paid} paid. Confirmed on Xeris.`); if (slow) toast('Xeris is slow. It\'s being checked, and nothing is sent twice.', 'alert-circle');
+  if (user && page() === 'faucet') load('faucet');
+}
+function faucetWallet(d) {
+  const w = findWallet(), t = d.wallet, on = d.linked && w;
+  return `<section class="wal"><div class="wal-h"><h2>Faucet wallet</h2><span class="${on ? 's-approved' : 's-expired'}">${on ? 'Connected' : 'Not connected'}</span></div>
+  ${t ? `<p><code>${esc(short(t.address))}</code> <button class="lk" type="button" data-copy="${esc(t.address)}" aria-label="Copy the faucet wallet address">Copy</button></p>${kv([['TWAX in it', coins(t.twax), 'big'], ['XRS for fees', coins(t.xrs, 3)], ['Promised to waiting claims', `${coins(d.owed)} TWAX`]])}` : `<p>${w ? 'Use a new wallet that isn\'t the treasury. Select it in the wallet app, then connect.' : 'No wallet has been chosen yet. Make a new one that isn\'t the treasury.'}</p>`}
+  ${!can('solo') ? '' : w ? `<div class="acts">${on ? '<button class="btn btn-ghost" id="fwoff">Disconnect</button>' : '<button class="btn btn-gold" id="fwon">Connect faucet wallet</button>'}${t ? '<button class="btn btn-ghost" id="fwf">Use a different wallet</button>' : ''}</div>` : `<p>To pay claims, open the Xeris Wallet app, tap <b>Browser</b>, and go to this address:</p><div class="linkbox">${esc(location.host)}/ops</div><div class="acts"><button class="btn btn-ghost" data-copy="${esc(location.origin)}/ops#faucet">Copy address</button></div>`}</section>`;
+}
 const said = (p) => { const x = p.steps.findLast((s) => s.said); return x ? ` ${x.by || 'The wallet'} said: "${x.said}"` : ''; };
 const isReal = (d) => d.real && d.linked && can('solo') && !!findWallet();
 const DRAW = {
@@ -341,6 +397,43 @@ const DRAW = {
       if (dec === 'approve' && !can('solo')) confirmCode({ title: 'Approve this simulation?', text: { buyback: () => `Spend ${nf(pr.sim.amountXrs, 4)} XRS for at least ${nf(pr.sim.minTwaxOut)} TWAX. The price is checked again now. No money moves.`, burn: () => `Burn ${nf(pr.sim.amountTwax, 2)} TWAX. This is practice, so nothing is destroyed.`, give: () => `Give ${nf(pr.sim.amountTwax, 2)} TWAX to ${nf(pr.sim.people)} holders. The holder list is read again now. Nothing is sent.` }[pr.kind || 'buyback'](), button: 'Approve' }, done);
       else { b.disabled = true; done().catch((e) => { toast(e.message, 'alert-circle'); b.disabled = false; }); }
     }));
+  },
+  faucet(d) {
+    if (d.mode !== 'closed') fetch('/api/faucet?do=tick').catch(() => {}); // records holders and follows payments while this is open
+    const P = d.mode === 'practice', N = d.waiting.length, pays = can('solo') && d.linked && d.real && !!findWallet() && !d.stopped, reload = () => load('faucet');
+    const title = d.stopped ? 'Paused' : d.mode === 'closed' ? 'Not open yet' : { unset: 'Needs a wallet', empty: 'Empty', limit: 'Limit reached' }[d.reason] || 'Open';
+    const why = d.stopped ? d.stopped.why || (d.stopped.own ? 'Nobody can claim or be paid until it\'s resumed.' : 'Everything is paused from the Treasury page.') : d.mode === 'closed' ? 'Holders are being recorded so their 7 days can start. Nobody can claim yet.' : { unset: 'Connect a separate wallet that only pays the faucet.', empty: 'Nobody can claim until you top up the faucet wallet.', limit: 'New claims start again at midnight UTC. You can still pay the ones below.' }[d.reason] || 'Holders can claim. Nothing is sent until you approve it here.';
+    const rule = (k) => `${nf(d.rules[k])} ${d.rules[k] === '1' ? d.fields[k].unit.replace(/s$/, '') : d.fields[k].unit}`, who = (a) => `<code>${esc(short(a))}</code> <button class="lk" type="button" data-copy="${esc(a)}" aria-label="Copy this wallet's address">Copy</button>`;
+    const row = (c) => { const wait_ = c.status === 'waiting', bad = fBad[c.n] || c.said;
+      return `<article><div class="h"><b>${coins(c.amount)} TWAX</b><span class="s-${{ waiting: 'proposed', paying: 'paying', paid: 'paid', declined: 'rejected' }[c.status]}">${{ waiting: 'Waiting', paying: c.sending ? 'Checking Xeris' : 'In the wallet', paid: 'Paid', declined: 'Declined' }[c.status]}</span></div>
+      <p>${who(c.wallet)}</p><p>Claim ${c.n}, ${time(c.at)}.${c.held ? ` Held ${coins(c.held.twax)} TWAX and ${coins(c.held.xrs, 2)} XRS.` : ''}</p>${c.still === false ? '<p class="fwarn">Doesn\'t hold enough TWAX any more.</p>' : ''}${c.status === 'paying' ? `<p>${esc(c.by)} started paying this ${ago(c.payAt)}. It\'s checked on Xeris, and nothing is sent twice.</p>` : ''}${bad && wait_ ? `<p class="fwarn">${esc(bad)}</p>` : ''}${c.status === 'declined' ? `<p class="note">${esc(c.why || 'No reason given.')}</p>` : ''}${c.sig ? `<p>${out('/tx/' + encodeURIComponent(c.sig), 'See it on Xeris')}</p>` : ''}
+      ${wait_ && (pays || can('approve')) ? `<div class="acts">${pays ? `<button class="btn btn-gold" data-fp="${c.n}">Approve and pay</button>` : ''}${can('approve') ? `<button class="btn btn-ghost" data-fd="${c.n}">Decline</button>` : ''}</div>` : ''}</article>`; };
+    const payable = d.waiting.filter((c) => c.status === 'waiting');
+    view.innerHTML = `<p class="muted">TWAX faucet</p><h1>${title}</h1><p class="why">${esc(why)}</p><div class="acts"><a class="btn btn-ghost" href="/faucet" target="_blank" rel="noopener">Open the public page</a></div>
+    ${P ? `<div class="only live">${ic('x-coin')}<div><b>Test site</b><p>7 days pass in 10 minutes here. ${d.real ? 'Payments are real, up to 1,000 TWAX each and 10,000 a day.' : 'Payments are switched off.'}</p></div></div>` : ''}
+    <p class="fnote" id="fnote" role="status"${fNote ? '' : ' hidden'}>${esc(fNote)}</p>
+    ${pays && N ? '' : faucetWallet(d)}
+    <section class="os"><h2>${N ? `${N} waiting for approval` : 'Waiting for approval'}</h2>
+      ${N && !pays && can('solo') && !d.stopped ? `<p class="empty fgap">${d.real ? 'Connect the faucet wallet to pay these.' : 'Payments are switched off, so these can only be declined.'}</p>` : ''}
+      ${pays && payable.length > 1 ? `<div class="acts fgap"><button class="btn btn-gold" id="fall">Approve and pay all ${payable.length}</button></div><p class="when fgap">Your wallet asks once for each of them.</p>` : ''}
+      <div class="q">${d.waiting.map(row).join('') || '<p class="empty">Nobody is waiting. New claims show up here.</p>'}</div></section>
+    ${pays && N ? `<section class="os">${faucetWallet(d)}</section>` : ''}
+    <section class="os cols"><div><h2>Today</h2>${kv([['Claimed', `${coins(d.today.claimed)} of ${coins(d.today.limit)} TWAX`], ['Paid', `${coins(d.today.paid)} TWAX`], ['Paid since the start', `${coins(d.paid.total)} TWAX`], ['Payments', nf(d.paid.count)]])}
+      <h2 class="ftop">Holders</h2>${kv([['Hold enough TWAX', d.recording ? nf(d.recording.wallets) : 'Not read yet', d.recording ? '' : 't'], ['And for long enough', d.recording ? nf(d.recording.ready) : 'Not read yet', d.recording ? '' : 't'], ['Last read from Xeris', d.recording ? ago(d.recording.at) : 'Not read yet', 't']])}</div>
+    <div><h2>Settings</h2>${kv(Object.keys(d.fields).map((k) => [esc(d.fields[k].label), rule(k)]))}<p class="when">${d.isPreset ? 'The starting settings are on.' : `Saved by ${esc(d.by)}.`} A claim keeps the amount it was made with.</p>${can('solo') ? '<div class="acts"><button class="btn btn-ghost" id="fru">Change settings</button></div>' : ''}</div></section>
+    <section class="os"><h2>Finished claims</h2><div class="q">${d.done.map(row).join('') || '<p class="empty">None yet.</p>'}</div></section>
+    ${can('solo') && d.wallet ? `<section class="os"><h2>Return to the treasury</h2><p class="empty">${d.returning ? 'A return is waiting for the wallet or being checked on Xeris.' : `Sends all the TWAX in the faucet wallet to the treasury${d.treasury ? '' : '. Add the treasury address on the Treasury page first'}.`}${d.lastReturn ? ` Last one: ${coins(d.lastReturn.amount)} TWAX, ${time(d.lastReturn.paidAt)}.` : ''}</p>${d.linked && d.real && d.treasury && findWallet() && d.returning?.status !== 'paying' ? '<div class="acts"><button class="btn btn-ghost" id="fret">Return what\'s left</button></div>' : d.returning ? '' : d.treasury ? '<p class="when">Connect the faucet wallet first.</p>' : ''}</section>` : ''}
+    ${can('pause') || can('resume') ? `<section class="os"><h2>Pause</h2><p class="empty">${d.stopped ? 'No claims and no payouts while this is on.' : 'Stops new claims and payouts straight away. Holders keep their days.'}</p><div class="acts">${d.stopped ? (d.stopped.own && can('resume') ? '<button class="btn btn-gold" id="fgo">Resume</button>' : '') : can('pause') ? '<button class="btn btn-red" id="fst">Pause the faucet</button>' : ''}</div></section>` : ''}`;
+    $('#fwon')?.addEventListener('click', connectFaucet);
+    $('#fwoff')?.addEventListener('click', async () => { try { await api('fc-off', {}); await findWallet()?.disconnect?.(); } catch (_) {} toast('Wallet disconnected'); reload(); });
+    $('#fwf')?.addEventListener('click', () => confirmCode({ title: 'Use a different wallet?', text: 'This removes the faucet wallet. Its TWAX stays in it, so return that to the treasury first. Then connect the new one.', button: 'Remove it', red: true }, async (v) => { await api('fc-forget', v); try { await findWallet()?.disconnect?.(); } catch (_) {} toast('Faucet wallet removed'); reload(); }));
+    view.querySelectorAll('[data-fp]').forEach((b) => b.addEventListener('click', () => payClaims([Number(b.dataset.fp)])));
+    $('#fall')?.addEventListener('click', () => payClaims(payable.map((c) => c.n)));
+    view.querySelectorAll('[data-fd]').forEach((b) => b.addEventListener('click', () => { sheet(`<form class="f"><h2 id="dlg-t">Decline claim ${b.dataset.fd}?</h2><p>Nothing is sent. They can claim again after a day.</p>${field('Reason, shown to them (optional)', 'why', { optional: true, attrs: 'maxlength="160"' })}<button class="btn btn-red wide" type="submit">Decline</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`); onForm($('form', dlg), async (v) => { await api('fc-decline', { id: Number(b.dataset.fd), ...v }); dlg.close(); toast('Declined'); reload(); }); }));
+    $('#fru')?.addEventListener('click', () => confirmCode({ title: 'Faucet settings', button: 'Save settings', extra: Object.entries(d.fields).map(([k, x]) => field(esc(x.label), k, { cls: 'n', value: nf(d.rules[k]), attrs: 'inputmode="numeric" autocomplete="off"', after: `<span>${x.unit}</span>` })).join('') }, async ({ code, ...rules }) => { await api('fc-rules', { rules, code }); toast('Settings saved'); reload(); }));
+    $('#fret')?.addEventListener('click', () => confirmCode({ title: 'Return what\'s left?', text: `All the TWAX in the faucet wallet goes to the treasury, <code>${esc(short(d.treasury))}</code>.${N ? ` ${N === 1 ? '1 claim is' : `${N} claims are`} still waiting and can\'t be paid until you top it up again.` : ''}`, button: 'Continue in the wallet' }, async (v) => { const { id } = await api('fc-return', v); dlg.close(); payClaims([id]); }));
+    $('#fst')?.addEventListener('click', () => { sheet(`<form class="f"><h2 id="dlg-t">Pause the faucet?</h2><p>This takes effect straight away for everyone.</p>${field('Reason, shown to the public (optional)', 'why', { optional: true, attrs: 'maxlength="200"' })}<button class="btn btn-red wide" type="submit">Pause now</button><button class="btn btn-ghost wide" type="button" data-close>Go back</button></form>`); onForm($('form', dlg), async (v) => { await api('fc-stop', { on: true, ...v }); dlg.close(); toast('Faucet paused', 'x-lock'); reload(); }); });
+    $('#fgo')?.addEventListener('click', () => confirmCode({ title: 'Resume the faucet?', text: 'Check that the reason for the pause is fixed.', button: 'Resume' }, async (v) => { await api('fc-stop', { on: false, ...v }); toast('Resumed'); reload(); }));
   },
   creators(d) {
     if (d.mode !== 'closed') fetch('/api/creators?do=tick').catch(() => {}); // moves votes forward while this is open

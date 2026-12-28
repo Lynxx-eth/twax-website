@@ -14,9 +14,10 @@ if (process.env.VERCEL || process.env.KV_REST_API_URL) { console.log('The lab on
 if (!['practice', 'escrow', 'subnets', 'closed'].includes(kind)) { console.log('Choose practice, escrow, subnets or closed.'); process.exit(1); }
 
 // the pretend chain and its wallets
-const chain = new Chain(), NAMES = ['creator', 'holder1', 'holder2', 'holder3', 'visitor', 'attacker', 'treasury', 'approver', 'ballot', 'dev'], W = Object.fromEntries(NAMES.map((n) => [n, wallet('lab-' + n)]));
-const TW = { holder1: 40000000n, holder2: 9000000n, holder3: 3000000n, creator: 1000n, attacker: 50000n };
+const chain = new Chain(), NAMES = ['creator', 'holder1', 'holder2', 'holder3', 'visitor', 'attacker', 'treasury', 'approver', 'ballot', 'dev', 'faucet'], W = Object.fromEntries(NAMES.map((n) => [n, wallet('lab-' + n)]));
+const TW = { holder1: 40000000n, holder2: 9000000n, holder3: 3000000n, creator: 1000n, attacker: 50000n, faucet: 9000n };
 chain.pace = 2500; for (const n of NAMES) chain.fund(W[n].a, 20000n * X, (TW[n] || 0n) * X);
+chain.rows.push({ id: ++chain.row, signature: '1'.repeat(64), from: W.treasury.a, to: W.faucet.a, amount: 9000n * X, block_slot: chain.slot() - 9, status: 'confirmed', tx_type: 'token_transfer' });
 if (kind === 'subnets') chain.governor = W.treasury.a;
 const node = http.createServer((q, s) => chain.handle(q, s)); await new Promise((k) => node.listen(0, '127.0.0.1', k));
 const N = `http://127.0.0.1:${node.address().port}`, SETUP = randomBytes(12).toString('hex');
@@ -43,8 +44,9 @@ globalThis.twaxLab = { async handle(p, u, req, res) {
   if (p === '/__lab/address' && w) return out({ address: w.a });
   if (p === '/__lab/sign' && w) return out({ sig: w.sign(Buffer.from(String(j.m || ''), 'base64')).toString('base64') });
   if (p === '/__lab/blocks') { chain.base += Math.min(5000, Math.max(1, Number(u.searchParams.get('n')) || 70)); return out({ slot: chain.slot() }); }
+  if (p === '/__lab/held') { for (const [a, h] of Object.entries(await store.hashAll('fc:holds'))) await store.run('HSET', 'fc:holds', a, JSON.stringify({ ...h, since: h.since - 6e5 })); return out({}); } // pretends every holder has held for 10 minutes longer
   if (p === '/__lab/mode') { chain.mode = u.searchParams.get('m') || ''; return out({ mode: chain.mode }); }
-  if (p === '/__lab/chain') return out({ slot: chain.slot(), xrs: Object.fromEntries(NAMES.map((n) => [n, String(chain.xrs.get(W[n].a) || 0n)])), tasks: [...chain.tasks.values()].map((t) => ({ ...t, reward: String(t.reward) })), subnets: Object.fromEntries(chain.subnets) });
+  if (p === '/__lab/chain') return out({ slot: chain.slot(), xrs: Object.fromEntries(NAMES.map((n) => [n, String(chain.xrs.get(W[n].a) || 0n)])), twax: Object.fromEntries(NAMES.map((n) => [n, String(chain.twax.get(W[n].a) || 0n)])), tasks: [...chain.tasks.values()].map((t) => ({ ...t, reward: String(t.reward) })), subnets: Object.fromEntries(chain.subnets) });
   res.writeHead(404); res.end('{}');
 } };
 await import('./dev-server.mjs'); await new Promise((k) => setTimeout(k, 300));
@@ -65,6 +67,7 @@ console.log(`
 TWAX SECURITY LAB, ${kind} mode. Everything here is pretend.
 
   Site        ${B}/creators
+  Faucet      ${B}/faucet    (connect the 'faucet' wallet on the dashboard's Faucet tab first)
   Dashboard   ${B}/ops       (use Chrome or Firefox: the sign-in cookie needs a secure address or localhost)
 
   Accounts    username         password                 authenticator key
@@ -72,6 +75,7 @@ ${people.map((p) => `              ${p.name.padEnd(16)} ${p.pw.padEnd(24)} ${p.s
 
   Pretend wallets: use the red box at the bottom left of any page to switch between them.
   Move the chain on:       ${B}/__lab/blocks?n=70
+  Skip the 7 days:         ${B}/__lab/held
   Look at the chain:       ${B}/__lab/chain
   Break the chain:         ${B}/__lab/mode?m=down   (also nohistory, noblocks, lost, vague, drop, refuse, empty. Leave m empty to mend it)
 

@@ -23,6 +23,7 @@ export class Chain {
     let o = 4; const u64 = () => { const v = d.readBigUInt64LE(o); o += 8; return v; }, str = () => { const n = Number(u64()), s = String(d.subarray(o, o + n)); o += n; return s; }, u32 = () => { const v = d.readUInt32LE(o); o += 4; return v; };
     const no = (ok, why) => { if (!ok) throw new Error(why); };
     switch (d.readUInt32LE(0)) {
+      case 1: { const id = str(), f = str(), to = str(), n = u64(), h = this.twax.get(f) || 0n; no(id === TWAX && f === me && f !== to && n > 0n && o === d.length && h >= n, 'bad token transfer'); this.twax.set(f, h - n); this.twax.set(to, (this.twax.get(to) || 0n) + n); return { tx_type: 'token_transfer', from: f, to, amount: n, details: { token_id: TWAX } }; }
       case 11: { const f = str(), to = str(), n = u64(); no(f === me && f !== to && n > 0n, 'bad transfer'); this.move(f, to, n); return { tx_type: 'native_transfer', from: f, to, amount: n }; }
       case 18: { const p = str(); no(p === me, 'not you'); this.ids.add(p); return { tx_type: 'create_identity', from: me, to: p, amount: 0n }; }
       case 31: { const id = str(), title = str(), note = str(), cat = str(), tags = u64(), rep = d[o++], reward = u64(), exp = Number(u64()), max = u32(), ver = str(), oracle = str(), thr = u64(), s = this.slot();
@@ -49,7 +50,7 @@ export class Chain {
     for (let n = len(); n; n--) { o++; const acc = len(); o += acc; const l = len(); ixs.push(m.subarray(o, o + l)); o += l; }
     const h = this.xrs.get(me) || 0n; if (h < FEE) throw new Error('cannot pay the fee'); this.xrs.set(me, h - FEE);
     const slot = this.slot() + 1, outs = ixs.map((d) => { try { return { ok: true, ...this.run(d, me) }; } catch (e) { return { ok: false, why: e.message }; } }), good = outs.filter((x) => x.ok), first = good[0] || { tx_type: 'unknown', from: me, to: '', amount: 0n };
-    this.txs.set(signature, { signature, from: me, to: first.to, amount: first.amount, tx_type: first.tx_type, block_slot: slot, details: null, status: good.length === outs.length ? 'confirmed' : good.length ? 'partial' : 'failed', instructions: outs.map((x, index) => ({ index, status: x.ok ? 'confirmed' : 'failed' })) });
+    this.txs.set(signature, { signature, from: me, to: first.to, amount: first.amount, tx_type: first.tx_type, block_slot: slot, details: first.details || null, status: good.length === outs.length ? 'confirmed' : good.length ? 'partial' : 'failed', instructions: outs.map((x, index) => ({ index, status: x.ok ? 'confirmed' : 'failed' })) });
     for (const x of outs) this.rows.push({ id: ++this.row, signature, from: me, to: x.to || '', amount: x.amount || 0n, block_slot: slot, status: x.ok ? 'confirmed' : 'failed', tx_type: x.tx_type || 'unknown' });
     return signature;
   }

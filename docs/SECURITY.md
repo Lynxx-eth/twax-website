@@ -44,6 +44,20 @@ Attacked on 26 December 2026 by three reviewers that didn't write it, in three r
 | Visitors using up the storage the dashboard needs | While Creators is closed, its page never touches the storage | Check the Upstash plan before opening it. The free one has a monthly limit |
 | A payment charged or counted twice | Each step is saved before it is sent, and each signature counts once | Until Xeris allows it, the fee and the payment are two confirmations, so someone can pay the fee and stop |
 
+## Faucet
+
+Written and tested by the same author, so this is **not an independent review**. The tests are in `tools/faucet.test.mjs`.
+
+| Threat | What stops it | What is left |
+| --- | --- | --- |
+| Someone breaking into the site and emptying the faucet | There is no key to steal. Every payment needs the faucet wallet's owner to confirm it on their phone | An owner who confirms without reading |
+| Paying a claim twice | One lock for every change. The signature is saved before the payment is sent, once. A lost answer is looked up on Xeris. The wallet's history is searched before every payment | We rely on Xeris's explorer telling the truth |
+| Claiming twice, or for someone else | A signed one-time message, one open claim per wallet, and the wait counted from the last claim | |
+| Splitting or moving TWAX to claim from many wallets | Each wallet has to hold the full amount for 7 days, and is checked again before it's paid | Someone with 1,000,000 TWAX can use two wallets |
+| Borrowing TWAX for a moment | Balances are recorded every 15 minutes for 7 days | A dip shorter than 15 minutes can be missed |
+| A flood of claims | Only wallets that qualify can claim, up to the daily limit | They could use up the day's limit. Decline them |
+| Paying from the treasury by mistake | The faucet and the treasury can't be the same wallet, whichever is set first | |
+
 ## Before going live
 
 - [ ] Make the GitHub repository private

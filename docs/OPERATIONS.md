@@ -88,6 +88,37 @@ Previews always run in practice: pretend deposits, real votes of about 0.003 XRS
 
 **A deposit stays locked after a No:** Xeris returns it by itself when the escrow runs out. The team can't speed that up.
 
+## Faucet
+
+The public page is `/faucet`. Claiming sends nothing: it puts a wallet on a list. An administrator approves each claim in the dashboard's **Faucet** tab, and the faucet wallet's owner confirms the payment on their phone. **The site holds no key.**
+
+**Set it up**
+
+1. Make a new wallet in the Xeris Wallet app. It can't be the treasury or the wallet that launched TWAX.
+2. Put about one week of rewards in it, plus a little XRS. Each payment costs 0.001 XRS.
+3. Select that wallet in the app, open `/ops`, then **Faucet**, and tap **Connect faucet wallet**. The first wallet connected becomes the faucet wallet, and needs a code.
+
+**Each day:** open the Faucet tab in the Xeris Wallet app and tap **Approve and pay**, or **Approve and pay all**. The wallet asks once for each claim. Balances are read again just before each payment, so someone who sold isn't paid. **Decline** sends nothing, shows them your reason, and lets them claim again after a day.
+
+| Rule | Live | Preview |
+| --- | --- | --- |
+| Each claim | 1,000 TWAX | 1,000 TWAX at most |
+| Wait between claims, and time to hold | 7 days | 10 minutes for every 7 days |
+| To hold | 500,000 TWAX and 10 XRS | The same. An administrator can lower it for a test |
+| Daily limit, for claims and for payouts | 70,000 TWAX | 10,000 TWAX at most |
+
+Days start at midnight UTC. Payments on the preview are real, and need `OPS_REAL_PAYMENTS` to be `on`.
+
+**Opening it on the live site.** Once this version is published, the 15-minute check starts recording who holds enough. The page still says "Not open yet". Wait 7 days, then set `FAUCET_MODE` to `live` for Production and redeploy. Opening it also switches on faucet payments, and nothing else.
+
+**How the 7 days are counted.** They start when a wallet is first seen with enough TWAX, and start again if it is seen with less. A list that can't be read in full is ignored, and nobody loses their days over it. Balances are read every 15 minutes, so a dip shorter than that can be missed.
+
+**Xeris is slow or the app closed:** the claim shows **Checking Xeris** or **In the wallet** and settles by itself. It goes back on the list only when Xeris shows the payment failed, or about 16 minutes later when it can no longer go through. If someone paid it by hand from the wallet, it is looked for and marked as paid.
+
+**Return what's left** sends all the TWAX in the faucet wallet to the treasury, with a code and a confirmation in the wallet. It works while the faucet is paused, but not while everything is paused.
+
+You are told when TWAX runs low, when the fee XRS runs low, when a claim arrives on an empty list, and when one has waited a day.
+
 ## What it does not do yet
 
 - **Message your phone until Telegram is connected.** See below.
