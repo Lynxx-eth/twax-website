@@ -55,6 +55,7 @@ Written and tested by the same author, so this is **not an independent review**.
 | Claiming twice, or for someone else | A signed one-time message, one open claim per wallet, and the wait counted from the last claim | |
 | Splitting or moving TWAX to claim from many wallets | Each wallet has to hold the full amount for 7 days, and is checked again before it's paid | Someone with 1,000,000 TWAX can use two wallets |
 | Borrowing TWAX for a moment | Balances are recorded every 15 minutes for 7 days | A dip shorter than 15 minutes can be missed |
+| Someone else getting the faucet wallet's key | Anything it sends that the dashboard didn't start is noticed within minutes and told to the team | What was in the wallet. Keep one week of rewards in it at most |
 | A flood of claims | Only wallets that qualify can claim, up to the daily limit | They could use up the day's limit. Decline them |
 | Paying from the treasury by mistake | The faucet and the treasury can't be the same wallet, whichever is set first | |
 

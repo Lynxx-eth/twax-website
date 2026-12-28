@@ -117,6 +117,8 @@ Days start at midnight UTC. Payments on the preview are real, and need `OPS_REAL
 
 **Return what's left** sends all the TWAX in the faucet wallet to the treasury, with a code and a confirmation in the wallet. It works while the faucet is paused, but not while everything is paused.
 
+**The wallet is watched too.** If the faucet wallet sends anything the dashboard didn't start, the Faucet tab shows it within minutes and the team is told. Tap **That was us** if it was you.
+
 You are told when TWAX runs low, when the fee XRS runs low, when a claim arrives on an empty list, and when one has waited a day.
 
 ## What it does not do yet
@@ -136,7 +138,7 @@ To get the alerts in Telegram:
 2. In Vercel, **Environment Variables**, add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` for Preview and Production. Redeploy.
 3. On the dashboard, open Overview and press **Send a test alert**.
 
-You are told about: stopped blocks, servers not answering twice in a row, producer changes, a 15% price drop or 20% pool drop in a day, old data, 5 failed sign-ins, blocked attempts, proposals, decisions, rule and team changes, and pauses. If the scheduled check itself stops, the dashboard shows a warning, but nothing can message you.
+You are told about: stopped blocks, servers not answering twice in a row, producer changes, a 15% price drop or 20% pool drop in a day, old data, 5 failed sign-ins, a sign-in from a phone or browser that wasn't used before, blocked attempts, proposals, decisions, rule and team changes, and pauses. If the scheduled check itself stops, the dashboard shows a warning, but nothing can message you.
 
 ## If something goes wrong
 

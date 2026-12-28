@@ -202,7 +202,7 @@ test('a return and a payout never run at the same time, and a rejected return ha
 });
 test('each role can do only its part', async () => {
   await ready(); const r = await claim(W.ann), viewer = await invite('viewer', 'vera'), op = await invite('operator', 'otto'), fin = await invite('finance', 'fay'); assert.equal((await new Admin().get('faucet')).status, 401);
-  const acts = { 'fc-ask': { address: W.faucet.a }, 'fc-prove': {}, 'fc-forget': {}, 'fc-rules': { rules: fc.preset() }, 'fc-return': {}, 'fc-next': { id: r.n }, 'fc-send': { id: r.n }, 'fc-no': { id: r.n }, 'fc-check': { id: r.n } };
+  const acts = { 'fc-ask': { address: W.faucet.a }, 'fc-prove': {}, 'fc-forget': {}, 'fc-rules': { rules: fc.preset() }, 'fc-return': {}, 'fc-next': { id: r.n }, 'fc-send': { id: r.n }, 'fc-no': { id: r.n }, 'fc-check': { id: r.n }, 'fc-outside': {} };
   for (const who of [viewer, op, fin]) { assert.equal((await who.get('faucet')).status, 200); for (const [a, b] of Object.entries(acts)) assert.equal((await who.post(a, b)).status, 403, a); } assert.equal((await viewer.post('fc-stop', { on: true })).status, 403); assert.equal((await viewer.post('fc-decline', { id: r.n })).status, 403); assert.equal((await op.post('fc-decline', { id: r.n })).status, 403);
   assert.equal((await op.post('fc-stop', { on: true })).status, 200); assert.equal((await op.post('fc-stop', { on: false, code: '1' })).status, 403); assert.equal((await fin.post('fc-stop', { on: false, code: fin.code() })).status, 200); assert.equal((await fin.post('fc-decline', { id: r.n })).status, 200);
   for (const [a, b] of Object.entries(acts)) for (const x of [{}, { id: 'x' }, { id: -1 }, { id: {} }, { rules: null }, { rules: [] }]) { const z = await boss.post(a, { ...b, ...x, code: '000000' }); assert.ok(z.status < 500, `${a} ${JSON.stringify(x)} ${z.status} ${z.error}`); }
@@ -222,5 +222,36 @@ test('a payment left open is followed to its end by the scheduled check', async 
 });
 test('the team is warned when it runs low, and when claims wait too long', async () => {
   const ids = async () => { fresh(); return (await fc.alerts()).map((a) => a.id); }; assert.deepEqual(await ids(), []); chain.twax.set(W.faucet.a, 900n * X); chain.xrs.set(W.faucet.a, X / 100n); assert.deepEqual(await ids(), ['faucet:low', 'faucet:fees']); chain.twax.set(W.faucet.a, 9000n * X); chain.xrs.set(W.faucet.a, X); await ready(); await claim(W.ann); later(DAY + MIN); assert.deepEqual(await ids(), ['faucet:late']);
+});
+test('an old and a new claim paid in the same block can\'t share one payment', async () => {
+  await ready(); const a = await claim(W.ann); later(11 * MIN); chain.t0 = Date.now(); chain.base += 160; const at = chain.slot(), slot = chain.slot; chain.slot = () => at; assert.equal((await payOut(a.n)).state, 'paid'); const b = await claim(W.ann); assert.equal(b.status, 200, b.error); const p = await payOut(b.n); assert.equal(p.sent, false); assert.match(p.said, /a moment ago/); assert.equal((await stand(W.ann)).claim.status, 'waiting');
+  delete chain.slot; assert.equal(chain.slot, slot); chain.base += 2; assert.equal((await payOut(b.n)).state, 'paid'); assert.equal(has(W.ann), 602000n * X);
+});
+test('payments the dashboard didn\'t start are noticed once, and its own never are', async () => {
+  await ready(); const look = async () => { fresh(); store._mem.forEach((_, k) => /fc:audited/.test(k) && store._mem.delete(k)); await fc._.audit(); return (await boss.get('faucet')).outside; }; assert.deepEqual(await look(), []); chain.base += 3;
+  const r = await claim(W.ann); assert.equal((await payOut(r.n)).state, 'paid'); assert.deepEqual(await look(), [], 'its own payout is fine');
+  const q = await claim(W.bob), n = await boss.post('fc-next', { id: q.n }); chain.submit(Buffer.from(sign(W.faucet, n.tx), 'base64')); let o = await look(); assert.equal(o.length, 1); assert.equal(o[0].to, W.bob.a); assert.equal((await look()).length, 1, 'told once'); assert.ok((await boss.get('activity')).items.some((i) => i.act === 'faucet.outside'));
+  assert.equal((await boss.post('fc-outside', {})).status, 200); assert.deepEqual(await look(), []); chain.mode = 'nohistory'; await look(); chain.mode = '';
+});
+test('the public page only ever asks a wallet to connect and sign a message', () => { const s = require('node:fs').readFileSync(new URL('../site/assets/js/pages/faucet.js', import.meta.url), 'utf8'); assert.ok(!/signTransaction|signAndSend|sendTransaction|signAllTransactions|loadWeb3/.test(s)); assert.ok(/signMessage/.test(s)); });
+test('signing in on a new phone is logged and told, a known one isn\'t', async () => {
+  const a = new Admin(); a.secret = boss.secret; await a.login('boss'); const l = (await boss.get('activity')).items; assert.match(l[0].detail, /wasn't used before/); await a.login('boss'); assert.equal((await boss.get('activity')).items[0].detail, 'Signed in.');
+});
+test('chaos: random people, two administrators and a failing Xeris. Nobody is ever paid twice or too soon', async () => {
+  for (const seed of (process.env.FAUCET_SEEDS || '11,29').split(',').map(Number)) {
+    let z = seed; const rnd = (n) => (z = (z * 48271) % 2147483647) % n, pick = (l) => l[rnd(l.length)], P = [W.ann, W.bob, W.cat]; chain.mode = ''; chain.twax.set(W.faucet.a, 500000n * X); chain.xrs.set(W.faucet.a, 100n * X); for (const w of P) chain.twax.set(w.a, 600000n * X);
+    later(DAY); chain.t0 = Date.now(); chain.base += 200; await record(); later(11 * MIN); const from0 = has(W.faucet), row0 = chain.rows.length, open = []; let paidMoves = 0;
+    for (let i = 0; i < 170; i++) {
+      chain.mode = pick(['', '', '', '', '', 'drop', 'refuse', 'nohistory', 'lost', 'down', 'empty']); let view = await boss.get('faucet'); if (view.status === 401 || !view.linked) { chain.mode = ''; await boss.login('boss'); await link(); view = await boss.get('faucet'); } const v = view.waiting || [], what = rnd(10), id = v.length ? pick(v).n : 1;
+      if (what < 4) await claim(pick(P)).catch(() => {}); // Xeris may be down
+      else if (what < 8) { const n = await boss.post('fc-next', { id }); if (n.ok && !n.found) { const k = rnd(6); if (k === 0) await boss.post('fc-no', { id, pay: n.pay }); else if (k === 1) open.push({ id, n }); /* the app was closed */ else { const b = { id, pay: n.pay, signed: sign(W.faucet, n.tx) }; await Promise.all([boss.post('fc-send', b), boss.post('fc-send', b)]); } } }
+      else if (what === 8) { await boss.post('fc-check', { id }); if (open.length && rnd(2)) { const o = open.shift(); await boss.post('fc-send', { id: o.id, pay: o.n.pay, signed: sign(W.faucet, o.n.tx) }); } } // an old confirmation turns up late
+      else later(pick([1, 3, 6, 11]) * MIN);
+    }
+    chain.mode = ''; for (let i = 0; i < 3; i++) { later(20 * MIN); fresh(); await fc.touch(true); } await boss.login('boss');
+    const sent = chain.rows.slice(row0).filter((r) => r.from === W.faucet.a && r.status === 'confirmed' && r.tx_type === 'token_transfer'), cs = (await fc._.all()).filter((c) => c.kind === 'claim'), paid = cs.filter((c) => c.status === 'paid' && sent.some((r) => r.signature === c.sig)); paidMoves = sent.length;
+    assert.ok(paidMoves > 3, `seed ${seed} paid ${paidMoves}`); assert.equal(new Set(sent.map((r) => r.signature)).size, sent.length); assert.equal(paid.length, sent.length, 'every payment belongs to exactly one claim'); assert.equal(from0 - has(W.faucet), BigInt(sent.length) * 1000n * X); assert.ok(!cs.some((c) => c.status === 'paying'), 'nothing is stuck');
+    for (const w of P) { const mine = cs.filter((c) => c.wallet === w.a).sort((a, b) => a.at - b.at); for (let i = 1; i < mine.length; i++) assert.ok(mine[i].at - mine[i - 1].at >= 10 * MIN - 1, 'claims are at least the wait apart'); }
+  }
 });
 test('no key: nothing in the faucet\'s code can sign', () => { const fs = require('node:fs'); for (const f of ['../api/faucet.js', '../api/_lib/faucet.js']) assert.ok(!/createPrivateKey|crypto\.sign|\.sign\(|PRIVATE|SECRET_KEY/.test(fs.readFileSync(new URL(f, import.meta.url), 'utf8')), f); });

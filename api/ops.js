@@ -299,9 +299,10 @@ const OPEN_POST = {
       if (Number(n) === 5) await log(ctx, 'signin.burst', '5 failed sign-ins in 15 minutes. If it wasn\'t your team, someone may be guessing passwords.');
       await log(ctx, 'signin.failed', `Failed sign-in${user ? ` for ${id}` : ' with an unknown username'}.`); throw new Refuse(401, 'The username, password or code is wrong. Codes work once, so wait for a new one.'); }
     ctx.user = user;
+    if (!known) (ctx.notes ||= []).push(`${id} signed in on a phone or browser that wasn't used before. If it wasn't them, remove their account now.`);
     await auth.endSession(ctx.req, res);
     await auth.startSession(res, user);
-    await store.tx([['HSET', 'seen', id, String(Date.now())], ...logCmds(ctx, 'signin', 'Signed in.')]);
+    await store.tx([['HSET', 'seen', id, String(Date.now())], ...logCmds(ctx, 'signin', known ? 'Signed in.' : 'Signed in on a phone or browser that wasn\'t used before.')]);
     return { user: auth.publicUser(user) };
   },
 };
@@ -419,6 +420,7 @@ const POST = {
   async 'fc-stop'(ctx, b) { allow(ctx, b.on === true ? 'pause' : 'resume'); if (b.on !== true) await freshCode(ctx, b.code); await fc.admin.stop(b, ctx.user.id); await log(ctx, 'faucet.stop', b.on === true ? 'Paused the faucet.' : 'Resumed the faucet.'); return {}; },
   async 'fc-decline'(ctx, b) { allow(ctx, 'approve'); const c = await fc.admin.decline(b, ctx.user.id); await log(ctx, 'faucet.declined', `Declined claim ${c.n}.${c.why ? ` Reason: ${c.why}` : ''}`); return {}; },
   async 'fc-return'(ctx, b) { allow(ctx, 'solo'); need(await fc.admin.linkOf(ctx), 409, 'Connect the faucet wallet first.'); need(fc.admin.payOn(), 409, 'Real payments are switched off here.'); await freshCode(ctx, b.code); const r = await fc.admin.giveBack(ctx.user.id); await log(ctx, 'faucet.return', 'Started returning what\'s left in the faucet to the treasury. Waiting for the wallet.'); return r; },
+  async 'fc-outside'(ctx) { allow(ctx, 'solo'); await fc.admin.outsideOk(); await log(ctx, 'faucet.outside', 'Said the payments made outside the dashboard were the team\'s own.'); return {}; },
   async 'fc-next'(ctx, b) { allow(ctx, 'solo'); return fc.admin.next(ctx, b); },
   async 'fc-send'(ctx, b) { allow(ctx, 'solo'); return fc.admin.send(ctx, b); },
   async 'fc-no'(ctx, b) { allow(ctx, 'solo'); await fc.admin.no(b); return {}; },

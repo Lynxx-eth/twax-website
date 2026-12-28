@@ -33,7 +33,7 @@
 
 Creators: applications, practice deposits, votes recorded on Xeris, public results anyone can recount, and payments to approved projects with a fee. Closed on the live site. Still needed: the owner's rules, the wallets, an independent security check, then the owner's yes. The white paper says this website never asks anyone to connect a wallet, so that sentence has to change on the same day Creators opens.
 
-Faucet: holders claim, the team approves each one and pays it from a separate faucet wallet. Tested on a pretend Xeris. Still needed: one small real payout on the preview, a test by someone who didn't build it, publishing the recording 7 days ahead, then the owner's yes. The white paper says this website never asks anyone to connect a wallet, so that sentence has to change on the day the faucet opens too.
+Faucet: holders claim, the team approves each one and pays it from a separate faucet wallet. Tested on a pretend Xeris. The live site has it closed since 28 December 2026 and records holders, so claims can open from 5 January 2027. Still needed: one small real payout on the preview, a test by someone who didn't build it, then the owner's yes. The white paper says this website never asks anyone to connect a wallet, so that sentence has to change on the day the faucet opens too.
 
 ## Waiting for the owner
 

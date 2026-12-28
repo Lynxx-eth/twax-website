@@ -104,6 +104,7 @@ async function record(force = false) {
   gone.forEach((a, i) => { if (now2[i].twax !== null && now2[i].twax < min) cmds.push(['HDEL', 'fc:holds', a]); });
   cmds.push(['SET', 'fc:seen', J({ at: now, wallets: seen.size })]);
   for (let i = 0; i < cmds.length; i += 200) await store.tx(cmds.slice(i, i + 200));
+  console.log(J({ faucet: 'holders', ok: true, all: h.list.length, enough: seen.size }));
   return { ok: true, wallets: seen.size };
 }
 // Reads one wallet from Xeris and compares it with the rules. Unknown is never turned into yes or no.
@@ -132,8 +133,8 @@ async function state() {
 const WHY = { closed: 'The faucet hasn\'t opened yet.', paused: 'The faucet is paused by the team.', unset: 'The faucet isn\'t ready yet.', empty: 'The faucet is empty right now. Come back once the team has filled it.', limit: 'Today\'s limit has been reached. It starts again at midnight UTC.' };
 const closedView = () => ({ mode: 'closed', open: false, why: WHY.closed, rules: PRESET });
 async function overview() {
-  const s = await state();
-  return { mode: mode(), open: !s.why, reason: s.why, why: s.why ? WHY[s.why] : null, stopped: s.stop ? { at: s.stop.at, why: s.stop.why } : null, rules: s.rules, day: day(),
+  const [s, seen] = await Promise.all([state(), store.getObj('fc:seen')]);
+  return { mode: mode(), holders: seen ? { at: seen.at, enough: seen.wallets } : null, open: !s.why, reason: s.why, why: s.why ? WHY[s.why] : null, stopped: s.stop ? { at: s.stop.at, why: s.stop.why } : null, rules: s.rules, day: day(),
     today: { left: String(s.left), resetsAt: (today() + 1) * REAL_DAY }, waiting: s.cs.filter((c) => isClaim(c) && open(c)).length, paid: { count: Number(s.stats.count ?? 0), total: String(s.stats.total ?? 0) },
     latest: s.cs.filter((c) => isClaim(c) && c.status === 'paid').sort((a, b) => b.paidAt - a.paidAt).slice(0, 8).map((c) => ({ wallet: c.wallet, amount: c.amount, at: c.paidAt, sig: c.sig })) };
 }
@@ -169,7 +170,8 @@ async function status(ctx, b) {
 }
 async function claim(ctx, b) {
   need(await store.underLimit('fc:claim:' + ctx.ip, 20, 600), 429, 'Too many tries. Wait 10 minutes.');
-  const address = holder(b); net._clear(); // never decide on a saved balance
+  const address = holder(b); need(await store.underLimit('fc:claimw:' + address, 10, 600), 429, 'Too many tries. Wait 10 minutes.');
+  net._clear(); // never decide on a saved balance
   const s = await state(); need(!s.why, 409, WHY[s.why]);
   const [st, chain] = await Promise.all([standing(address, s.rules), net.readChain()]);
   need(st.ok, 409, st.blocked || (st.moreTwax !== '0' ? `You need ${text(st.moreTwax)} more TWAX.` : st.moreXrs !== '0' ? `You need ${text(st.moreXrs)} more XRS.` : 'You haven\'t held enough TWAX for long enough yet.'));
@@ -247,12 +249,12 @@ async function canBe(address) {
 const admin = {
   mode, payOn, linkOf, getWallet,
   async view(ctx) {
-    const [s, r, seen, held, treasury, link, linked] = await Promise.all([state(), getRules(), store.getObj('fc:seen'), store.hashAll('fc:holds'), getTreasury(), store.getObj('fc:wallet'), linkOf(ctx)]);
+    const [watch, s, r, seen, held, treasury, link, linked] = await Promise.all([store.getObj('fc:audit'), state(), getRules(), store.getObj('fc:seen'), store.hashAll('fc:holds'), getTreasury(), store.getObj('fc:wallet'), linkOf(ctx)]);
     const min = units(r.rules.holdTwax), ready = Object.values(held).filter((h) => h && BigInt(h.low) >= min && Date.now() - h.since >= Number(r.rules.holdDays) * day()).length;
     const row = (c) => ({ n: c.n, kind: c.kind, at: c.at, wallet: c.wallet, amount: c.amount, status: c.status, sending: c.pay?.state === 'sent', by: c.pay?.by || c.by || null, payAt: c.pay?.at || null, held: c.held || null, still: isClaim(c) && open(c) ? !!held[c.wallet] && BigInt(held[c.wallet].low) >= min : null, sig: c.sig || null, paidAt: c.paidAt || null, why: c.why || null, said: c.said || null });
     const claims = s.cs.filter(isClaim), back_ = s.cs.find((c) => !isClaim(c) && open(c));
     return { at: Date.now(), mode: mode(), real: payOn(), open: !s.why, reason: s.why, why: s.why ? WHY[s.why] : null, stopped: s.stop, day: day(), rules: r.rules, version: r.version, isPreset: !!r.preset, by: r.by || null, fields: FIELDS, preset: preset(),
-      wallet: s.wallet ? { address: s.wallet, by: link.by, twax: s.bal.twax, xrs: s.bal.xrs } : null, linked: !!linked, treasury, recording: seen ? { ...seen, ready } : null,
+      wallet: s.wallet ? { address: s.wallet, by: link.by, twax: s.bal.twax, xrs: s.bal.xrs } : null, linked: !!linked, treasury, outside: watch && watch.from === s.wallet ? watch.odd : [], recording: seen ? { ...seen, ready } : null,
       waiting: claims.filter(open).sort((a, b) => a.n - b.n).map(row), done: claims.filter((c) => !open(c)).slice(0, 60).map(row), returning: back_ ? row(back_) : null, lastReturn: s.cs.filter((c) => !isClaim(c) && c.status === 'paid').map(row)[0] || null,
       today: { claimed: String(claimedToday(s.cs)), paid: String(paidToday(s.cs)), limit: String(units(r.rules.dailyTwax)) }, owed: String(sum(claims.filter(open))), paid: { count: Number(s.stats.count ?? 0), total: String(s.stats.total ?? 0) } };
   },
@@ -283,6 +285,7 @@ const admin = {
     const r = readRules(b.rules); if (r.error) throw new Refuse(400, r.error, { field: r.field });
     return locked(async () => { const old = await getRules(); await store.run('SET', 'fc:rules', J({ version: old.version + 1, rules: r.rules, by, at: Date.now() })); return Object.keys(FIELDS).filter((k) => old.rules[k] !== r.rules[k]).map((k) => `${FIELDS[k].label}: ${Number(r.rules[k]).toLocaleString('en-US')} ${FIELDS[k].unit}`); });
   },
+  outsideOk: async () => { const a = await store.getObj('fc:audit'); if (a) await store.run('SET', 'fc:audit', J({ ...a, odd: [] })); },
   stop: (b, by) => (b.on === true ? store.run('SET', 'fc:stop', J({ by, at: Date.now(), why: clean(b.why).slice(0, 200) })) : store.run('DEL', 'fc:stop')),
   decline: (b, by) => locked(async () => {
     const c = await get(b.id); need(c && isClaim(c), 404, 'That claim no longer exists.'); need(c.status === 'waiting', 409, c.status === 'paying' ? 'It is being paid right now, so it can\'t be declined.' : 'That claim is already finished.');
@@ -341,8 +344,12 @@ const admin = {
       need(got, 400, 'The wallet signed something different from what we asked, so nothing was sent.');
       need(txs.signedBy(from, got.msg, got.sig), 400, 'The wallet\'s signature doesn\'t match, so nothing was sent. Check that the faucet wallet is the one selected in your wallet app.');
       if (got.newHash) { need(tip, 503, 'Xeris isn\'t answering properly, so nothing was sent. Try again in a minute.'); c.pay.msg = got.msg.toString('base64'); c.pay.until = tip.slot + pay.LIFE; } // the wallet picked a newer block, so it can go through for longer
-      c.pay.sig = txs.b58(got.sig); c.pay.state = 'sent'; await store.tx([saveCmd(c)]); return c;
+      // Two equal payments to one wallet in the same block are the same transaction to Xeris, so it would pay
+      // once. A signature can settle only one claim, so the second one waits for the next block.
+      const sig = txs.b58(got.sig); if (usedBy(await all(), c.n).has(sig)) { const said = 'This wallet was paid a moment ago. Wait a few seconds and approve it again.'; await store.tx(back(c, said)); return { again: said }; }
+      c.pay.sig = sig; c.pay.state = 'sent'; await store.tx([saveCmd(c)]); return c;
     });
+    if (c.again) return { sent: false, said: c.again };
     const out = await net.submit(raw);
     if (out.state === 'refused') {
       const t = await net.readTx(c.pay.sig);
@@ -358,6 +365,21 @@ const admin = {
   async check(b) { const c = await get(b.id); need(c, 404, 'That claim no longer exists.'); const s = await settle(c), now = await get(b.id); return { state: s, sig: now.sig || null, said: now.said || null }; },
 };
 
+/* ---- watching the wallet itself ----
+   The site can't stop someone who has the faucet wallet's key. It can notice within minutes: anything the
+   wallet sends that the dashboard didn't start is shown there and told to the team. */
+async function audit() {
+  const from = await getWallet(); if (!from || !(await store.run('SET', 'fc:audited', '1', 'NX', 'EX', mode() === 'practice' ? 60 : 240))) return;
+  const [was, pg, cs] = await Promise.all([store.getObj('fc:audit'), net.readHistory(from), all()]); if (!pg) return;
+  const top = Math.max(0, ...pg.rows.map((r) => Number(r.block_slot) || 0));
+  if (!was || was.from !== from) return store.run('SET', 'fc:audit', J({ from, base: top, told: [], odd: [] })); // starts from now
+  const known = usedBy(cs), found = pg.rows.filter((r) => r.from === from && r.status === 'confirmed' && Number(r.block_slot) > was.base && !known.has(r.signature) && !was.told.includes(r.signature));
+  const fresh = [...new Map(found.map((r) => [r.signature, r])).values()]; if (!fresh.length) return;
+  const now = { ...was, told: [...fresh.map((r) => r.signature), ...was.told].slice(0, 400), odd: [...fresh.map((r) => ({ sig: r.signature, to: String(r.to || ''), amount: String(r.amount ?? ''), type: String(r.tx_type || '').replace(/^sent:/, '').slice(0, 40), at: Date.now() })), ...was.odd].slice(0, 5) };
+  const words = `The faucet wallet sent ${fresh.length === 1 ? 'something' : `${fresh.length} things`} the dashboard didn't start. If it wasn't your team, someone else has that wallet. Move what's left to safety now.`;
+  await store.tx([['SET', 'fc:audit', J(now)], ...act('system', 'faucet.outside', words)]); await notify.send([words]);
+}
+
 /* ---- keeping up ---- */
 // Asked for by open pages and by the scheduled check. The live site records holders before the faucet
 // opens, because nobody can have held for 7 days until that has run for 7 days.
@@ -368,6 +390,7 @@ async function touch(scheduled = false) {
     if (!(await store.run('SET', 'fc:follow', '1', 'NX', 'EX', 8))) return;
     for (const c of (await all()).filter((x) => x.status === 'paying').sort((a, b) => a.pay.at - b.pay.at).slice(0, 4)) await settle(c);
   })]);
+  await safe('audit', audit);
   if (scheduled) await safe('tidy', tidy);
 }
 // Finished claims older than 90 days leave the list. The activity log and Xeris keep what happened.
@@ -388,4 +411,4 @@ async function alerts() {
   if (late) add('late', 'medium', 'Faucet claims are waiting', `${late === 1 ? 'One claim has' : `${late} claims have`} waited more than a day.`);
   return a;
 }
-module.exports = { mode, day, FIELDS, PRESET, preset, readRules, merge, closedView, overview, ask, prove, status, claim, touch, alerts, admin, _: { record, settle, get, all } };
+module.exports = { mode, day, FIELDS, PRESET, preset, readRules, merge, closedView, overview, ask, prove, status, claim, touch, alerts, admin, _: { audit, record, settle, get, all } };
